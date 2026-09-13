@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),html=fs.readFileSync(path.join(root,'voice-console','affirmations.html'),'utf8'),live=fs.readFileSync(path.join(root,'voice-console','live.html'),'utf8'),universe=fs.readFileSync(path.join(root,'voice-console','univers.html'),'utf8'),server=fs.readFileSync(path.join(root,'src','voice-console.mjs'),'utf8'),startup=fs.readFileSync(path.join(root,'scripts','start-aios.ps1'),'utf8');
+for(const marker of ['Registre des affirmations','Passages qui soutiennent','Passages qui contredisent','humanConfirm','/voice-api/claims','Atelier de preuves','Réseau 3D'])assert.ok(html.includes(marker),`marqueur UI absent: ${marker}`);
+for(const route of ['/affirmations','/api/claims','/api/claims/detail','/api/claims/archive','/api/claims/restore'])assert.ok(server.includes(route),`route absente: ${route}`);
+for(const script of [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]))new Function(script);
+assert.ok(!html.includes('ELEVENLABS_API_KEY')&&!html.includes('TELEGRAM_BOT_TOKEN'),'secret exposé côté client');
+for(const marker of ['href="/affirmations"','claimsCount',"json('/voice-api/claims')"])assert.ok(universe.includes(marker),`registre absent du cockpit: ${marker}`);
+for(const script of [...universe.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]))new Function(script);
+for(const marker of ['topicParam','claimId','claim_id:claimId','Sujet prêt'])assert.ok(live.includes(marker),`contexte de discussion absent: ${marker}`);
+for(const script of [...live.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]))new Function(script);
+for(const marker of ['input.claim_id','Fiche du registre des affirmations','CONTRE-PREUVE'])assert.ok(server.includes(marker),`contexte serveur absent: ${marker}`);
+assert.ok(startup.includes('serve --bg --yes --set-path /affirmations http://127.0.0.1:8787/affirmations'),'route Tailscale persistante absente');
+console.log('claim-registry-ui-contract: OK');

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lecteur de citation AIOS</title>
+<style>
+:root{color-scheme:dark;--bg:#040912;--panel:#091724;--line:#214f68;--text:#edf9ff;--muted:#9bb5c5;--cyan:#58dcff;--green:#67e6aa;--amber:#ffd17a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 82% 0,#17354b,#040912 52rem);color:var(--text);font-family:Inter,Segoe UI,system-ui,sans-serif}
+header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--line);background:#050d17ee;position:sticky;top:0;z-index:4}a,.button{color:var(--text);text-decoration:none;border:1px solid var(--line);background:#081725;border-radius:9px;padding:8px 11px}.button.primary{color:#04121b;background:var(--cyan);border-color:var(--cyan);font-weight:700}
+main{display:grid;grid-template-columns:minmax(310px,390px) 1fr;gap:12px;padding:12px;min-height:calc(100vh - 62px)}aside,.viewer{border:1px solid var(--line);background:#091724ee;border-radius:14px;overflow:hidden}aside{padding:18px;align-self:start;position:sticky;top:76px}.eyebrow{color:var(--cyan);letter-spacing:.16em;font-size:.7rem}h1{font-size:1.25rem;line-height:1.3;margin:.5rem 0}.meta{color:var(--muted);line-height:1.5;font-size:.84rem}.tag{display:inline-block;border:1px solid #347959;color:var(--green);border-radius:99px;padding:3px 8px;font-size:.72rem;margin:5px 4px 8px 0}.tag.inference{border-color:#356782;color:var(--cyan)}mark{display:block;background:#ffe585;color:#18202a;border-radius:8px;padding:12px;line-height:1.6;margin:14px 0;box-shadow:0 0 0 1px #fff2a644}.relevance{line-height:1.55}.notice{color:var(--amber);font-size:.78rem;line-height:1.45;border-top:1px solid var(--line);padding-top:12px}.viewer iframe{width:100%;height:calc(100vh - 90px);border:0;background:#fff}.empty{padding:40px;color:var(--muted)}
+@media(max-width:850px){main{grid-template-columns:1fr}aside{position:static}.viewer iframe{height:68vh}}
+</style>
+<link rel="stylesheet" href="/aios-design-system.css">
+</head>
+<body>
+<header><a href="/univers">← Mon Univers</a><a href="/bibliotheque">Bibliothèque</a><a id="backReport" href="/bibliotheque">Rapport</a><a id="openOriginal" class="button primary" href="#" target="_blank" rel="noopener">Ouvrir le document seul</a></header>
+<main><aside id="detail"><div class="empty">Chargement du passage…</div></aside><section class="viewer" id="viewer"><div class="empty">Ouverture du document…</div></section></main>
+<script>
+const detail=document.querySelector('#detail'),viewer=document.querySelector('#viewer');
+function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function load(){
+  try{
+    const query=new URLSearchParams(location.search),reportId=query.get('report'),passageId=query.get('passage');
+    if(!reportId||!passageId)throw new Error('Lien de citation incomplet.');
+    const response=await fetch('/voice-api/library/report?id='+encodeURIComponent(reportId));
+    const report=await response.json();if(!response.ok)throw new Error(report.error||'Rapport indisponible.');
+    const passage=(report.evidence_passages||[]).find(item=>item.id===passageId);if(!passage)throw new Error('Passage introuvable dans ce rapport.');
+    if(!report.source_library_id)throw new Error('Le document source n’est plus présent dans la bibliothèque.');
+    const page=Number(passage.page)||null;
+    const documentUrl='/voice-api/library/view?id='+encodeURIComponent(report.source_library_id)+(page?'#page='+page+'&zoom=page-width':'');
+    document.querySelector('#openOriginal').href=documentUrl;document.querySelector('#backReport').href='/rapport?id='+encodeURIComponent(reportId);
+    const links=(report.thesis_relevance||{}).hypothesis_links||[];
+    detail.innerHTML='<div class="eyebrow">AIOS / CITATION CONTRÔLÉE</div><h1>'+esc(report.source.name)+'</h1><div class="meta">'+(page?'Page '+page:'Document sans pagination stable')+' · '+esc(passage.id)+'</div><span class="tag">PASSAGE '+esc(passage.passage_status||'VERIFIED')+'</span><span class="tag inference">PERTINENCE '+esc(passage.relevance_status||'INFERENCE')+'</span><mark>« '+esc(passage.quote)+' »</mark><p class="relevance"><b>Intérêt proposé :</b> '+esc(passage.relevance||'À examiner.')+'</p>'+(links.length?'<p class="relevance"><b>Hypothèses reliées :</b> '+links.map(item=>esc(item.hypothesis)).join(', ')+' <span class="tag inference">INFERENCE</span></p>':'')+'<p class="notice">Le lecteur ouvre la page du PDF lorsque celle-ci est disponible. Le passage exact est surligné dans ce panneau vérifié ; le lecteur PDF natif du navigateur ne garantit pas un surlignage à l’intérieur de la page.</p>';
+    const frame=document.createElement('iframe');frame.title='Document source';frame.src=documentUrl;viewer.replaceChildren(frame);
+  }catch(error){detail.innerHTML='<div class="empty">'+esc(error.message)+'</div>';viewer.innerHTML='<div class="empty">Document non affiché.</div>'}
+}
+load();
+</script>
+<script defer src="/aios-shell.js"></script>
+</body>
+</html>

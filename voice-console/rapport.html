@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rapport documentaire AIOS</title>
+<style>
+:root{color-scheme:dark;--bg:#040912;--panel:#0a1826;--line:#214f68;--text:#edf9ff;--muted:#9bb5c5;--cyan:#58dcff;--green:#67e6aa;--amber:#ffd17a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#17354b,#040912 50rem);color:var(--text);font-family:Inter,Segoe UI,system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:26px 18px 70px}nav{display:flex;gap:8px;flex-wrap:wrap}nav a,.button{color:var(--text);text-decoration:none;border:1px solid var(--line);background:#081725;border-radius:9px;padding:8px 11px}
+.hero{margin:30px 0}.eyebrow{color:var(--cyan);letter-spacing:.18em;font-size:.72rem}h1{font-size:clamp(1.8rem,5vw,3.6rem);font-weight:500;margin:.3rem 0}.sub{color:var(--muted);line-height:1.5}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.stat,.section{border:1px solid var(--line);background:#091724dd;border-radius:14px;padding:15px}.stat strong{display:block;font-size:1.35rem;color:var(--cyan)}.stat span{color:var(--muted);font-size:.78rem}
+.section{margin:12px 0}.section h2{font-size:1.15rem;margin:0 0 10px}.section p,.section li{line-height:1.6}.section li{margin:.35rem 0}.passage{border-left:3px solid #2f8aa8;padding:10px 14px;margin:13px 0;background:#06111b}.passage blockquote{margin:.5rem 0;line-height:1.55}
+.tag{display:inline-block;border:1px solid #7c6634;color:var(--amber);border-radius:99px;padding:3px 8px;font-size:.72rem}.tag.verified{border-color:#347959;color:var(--green)}a{color:var(--cyan)}.empty{color:var(--muted);padding:40px;text-align:center}
+.language-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.language-panel{border:1px solid var(--line);background:#07131f;border-radius:14px;padding:15px}.language-panel h2{color:var(--cyan);margin-top:0}.language-panel h3{font-size:1rem;margin:18px 0 7px}.translation{border-left:2px solid #7c6634;padding-left:10px;color:#d8e5ec}.notice{border-color:#7c6634;color:var(--amber)}@media(max-width:760px){.stats{grid-template-columns:1fr 1fr}.language-grid{grid-template-columns:1fr}}
+.hypothesis-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.hypothesis{border:1px solid #356782;background:#07131f;border-radius:11px;padding:11px}.hypothesis strong{color:var(--cyan)}.hypothesis p{color:var(--muted);font-size:.84rem;margin:.45rem 0 0}@media(max-width:680px){.hypothesis-grid{grid-template-columns:1fr}}
+</style>
+<style id="aios-universe-back-style">.aios-universe-back{position:fixed;left:14px;bottom:14px;z-index:2147483647;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #58dcff88;border-radius:999px;background:#061522e8;color:#eafaff!important;text-decoration:none!important;font:600 13px/1.2 Inter,Segoe UI,system-ui,sans-serif;box-shadow:0 0 22px #1ca9d544;backdrop-filter:blur(10px)}.aios-universe-back:hover{background:#0d3046;border-color:#72e4ff;transform:translateY(-1px)}@media(max-width:560px){.aios-universe-back{left:9px;bottom:9px;padding:8px 11px;font-size:12px}}</style><link rel="stylesheet" href="/aios-design-system.css">
+</head>
+<body><a id="aios-universe-back" class="aios-universe-back" href="/univers">← Mon Univers</a>
+<main>
+<nav><a href="/bibliotheque">← Bibliothèque</a><a href="/univers">Univers AIOS</a><a href="/aios-live">AIOS Live</a></nav>
+<div id="app" class="empty">Chargement du rapport…</div>
+</main>
+<script>
+const app=document.querySelector('#app');
+function esc(value){return String(value==null?'':value).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function list(title,items){
+  let content='<p>Aucun élément suffisamment établi.</p>';
+  if(items&&items.length)content='<ul>'+items.map(function(item){return '<li>'+esc(item)+'</li>'}).join('')+'</ul>';
+  return '<section class="section"><h2>'+esc(title)+'</h2>'+content+'</section>';
+}
+function localePanel(language,item){
+  const french=language==='fr';
+  const labels=french
+    ? {title:'Version française',summary:'Résumé',reasons:'Utilité pour la thèse',methodology:'Méthodologie',concepts:'Concepts',uses:'Éléments mobilisables',limits:'Limites'}
+    : {title:'English version',summary:'Summary',reasons:'Usefulness for the thesis',methodology:'Methodology',concepts:'Concepts',uses:'Potential thesis uses',limits:'Limitations'};
+  function subsection(title,values){
+    const body=values&&values.length?'<ul>'+values.map(function(value){return '<li>'+esc(value)+'</li>'}).join('')+'</ul>':'<p>—</p>';
+    return '<h3>'+esc(title)+'</h3>'+body;
+  }
+  return '<article class="language-panel" lang="'+language+'"><h2>'+labels.title+' <span class="tag">INFERENCE</span></h2><h3>'+labels.summary+'</h3><p>'+esc(item.summary||'')+'</p>'+subsection(labels.reasons,item.reasons)+subsection(labels.methodology,item.methodology)+subsection(labels.concepts,item.concepts)+subsection(labels.uses,item.thesis_uses)+subsection(labels.limits,item.limitations)+'</article>';
+}
+async function load(){
+  try{
+    const id=new URLSearchParams(location.search).get('id');
+    if(!id)throw new Error('Identifiant de rapport absent.');
+    const response=await fetch('/voice-api/library/report?id='+encodeURIComponent(id));
+    const r=await response.json();
+    if(!response.ok)throw new Error(r.error);
+    const s=r.source_identity||{},t=r.thesis_relevance||{};
+    let html='<section class="hero"><div class="eyebrow">AIOS / RAPPORT DOCUMENTAIRE</div><h1>'+esc(r.source.name)+'</h1><p class="sub">'+esc(r.status_explanation)+'</p></section>';
+    html+='<div class="stats"><div class="stat"><strong>'+esc(r.status)+'</strong><span>statut du rapport</span></div><div class="stat"><strong>'+esc(s.status)+'</strong><span>identité de source</span></div><div class="stat"><strong>'+Number(t.usefulness_percent||0)+' %</strong><span>pertinence — INFERENCE</span></div><div class="stat"><strong>'+esc(r.source.pages==null?'—':r.source.pages)+'</strong><span>pages</span></div></div>';
+    html+='<section class="section"><h2>Source et traçabilité</h2><p><b>DOI :</b> ';
+    html+=s.doi?'<a href="'+esc(s.url||('https://doi.org/'+s.doi))+'" target="_blank" rel="noopener">'+esc(s.doi)+'</a>':'non disponible';
+    html+='<br><b>SHA-256 :</b> '+esc(r.source.sha256)+'<br><b>Rôle :</b> '+(r.source.document_role==='working_document'?'Document de travail':'Source à analyser')+'</p>';
+    if(r.source_library_id)html+='<a class="button" href="/voice-api/library/view?id='+encodeURIComponent(r.source_library_id)+'" target="_blank">Ouvrir le document</a>';
+    html+='</section>';
+    const bilingual=r.bilingual_content||{fr:{summary:(r.summary||{}).text||'',reasons:t.reasons||[],methodology:t.methodology||[],concepts:t.concepts||[],thesis_uses:t.thesis_uses||[],limitations:r.missing_information||[]}};
+    html+='<section class="section notice"><b>Rapport français–anglais.</b> Les citations exactes restent dans la langue du document source. Leurs traductions sont des aides de lecture et non des passages vérifiés. Statut de traduction : '+esc(r.translation_status||'EN ATTENTE')+'.</section>';
+    html+='<div class="language-grid">'+localePanel('fr',bilingual.fr||{})+localePanel('en',bilingual.en||{})+'</div>';
+    const links=t.hypothesis_links||[],problematic=t.problematic_link||{};
+    html+='<section class="section"><h2>Liens avec la problématique et les hypothèses <span class="tag">INFERENCE</span></h2><p>'+esc(problematic.text||'Aucun lien automatique suffisamment explicite.')+'</p>';
+    if(links.length)html+='<div class="hypothesis-grid">'+links.map(function(link){return '<article class="hypothesis"><strong>'+esc(link.hypothesis)+' · '+esc(link.label)+'</strong><p>'+esc(link.reason)+'</p></article>'}).join('')+'</div>';
+    html+='</section>';
+    html+='<section class="section"><h2>Passages contrôlés / Verified source passages</h2>';
+    const passages=r.evidence_passages||[];
+    if(!passages.length)html+='<p>Aucun passage contrôlé disponible.</p>';
+    passages.forEach(function(p){
+      const localized=p.localized||{},fr=localized.fr||{},en=localized.en||{};
+      html+='<article class="passage"><span class="tag verified">PASSAGE '+esc(p.passage_status)+'</span> <span class="tag">TRADUCTIONS INFERENCE</span><blockquote>« '+esc(p.quote)+' »</blockquote>';
+      if(fr.quote_translation&&fr.quote_translation!==p.quote)html+='<p class="translation" lang="fr"><b>FR — traduction de lecture :</b> '+esc(fr.quote_translation)+'</p>';
+      if(fr.relevance)html+='<p lang="fr"><b>FR — pertinence :</b> '+esc(fr.relevance)+'</p>';
+      if(en.quote_translation&&en.quote_translation!==p.quote)html+='<p class="translation" lang="en"><b>EN — reading translation:</b> '+esc(en.quote_translation)+'</p>';
+      if(en.relevance)html+='<p lang="en"><b>EN — relevance:</b> '+esc(en.relevance)+'</p>';
+      if(r.source_library_id){html+='<a class="button" href="/lecteur-document?report='+encodeURIComponent(id)+'&passage='+encodeURIComponent(p.id)+'" target="_blank">Voir le passage'+(p.page?' surligné · page '+p.page:' surligné')+'</a>';html+=' <a class="button" href="/atelier-preuves?report='+encodeURIComponent(id)+'&passage='+encodeURIComponent(p.id)+'">Valider ce passage</a>';}
+      html+='</article>';
+    });
+    html+='</section>';
+    html+='<section class="section"><h2>Règle de preuve</h2><p>L’identité bibliographique et les passages peuvent être vérifiés sans que toutes les conclusions du document le soient. Le score, le résumé et les rapprochements avec la thèse sont des inférences soumises à votre validation.</p></section>';
+    app.className='';app.innerHTML=html;
+  }catch(error){app.textContent=error.message}
+}
+load();
+</script>
+<script defer src="/aios-shell.js"></script>
+</body>
+</html>
+

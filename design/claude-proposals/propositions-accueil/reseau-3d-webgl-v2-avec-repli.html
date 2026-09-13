@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AIOS · Réseau cognitif vivant</title>
+  <style>
+    :root{color-scheme:dark;--bg:#040a12;--panel:#091827f2;--line:#28536d;--text:#eef9ff;--muted:#9db6c6;--cyan:#59dcff;--purple:#bc84ff;--green:#5de0a1;--orange:#ffad69;--yellow:#f6d365;--blue:#5f9dff;--danger:#ff8d8d}
+    *{box-sizing:border-box}
+    body{margin:0;background:#040a12;color:var(--text);font-family:Segoe UI,system-ui,sans-serif;overflow:hidden}
+    a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:6px}
+    header{position:fixed;z-index:4;inset:0 0 auto;padding:15px 18px;background:#06101ced;border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:14px}.eyebrow{font-size:.7rem;letter-spacing:.16em;color:var(--cyan)}h1{font-size:1.2rem;font-weight:500;margin:.2rem 0}.stats{color:var(--muted);font-size:.8rem;text-align:right}
+    .controls{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}button,input,select,.nav{background:#0b2031;color:var(--text);border:1px solid #2b5c74;border-radius:8px;padding:9px 11px;font:inherit;font-size:.83rem;min-height:44px}button,.nav{cursor:pointer;display:inline-flex;align-items:center;gap:6px}.nav{text-decoration:none}button.active{background:#17628a;border-color:var(--cyan)}input{min-width:210px}select{max-width:210px}button svg{width:15px;height:15px;flex:none}
+    canvas{display:block;width:100vw;height:100vh;touch-action:none}
+    #labels{position:fixed;inset:0;z-index:1;pointer-events:none}
+    .detail{position:fixed;z-index:5;right:16px;top:130px;bottom:16px;width:min(455px,calc(100vw - 32px));padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);overflow:auto;box-shadow:0 20px 55px #0008}
+    .detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.detail-kind{color:var(--cyan);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase}.detail h2{font-size:1.08rem;margin:4px 0 0;font-weight:500}.detail h3{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;margin:18px 0 8px}.detail p{color:var(--muted);margin:0;line-height:1.48;font-size:.86rem}.detail .summary{color:var(--text);margin-top:13px}.status{white-space:nowrap;border:1px solid #5c6d79;border-radius:99px;padding:3px 7px;font-size:.68rem}.status.PARTIAL{border-color:#b38b3a;color:#ffe39c}.status.INFERENCE{border-color:#657ca8;color:#bcd1ff}.status.VERIFIED{border-color:#2d8a63;color:#9dffd0}.status.UNVERIFIED,.status.CONTRADICTED{border-color:#a75b5b;color:#ffb5b5}.caution{border-left:2px solid #b38b3a;padding-left:9px;margin-top:11px!important;font-size:.78rem!important}
+    .connection-list{display:grid;gap:7px}.connection{display:grid;grid-template-columns:1fr auto;gap:8px;text-align:left;background:#0b203199;min-height:44px}.connection strong{font-weight:500}.connection small{display:block;color:var(--muted);margin-top:2px}.connection .reason{font-size:.7rem;color:#c6b98f}.connection .kind{color:var(--cyan);font-size:.68rem;align-self:center;text-align:right}
+    .source{padding:10px 0;border-top:1px solid #234459}.source:first-child{border-top:0}.source-title{display:flex;justify-content:space-between;gap:8px;align-items:start}.source strong{font-size:.82rem;font-weight:500}.source p{font-size:.78rem;margin-top:5px}.source code{display:block;color:#86b8d3;margin-top:5px;font-size:.7rem;overflow-wrap:anywhere}.questions{margin:0;padding-left:18px;color:var(--muted);font-size:.82rem}.questions li+li{margin-top:6px}
+    .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:16px}.actions button,.actions a{flex:1;text-align:center;justify-content:center}.open-link{display:flex;align-items:center;justify-content:center;color:var(--cyan);text-decoration:none;border:1px solid #2b5c74;border-radius:8px;padding:9px 11px;font-size:.83rem;min-height:44px}
+    .loading{opacity:.65}.legend{position:fixed;z-index:4;left:16px;bottom:16px;max-width:min(760px,calc(100vw - 500px));background:#071522e8;border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--muted);font-size:.75rem}.legend-row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.legend-row+.legend-row{margin-top:7px;padding-top:7px;border-top:1px solid #214257}.legend b{color:var(--text);font-weight:600}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:3px}.glyph{display:inline-grid;place-items:center;width:16px;height:16px;color:var(--text);font-weight:800}.glyph.concept{color:#35d4ff}.glyph.method{color:#55e6a5}.glyph.article{color:#6ea8ff}.glyph.agent{color:#f2fbff}.glyph.inference{color:#ffbd66}
+    .fallbackNote{position:fixed;z-index:4;left:16px;top:130px;max-width:340px;background:#2d2410dd;border:1px solid #7a611f;border-radius:10px;padding:10px 12px;font-size:.78rem;color:#ffe39c;display:none}
+    .fallbackNote.show{display:block}
+    @media(max-width:900px){.detail{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:54vh;padding:13px}.legend{display:none}header{padding:11px}.top{align-items:flex-start}.stats{font-size:.7rem}.controls{max-height:96px;overflow:auto}input{min-width:150px;flex:1}.fallbackNote{max-width:calc(100vw - 32px)}}
+    @media(max-width:520px){.detail{max-height:58vh}.detail-head{gap:7px}.detail h2{font-size:1rem}.controls button,.controls input,.controls .nav{padding:6px 8px;min-height:40px}.stats{max-width:130px}}
+  </style>
+<style id="aios-universe-back-style">.aios-universe-back{position:fixed;left:14px;bottom:14px;z-index:2147483647;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #58dcff88;border-radius:999px;background:#061522e8;color:#eafaff!important;text-decoration:none!important;font:600 13px/1.2 Inter,Segoe UI,system-ui,sans-serif;box-shadow:0 0 22px #1ca9d544;backdrop-filter:blur(10px)}.aios-universe-back:hover{background:#0d3046;border-color:#72e4ff;transform:translateY(-1px)}@media(max-width:560px){.aios-universe-back{left:9px;bottom:9px;padding:8px 11px;font-size:12px}}</style><link rel="stylesheet" href="/aios-design-system.css">
+</head>
+<body><a id="aios-universe-back" class="aios-universe-back" href="/univers">← Mon Univers</a>
+  <header>
+    <div class="top">
+      <div><div class="eyebrow">AIOS / CARTOGRAPHIE RÉELLE</div><h1>Réseau cognitif vivant</h1></div>
+      <div class="stats" id="stats">Chargement…</div>
+    </div>
+    <div class="controls">
+      <button class="active" data-filter="all">Tout</button>
+      <button data-filter="these">Doctorat</button>
+      <button data-filter="teaching">École</button>
+      <button data-filter="personal">Personnel</button>
+      <button data-filter="english">Anglais</button>
+      <button data-filter="technical">Technique</button>
+      <select id="kindFilter" aria-label="Afficher une partie du réseau">
+        <option value="all">Tous les types</option>
+        <option value="library">Bibliothèque doctorale</option>
+        <option value="article">Articles scientifiques</option>
+        <option value="document">Documents de travail</option>
+        <option value="hypothesis">Hypothèses H1–H4</option>
+        <option value="inference">Toutes les inférences</option>
+        <option value="concept">Concepts</option>
+        <option value="author">Auteurs</option>
+        <option value="data">Données et matériaux</option>
+        <option value="system">Agents et système AIOS</option>
+      </select>
+      <select id="hypothesisFilter" aria-label="Filtrer le doctorat par hypothèse">
+        <option value="all">Toutes les hypothèses</option>
+        <option value="h1">H1 · Usages et appropriation</option>
+        <option value="h2">H2 · Peurs et résistances</option>
+        <option value="h3">H3 · Professionnalité</option>
+        <option value="h4">H4 · Formation et régulation</option>
+      </select>
+      <button id="activeOnly">Actifs seulement</button>
+      <input id="search" type="search" placeholder="Rechercher agent, auteur, concept…" aria-label="Rechercher dans le réseau">
+      <button id="motionToggle" hidden>
+        <svg id="motionIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>
+        <span id="motionLabel">Mettre en pause</span>
+      </button>
+      <button id="reset">Recentrer</button>
+      <a class="nav" href="/liaisons">Liaisons doctorales</a><a class="nav" href="/univers">Univers AIOS</a>
+    </div>
+  </header>
+  <div class="fallbackNote" id="fallbackNote" role="status">Rendu 3D indisponible sur cet appareil (WebGL non initialisable) : bascule automatique sur la version 2D éprouvée, sans perte de fonctionnalité.</div>
+  <canvas id="graph" role="img" aria-label="Réseau interactif des cerveaux, auteurs, concepts, données, agents et skills AIOS. En 3D : glissez pour orbiter, molette pour zoomer, cliquez une sphère ou un lien pour voir toutes ses connexions en surbrillance."></canvas>
+  <canvas id="labels" aria-hidden="true"></canvas>
+  <section class="detail" id="detail" aria-live="polite">
+    <div class="detail-head">
+      <div><div class="detail-kind" id="kind">Noyau AIOS</div><h2 id="title">Directeur AIOS</h2></div>
+      <span class="status INFERENCE" id="statusBadge">INFERENCE</span>
+    </div>
+    <p class="summary" id="summary">Cliquez sur une sphère (ou un lien) pour ouvrir sa synthèse AIOS et faire briller toutes ses connexions directes.</p>
+    <h3>Lien avec la thèse</h3>
+    <p id="thesisLink">Le Directeur relie les quatre cerveaux et préserve leurs frontières.</p>
+    <p class="caution" id="caution">Une synthèse du graphe ne remplace jamais une source primaire.</p>
+    <h3>Connexions directes <span id="connectionCount"></span></h3>
+    <div class="connection-list" id="connections"></div>
+    <section id="sourcesSection" hidden><h3>Sources et traces</h3><div id="sources"></div></section>
+    <section id="questionsSection" hidden><h3>Questions à travailler</h3><ul class="questions" id="questions"></ul></section>
+    <div class="actions">
+      <button id="focus">Isoler ce voisinage</button>
+      <a class="open-link" id="sourceLink" target="_blank" rel="noopener" hidden>Ouvrir la source</a>
+      <a class="open-link" id="talkLink" hidden>En parler au Directeur</a><a class="open-link" id="linksLink" hidden>Voir les liaisons</a>
+      <a class="open-link" id="open" hidden>Ouvrir cet espace</a>
+    </div>
+  </section>
+  <div class="legend">
+    <div class="legend-row"><b>Hypothèses</b><span><span class="dot" style="background:#59dcff"></span>H1</span><span><span class="dot" style="background:#ffad69"></span>H2</span><span><span class="dot" style="background:#bc84ff"></span>H3</span><span><span class="dot" style="background:#5de0a1"></span>H4</span><span>Le halo indique le rattachement</span></div>
+    <div class="legend-row"><b>Types</b><span><span class="glyph concept">●</span>Concept</span><span><span class="glyph method">⬡</span>Méthode</span><span><span class="glyph article">■</span>Article</span><span><span class="glyph agent">◉</span>Agent</span><span><span class="glyph inference">◆</span>Inférence</span></div>
+  </div>
+  <script>
+    /* ===================================================================
+       Réseau cognitif — v2 : vraie 3D WebGL animée, AVEC repli automatique
+       vers le rendu 2D d'origine (celui déjà en production) si WebGL ne
+       s'initialise pas correctement. Rien n'est perdu en cas d'échec :
+       pire cas = exactement le comportement déjà connu et stable.
+       =================================================================== */
+    let canvas=document.querySelector('#graph');const labelCanvas=document.querySelector('#labels'),labelCtx=labelCanvas.getContext('2d');
+    const stats=document.querySelector('#stats'),title=document.querySelector('#title'),kind=document.querySelector('#kind'),summary=document.querySelector('#summary'),thesisLink=document.querySelector('#thesisLink'),caution=document.querySelector('#caution'),statusBadge=document.querySelector('#statusBadge'),connections=document.querySelector('#connections'),connectionCount=document.querySelector('#connectionCount'),sourcesSection=document.querySelector('#sourcesSection'),sources=document.querySelector('#sources'),questionsSection=document.querySelector('#questionsSection'),questions=document.querySelector('#questions'),openLink=document.querySelector('#open'),sourceLink=document.querySelector('#sourceLink'),talkLink=document.querySelector('#talkLink'),focusButton=document.querySelector('#focus'),detailPanel=document.querySelector('#detail'),search=document.querySelector('#search'),kindFilter=document.querySelector('#kindFilter'),hypothesisFilter=document.querySelector('#hypothesisFilter');
+    let data={nodes:[],edges:[]},filter='all',kindFilterValue='all',hypothesisFilterValue='all',activeOnly=false,selected='director',hovered='',highlightEdge=null,downX=0,downY=0,focusRoot='',focusIds=new Set(),detailRequest=0;
+    const groupMap={research:'these',monitoring:'these',these:'these',teaching:'teaching',personal:'personal',home:'personal',english:'english',communication:'english',technical:'technical',core:'core'},colors={these:'#bc84ff',teaching:'#5de0a1',personal:'#ffad69',english:'#f6d365',technical:'#5f9dff',core:'#59dcff'},branchColors={h1:'#59dcff',h2:'#ffad69',h3:'#bc84ff',h4:'#5de0a1'},kindColors={core:'#59dcff',brain:'#d8f8ff',hypothesis:'#ffffff',concept:'#35d4ff',method:'#55e6a5',article:'#6ea8ff',document:'#a9bdd0',agent:'#f2fbff',skill:'#8cd6ff',inference:'#ffbd66',author:'#d29cff',theory:'#a46dff',data:'#ff7fa3',corpus:'#ff9e7a',evidence:'#72f0b8',question:'#fff07d',axis:'#d6a8ff',posture:'#9ab8ff',service:'#5f9dff',tool:'#5f9dff'},kindLabels={core:'Noyau',brain:'Cerveau',agent:'Agent',skill:'Skill',concept:'Concept',question:'Question',axis:'Axe',hypothesis:'Hypothèse',theory:'Cadre théorique',author:'Auteur',method:'Méthode',posture:'Posture',evidence:'Preuve',corpus:'Corpus',service:'Service',tool:'Outil',article:'Article scientifique',document:'Document de travail',inference:'Inférence explicite',data:'Données / matériau'};
+    function groupOf(n){return groupMap[n.group]||n.group||'technical'}
+    function hypothesisOf(n){return n.hypothesis||(/^hypothesis:(h[1-4])$/.exec(n.id||'')||[])[1]||''}
+    function nodeShape(n){return n.kind==='hypothesis'?'hexagon':n.kind==='inference'?'diamond':(n.kind==='article'||n.kind==='document'||n.kind==='data'||n.kind==='corpus')?'square':(n.kind==='method'||n.kind==='theory')?'hexagon':n.kind==='agent'?'ring':n.kind==='evidence'?'star':'circle'}
+    function nodeColorHex(n){const hypothesis=hypothesisOf(n);return n.kind==='hypothesis'&&hypothesis?branchColors[hypothesis]:(kindColors[n.kind]||colors[groupOf(n)]||colors.technical)}
+    function hash(id){let h=2166136261;for(const ch of id)h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0}
+    const libraryKinds=new Set(['article','document','hypothesis','inference','concept','author','theory','method','data','corpus','evidence','question','axis','posture']),systemKinds=new Set(['agent','skill','service','brain','core','tool']);
+    function kindVisible(n){if(kindFilterValue==='all')return true;if(kindFilterValue==='library')return libraryKinds.has(n.kind);if(kindFilterValue==='system')return systemKinds.has(n.kind);return n.kind===kindFilterValue}
+    function visibleShared(n){const g=groupOf(n),q=search.value.trim().toLowerCase(),hypothesis=hypothesisOf(n),hypothesisMatch=hypothesisFilterValue==='all'||hypothesis===hypothesisFilterValue||n.id==='brain:these'||n.id==='director';return(!focusRoot||focusIds.has(n.id))&&(filter==='all'||g===filter||n.id==='director')&&hypothesisMatch&&kindVisible(n)&&(!activeOnly||n.active)&&(!q||`${n.label} ${n.full_label||''} ${n.role||''} ${n.kind} ${(n.authors||[]).join(' ')}`.toLowerCase().includes(q))}
+    function keepSelectionVisible(){const current=data.nodes.find(n=>n.id===selected);if(!current||!visibleShared(current)){const first=data.nodes.find(visibleShared);if(first)select(first)}}
+
+    /* ---------- Détection WebGL : tout est tenté dans un bloc protégé ---------- */
+    let webglOK = false, gl = null;
+    const force2D=new URLSearchParams(location.search).get('renderer')==='2d';
+    if(!force2D) try {
+      gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+      if (gl) webglOK = true;
+    } catch (e) { gl = null; webglOK = false; }
+
+    if (webglOK) {
+      try { initWebGLPath(); }
+      catch (e) {
+        console.error('Bascule 2D : initialisation WebGL en échec —', e);
+        webglOK = false;
+        const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;gl=null;
+      }
+    }
+    if (!webglOK) {
+      document.getElementById('fallbackNote').classList.add('show');
+      document.getElementById('motionToggle').hidden = true;
+      labelCanvas.style.display = 'none';
+      initCanvas2DPath();
+    }
+
+    /* =========================================================
+       CHEMIN 1 — vraie 3D WebGL (identique à la proposition testée)
+       ========================================================= */
+    function initWebGLPath(){
+      function hexToRgb(hex){const v=parseInt(hex.slice(1),16);return[((v>>16)&255)/255,((v>>8)&255)/255,(v&255)/255]}
+      const colorsGL=Object.fromEntries(Object.entries(colors).map(([k,v])=>[k,hexToRgb(v)])),branchColorsGL=Object.fromEntries(Object.entries(branchColors).map(([k,v])=>[k,hexToRgb(v)])),kindColorsGL=Object.fromEntries(Object.entries(kindColors).map(([k,v])=>[k,hexToRgb(v)]));
+      function mat4Perspective(fovy,aspect,near,far){const f=1/Math.tan(fovy/2),nf=1/(near-far);return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0])}
+      function mat4LookAt(eye,center,up){let zx=eye[0]-center[0],zy=eye[1]-center[1],zz=eye[2]-center[2];const zl=Math.hypot(zx,zy,zz)||1;zx/=zl;zy/=zl;zz/=zl;let xx=up[1]*zz-up[2]*zy,xy=up[2]*zx-up[0]*zz,xz=up[0]*zy-up[1]*zx;const xl=Math.hypot(xx,xy,xz)||1;xx/=xl;xy/=xl;xz/=xl;const yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx;return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xx*eye[0]+xy*eye[1]+xz*eye[2]),-(yx*eye[0]+yy*eye[1]+yz*eye[2]),-(zx*eye[0]+zy*eye[1]+zz*eye[2]),1])}
+      function mat4Multiply(a,b){const out=new Float32Array(16);for(let j=0;j<4;j++)for(let i=0;i<4;i++)out[j*4+i]=a[0*4+i]*b[j*4+0]+a[1*4+i]*b[j*4+1]+a[2*4+i]*b[j*4+2]+a[3*4+i]*b[j*4+3];return out}
+      function mat4TransformVec3(m,v){const x=v[0],y=v[1],z=v[2];return[m[0]*x+m[4]*y+m[8]*z+m[12],m[1]*x+m[5]*y+m[9]*z+m[13],m[2]*x+m[6]*y+m[10]*z+m[14],m[3]*x+m[7]*y+m[11]*z+m[15]]}
+      function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
+      function makeProgram(vs,fs){const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p}
+      const pointVS="attribute vec3 aPos; attribute vec4 aColor; attribute float aSize; uniform mat4 uProj; uniform mat4 uView; varying vec4 vColor; void main(){ vec4 vp=uView*vec4(aPos,1.0); gl_Position=uProj*vp; float dist=max(0.6,-vp.z); gl_PointSize=clamp(aSize*(3.4/dist),2.0,90.0); vColor=aColor; }";
+      const pointFS="precision mediump float; varying vec4 vColor; uniform sampler2D uSprite; void main(){ vec4 t=texture2D(uSprite,gl_PointCoord); gl_FragColor=vec4(vColor.rgb, vColor.a*t.a); }";
+      const lineVS="attribute vec3 aPos; attribute vec4 aColor; uniform mat4 uProj; uniform mat4 uView; varying vec4 vColor; void main(){ gl_Position=uProj*uView*vec4(aPos,1.0); vColor=aColor; }";
+      const lineFS="precision mediump float; varying vec4 vColor; void main(){ gl_FragColor=vColor; }";
+      const progPoint=makeProgram(pointVS,pointFS),progLine=makeProgram(lineVS,lineFS);
+      function buildSprite(shape='circle'){
+        const size=96,c=document.createElement('canvas');c.width=c.height=size;const cx=c.getContext('2d'),mid=size/2,r=size*.30;
+        function polygon(sides,rotation=-Math.PI/2){cx.beginPath();for(let i=0;i<sides;i++){const angle=rotation+i*Math.PI*2/sides,x=mid+Math.cos(angle)*r,y=mid+Math.sin(angle)*r;i?cx.lineTo(x,y):cx.moveTo(x,y)}cx.closePath()}
+        function star(){cx.beginPath();for(let i=0;i<10;i++){const angle=-Math.PI/2+i*Math.PI/5,rr=i%2?r:r*.45,x=mid+Math.cos(angle)*rr,y=mid+Math.sin(angle)*rr;i?cx.lineTo(x,y):cx.moveTo(x,y)}cx.closePath()}
+        cx.save();cx.shadowColor='rgba(255,255,255,.95)';cx.shadowBlur=18;cx.fillStyle='rgba(255,255,255,.96)';cx.strokeStyle='rgba(255,255,255,1)';cx.lineWidth=7;
+        if(shape==='diamond')polygon(4);
+        else if(shape==='square'){cx.beginPath();cx.rect(mid-r*.82,mid-r*.82,r*1.64,r*1.64)}
+        else if(shape==='hexagon')polygon(6);
+        else if(shape==='star')star();
+        else {cx.beginPath();cx.arc(mid,mid,r,0,Math.PI*2)}
+        if(shape==='ring')cx.stroke();else cx.fill();
+        cx.restore();
+        const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return tex
+      }
+      const sprites=Object.fromEntries(['circle','diamond','square','hexagon','ring','star'].map(shape=>[shape,buildSprite(shape)]));
+      const pointBuf=gl.createBuffer(),pointColorBuf=gl.createBuffer(),pointSizeBuf=gl.createBuffer(),lineBuf=gl.createBuffer(),lineColorBuf=gl.createBuffer();
+      const STAR_COUNT=900,starPositions=new Float32Array(STAR_COUNT*3),starColors=new Float32Array(STAR_COUNT*4),starSizes=new Float32Array(STAR_COUNT);
+      for(let i=0;i<STAR_COUNT;i++){const r=8+Math.random()*14,th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1);starPositions[i*3]=r*Math.sin(ph)*Math.cos(th);starPositions[i*3+1]=r*Math.sin(ph)*Math.sin(th);starPositions[i*3+2]=r*Math.cos(ph);const b=.5+Math.random()*.5;starColors[i*4]=b;starColors[i*4+1]=b;starColors[i*4+2]=Math.min(1,b+.08);starColors[i*4+3]=.55+Math.random()*.35;starSizes[i]=8+Math.random()*14}
+      const reduceMotionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+      let motionEnabled=!reduceMotionQuery.matches;
+      let yaw=.4,pitch=-.18,distance=3.4,drag=false,lastX=0,lastY=0,elapsed=0,lastFrame=null,worldPos={},screenPos={};
+      const GROUP_CENTER={core:[0,0,0],these:[-1.5,-.25,.3],teaching:[1.35,-.3,.25],personal:[.95,1.05,-.35],english:[-.8,1.1,.15],technical:[.05,-1.35,-.3]},HYPOTHESIS_CENTER={h1:[-2.05,-.72,.42],h2:[-1.02,-.72,.30],h3:[-1.02,.25,.12],h4:[-2.05,.25,.22]};
+      function seed(){for(const n of data.nodes){const g=groupOf(n),base=GROUP_CENTER[g]||GROUP_CENTER.technical,c=n.hypothesis&&HYPOTHESIS_CENTER[n.hypothesis]?HYPOTHESIS_CENTER[n.hypothesis]:base,h=hash(n.id);n.orbitCenter=n.kind==='core'?[0,0,0]:c;n.orbitRadius=n.kind==='core'||n.kind==='hypothesis'?0:(n.kind==='brain'?.25:n.kind==='article'?.20+((h>>8)%100)/180:n.kind==='inference'?.16+((h>>8)%100)/220:.35+((h>>8)%100)/115);n.orbitAngle0=(h%628)/100;n.orbitTilt=((h>>10)%200-100)/700;n.orbitSpeed=n.kind==='core'||n.kind==='hypothesis'?0:(0.00007+((h>>12)%1000)/1000*0.00013)*(h%2===0?1:-1);n.size=n.kind==='hypothesis'?28:n.kind==='core'?25:n.kind==='brain'?21:n.kind==='article'?8:n.kind==='inference'?6:(n.kind==='agent'||n.kind==='author')?15:n.kind==='concept'?11:(n.kind==='skill'||n.kind==='document')?7:9}}
+      function selectedNeighbors(id=selected){const ids=new Set([id]);for(const e of data.edges){if(e.source===id)ids.add(e.target);if(e.target===id)ids.add(e.source)}return ids}
+      const visible=visibleShared;
+      function nodeWorldPosition(n,t){const angle=n.orbitAngle0+(motionEnabled?n.orbitSpeed*t:0),viewCenter=filter==='all'?[0,0,0]:(GROUP_CENTER[filter]||[0,0,0]);const ox=Math.cos(angle)*n.orbitRadius,oz=Math.sin(angle)*n.orbitRadius,oy=Math.sin(angle*.7)*n.orbitRadius*n.orbitTilt;return[n.orbitCenter[0]+ox-viewCenter[0],n.orbitCenter[1]+oy-viewCenter[1],n.orbitCenter[2]+oz-viewCenter[2]]}
+      function cameraEye(){const cy=Math.cos(pitch),sy=Math.sin(pitch);return[distance*Math.sin(yaw)*cy,distance*sy,distance*Math.cos(yaw)*cy]}
+      function draw(now){
+        if(now===undefined)now=0; if(lastFrame===null)lastFrame=now; const dt=now-lastFrame; lastFrame=now;
+        if(motionEnabled){elapsed+=dt;yaw+=dt*0.000018}
+        const w=canvas.clientWidth,h=canvas.clientHeight,d=window.devicePixelRatio||1;
+        canvas.width=Math.max(1,w*d);canvas.height=Math.max(1,h*d);gl.viewport(0,0,canvas.width,canvas.height);
+        gl.clearColor(.012,.024,.043,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+        const proj=mat4Perspective(Math.PI/4,w/Math.max(1,h),.1,60),eye=cameraEye(),view=mat4LookAt(eye,[0,0,0],[0,1,0]),viewProj=mat4Multiply(proj,view);
+        const vn=data.nodes.filter(visible),visibleIds=new Set(vn.map(n=>n.id));
+        worldPos={};screenPos={};
+        for(const n of vn){const wp=nodeWorldPosition(n,elapsed);worldPos[n.id]=wp;const clip=mat4TransformVec3(viewProj,wp);const ndcX=clip[0]/clip[3],ndcY=clip[1]/clip[3];screenPos[n.id]={x:(ndcX*.5+.5)*w,y:(1-(ndcY*.5+.5))*h,depth:clip[3],visible:clip[3]>0.05}}
+        const neighbors=selectedNeighbors(),globalOverview=filter==='all'&&!focusRoot;
+        const linePos=[],lineCol=[],pulses=[];
+        for(const e of data.edges){
+          if(!visibleIds.has(e.source)||!visibleIds.has(e.target))continue;
+          const a=worldPos[e.source],b=worldPos[e.target];if(!a||!b)continue;
+          const connected=e.source===selected||e.target===selected;
+          const isHL=highlightEdge&&((highlightEdge.source===e.source&&highlightEdge.target===e.target)||(highlightEdge.source===e.target&&highlightEdge.target===e.source));
+          const alpha=isHL?1:(connected?.82:(focusRoot?.10:(globalOverview?.055:.16)));
+          const col=isHL?[1,1,1]:(connected?[.74,.93,1]:[.43,.57,.65]);
+          linePos.push(a[0],a[1],a[2],b[0],b[1],b[2]);lineCol.push(col[0],col[1],col[2],alpha,col[0],col[1],col[2],alpha);
+          if(connected||isHL||(!focusRoot&&!globalOverview)){
+            const period=3600+(hash(e.source+e.target)%2600),phase=(hash(e.target+e.source)%1000)/1000;
+            const t=motionEnabled?((elapsed+phase*period)%period)/period:.5;
+            pulses.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]);
+          }
+        }
+        gl.useProgram(progLine);
+        gl.bindBuffer(gl.ARRAY_BUFFER,lineBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(linePos),gl.DYNAMIC_DRAW);
+        let aPosL=gl.getAttribLocation(progLine,'aPos');gl.enableVertexAttribArray(aPosL);gl.vertexAttribPointer(aPosL,3,gl.FLOAT,false,0,0);
+        gl.bindBuffer(gl.ARRAY_BUFFER,lineColorBuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(lineCol),gl.DYNAMIC_DRAW);
+        let aColL=gl.getAttribLocation(progLine,'aColor');gl.enableVertexAttribArray(aColL);gl.vertexAttribPointer(aColL,4,gl.FLOAT,false,0,0);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progLine,'uProj'),false,proj);gl.uniformMatrix4fv(gl.getUniformLocation(progLine,'uView'),false,view);
+        gl.drawArrays(gl.LINES,0,linePos.length/3);
+        gl.useProgram(progPoint);
+        gl.uniformMatrix4fv(gl.getUniformLocation(progPoint,'uProj'),false,proj);gl.uniformMatrix4fv(gl.getUniformLocation(progPoint,'uView'),false,view);
+        function drawPoints(positions,colorsArr,sizes,texture=sprites.circle){
+          if(!positions.length)return;
+          gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(gl.getUniformLocation(progPoint,'uSprite'),0);
+          gl.bindBuffer(gl.ARRAY_BUFFER,pointBuf);gl.bufferData(gl.ARRAY_BUFFER,positions,gl.DYNAMIC_DRAW);
+          const aPos=gl.getAttribLocation(progPoint,'aPos');gl.enableVertexAttribArray(aPos);gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+          gl.bindBuffer(gl.ARRAY_BUFFER,pointColorBuf);gl.bufferData(gl.ARRAY_BUFFER,colorsArr,gl.DYNAMIC_DRAW);
+          const aCol=gl.getAttribLocation(progPoint,'aColor');gl.enableVertexAttribArray(aCol);gl.vertexAttribPointer(aCol,4,gl.FLOAT,false,0,0);
+          gl.bindBuffer(gl.ARRAY_BUFFER,pointSizeBuf);gl.bufferData(gl.ARRAY_BUFFER,sizes,gl.DYNAMIC_DRAW);
+          const aSize=gl.getAttribLocation(progPoint,'aSize');gl.enableVertexAttribArray(aSize);gl.vertexAttribPointer(aSize,1,gl.FLOAT,false,0,0);
+          gl.drawArrays(gl.POINTS,0,positions.length/3);
+        }
+        drawPoints(starPositions,starColors,starSizes);
+        if(pulses.length){const pp=[],pc=[],ps=[];for(const p of pulses){pp.push(p[0],p[1],p[2]);pc.push(.75,.94,1,.9);ps.push(10)}drawPoints(new Float32Array(pp),new Float32Array(pc),new Float32Array(ps))}
+        const buckets=Object.fromEntries(['circle','diamond','square','hexagon','ring','star'].map(shape=>[shape,{p:[],c:[],s:[]}]));
+        const halo={p:[],c:[],s:[]};
+        const ordered=vn.slice().sort((a,b)=>(screenPos[b.id]?-screenPos[b.id].depth:0)-(screenPos[a.id]?-screenPos[a.id].depth:0));
+        for(const n of ordered){
+          const wp=worldPos[n.id];if(!wp)continue;
+          const isSel=n.id===selected,isHover=n.id===hovered,isNear=neighbors.has(n.id),hypothesis=hypothesisOf(n);
+          const dim=focusRoot&&!isNear;
+          const col=n.kind==='hypothesis'&&hypothesis?branchColorsGL[hypothesis]:(kindColorsGL[n.kind]||colorsGL[groupOf(n)]||colorsGL.technical);
+          const alpha=(!n.active&&n.kind==='agent')?.3:(dim?.15:(isNear?1:(globalOverview?.38:.58)));
+          const emph=isSel?1.55:(isHover?1.28:(isNear?1.08:1));
+          const pulse=(isSel&&motionEnabled)?1+Math.sin(elapsed/420)*.12:1;
+          const bucket=buckets[nodeShape(n)]||buckets.circle;
+          bucket.p.push(wp[0],wp[1],wp[2]);bucket.c.push(col[0],col[1],col[2],alpha);bucket.s.push(n.size*emph*pulse*(window.devicePixelRatio||1));
+          if(hypothesis||isSel||isHover){
+            const ring=isSel||isHover?[1,1,1]:(branchColorsGL[hypothesis]||[.72,.86,1]);
+            halo.p.push(wp[0],wp[1],wp[2]);halo.c.push(ring[0],ring[1],ring[2],dim ? .12 : ((isSel||isHover) ? .95 : .48));halo.s.push(n.size*emph*1.55*(window.devicePixelRatio||1));
+          }
+        }
+        drawPoints(new Float32Array(halo.p),new Float32Array(halo.c),new Float32Array(halo.s),sprites.ring);
+        for(const shape of Object.keys(buckets)){const bucket=buckets[shape];drawPoints(new Float32Array(bucket.p),new Float32Array(bucket.c),new Float32Array(bucket.s),sprites[shape])}
+        labelCanvas.width=Math.max(1,w*d);labelCanvas.height=Math.max(1,h*d);labelCtx.setTransform(d,0,0,d,0,0);labelCtx.clearRect(0,0,w,h);
+        for(const n of vn){
+          const p=screenPos[n.id];if(!p||!p.visible)continue;
+          const isSel=n.id===selected,isHover=n.id===hovered;
+          const showLabel=n.kind==='brain'||n.kind==='core'||(!globalOverview&&(n.kind==='hypothesis'||n.kind==='author'))||isSel||isHover||search.value;
+          if(!showLabel)continue;
+          const dim=focusRoot&&!neighbors.has(n.id);
+          labelCtx.globalAlpha=dim?.22:(isSel||isHover?1:.85);
+          labelCtx.fillStyle='#eef9ff';
+          labelCtx.font=(isSel?'600 ':'500 ')+Math.max(11,12*Math.min(1.6,260/Math.max(60,p.depth*80)))+'px Segoe UI, system-ui, sans-serif';
+          labelCtx.textAlign='center';
+          labelCtx.fillText(n.label,p.x,p.y+(n.size||14)+16);
+        }
+        labelCtx.globalAlpha=1;
+        stats.textContent=`${data.stats?.brains||0} cerveaux · ${data.stats?.agents||0} agents · ${data.stats?.active_agents||0} actifs · ${data.stats?.skills||0} skills · ${vn.length} nœuds affichés · mouvement ${motionEnabled?'actif':'en pause'}`;
+        requestAnimationFrame(draw);
+      }
+      function hitNode(x,y){const b=canvas.getBoundingClientRect();return data.nodes.filter(visible).sort((a,z)=>(screenPos[z.id]?-screenPos[z.id].depth:0)-(screenPos[a.id]?-screenPos[a.id].depth:0)).find(n=>{const p=screenPos[n.id];return p&&p.visible&&Math.hypot(x-b.left-p.x,y-b.top-p.y)<22})}
+      function hitEdge(x,y){const b=canvas.getBoundingClientRect(),px=x-b.left,py=y-b.top;let best=null,bestDist=14;for(const e of data.edges){const a=screenPos[e.source],c=screenPos[e.target];if(!a||!c||!a.visible||!c.visible)continue;const dx=c.x-a.x,dy=c.y-a.y,len2=dx*dx+dy*dy;const t=len2?Math.max(0,Math.min(1,((px-a.x)*dx+(py-a.y)*dy)/len2)):0;const qx=a.x+dx*t,qy=a.y+dy*t,dist=Math.hypot(px-qx,py-qy);if(dist<bestDist){bestDist=dist;best=e}}return best}
+      canvas.onpointerdown=e=>{drag=true;lastX=downX=e.clientX;lastY=downY=e.clientY;canvas.setPointerCapture(e.pointerId)};
+      canvas.onpointermove=e=>{const h=hitNode(e.clientX,e.clientY);hovered=h?h.id:'';canvas.style.cursor=h?'pointer':(drag?'grabbing':'grab');if(drag){yaw+=(e.clientX-lastX)*.007;pitch=Math.max(-1.3,Math.min(1.3,pitch+(e.clientY-lastY)*.006));lastX=e.clientX;lastY=e.clientY}};
+      canvas.onpointerup=e=>{drag=false;if(Math.hypot(e.clientX-downX,e.clientY-downY)<7){const hn=hitNode(e.clientX,e.clientY);if(hn){select(hn);return}const he=hitEdge(e.clientX,e.clientY);if(he){highlightEdge=he;select(data.nodes.find(n=>n.id===he.source),true)}}};
+      canvas.onwheel=e=>{e.preventDefault();distance=Math.max(1.2,Math.min(9,distance*(e.deltaY>0?1.08:0.92)))},{passive:false};
+      document.querySelector('#reset').addEventListener('click', function(){ yaw=.4;pitch=-.18;distance=3.4; });
+      const motionBtn=document.querySelector('#motionToggle'),motionIcon=document.querySelector('#motionIcon'),motionLabel=document.querySelector('#motionLabel');
+      motionBtn.hidden=false;
+      function applyMotionUI(){motionBtn.classList.toggle('active',motionEnabled);motionLabel.textContent=motionEnabled?'Mettre en pause':'Activer le mouvement';motionIcon.innerHTML=motionEnabled?'<path d="M7 5h3v14H7zM14 5h3v14h-3z"/>':'<path d="M8 5v14l11-7z"/>'}
+      motionBtn.onclick=()=>{motionEnabled=!motionEnabled;applyMotionUI()};
+      applyMotionUI();
+      window.__aiosSeed = seed; window.__aiosStartLoop = () => requestAnimationFrame(draw);
+    }
+
+    /* =========================================================
+       CHEMIN 2 — repli 2D (code identique à la version en production
+       avant cette tentative ; utilisé uniquement si WebGL a échoué)
+       ========================================================= */
+    function initCanvas2DPath(){
+      const ctx=canvas.getContext('2d');
+      let rotation=.15,tilt=-.08,zoom=1,drag=false,lastX=0,lastY=0,positions=new Map();
+      const groupCenters2D={core:[0,0,0],these:[-1.4,-.3,.2],teaching:[1.25,-.35,.15],personal:[.9,1.15,-.2],english:[-.7,1.25,.1],technical:[0,-1.35,-.25]},hypothesisCenters2D={h1:[-2,-.85,.32],h2:[-.95,-.85,.22],h3:[-.95,.22,.02],h4:[-2,.22,.12]};
+      function seed(){for(const n of data.nodes){const h=hash(n.id),g=groupOf(n),base=groupCenters2D[g]||groupCenters2D.technical,c=n.hypothesis&&hypothesisCenters2D[n.hypothesis]?hypothesisCenters2D[n.hypothesis]:base,a=(h%628)/100,r=n.kind==='hypothesis'?0:n.kind==='article'?.22+((h>>8)%100)/170:n.kind==='inference'?.16+((h>>8)%100)/210:n.kind==='brain'?.25:.35+((h>>8)%100)/115;n.p={x:c[0]+Math.cos(a)*r,y:c[1]+Math.sin(a)*r,z:c[2]+(((h>>16)%100)-50)/110};if(n.id==='director')n.p={x:0,y:0,z:0}}}
+      function selectedNeighbors(id=selected){const ids=new Set([id]);for(const e of data.edges){if(e.source===id)ids.add(e.target);if(e.target===id)ids.add(e.source)}return ids}
+      const visible=visibleShared;
+      function project(n,w,h){const center=filter==='all'?[0,0,0]:(groupCenters2D[filter]||[0,0,0]),nx=n.p.x-center[0],ny=n.p.y-center[1],nz=n.p.z-center[2],ca=Math.cos(rotation),sa=Math.sin(rotation),ct=Math.cos(tilt),st=Math.sin(tilt),x=nx*ca-nz*sa,z=nx*sa+nz*ca,y=ny*ct-z*st,z2=ny*st+z*ct,scale=Math.max(.45,3.8/(3.8+z2))*zoom;return{x:w/2+x*w*.19*scale,y:h/2+42+y*h*.19*scale,z:z2,scale}}
+      function radius(n,p){return Math.max(4,(n.kind==='hypothesis'?28:n.kind==='core'?25:n.kind==='brain'?21:n.kind==='article'?8:n.kind==='inference'?6:n.kind==='concept'?11:n.kind==='author'?11:n.kind==='skill'||n.kind==='document'?7:9)*p.scale)}
+      function nodePath(n,p,r){ctx.beginPath();const shape=nodeShape(n);if(shape==='diamond'){ctx.moveTo(p.x,p.y-r);ctx.lineTo(p.x+r,p.y);ctx.lineTo(p.x,p.y+r);ctx.lineTo(p.x-r,p.y);ctx.closePath()}else if(shape==='square'){ctx.rect(p.x-r*.82,p.y-r*.82,r*1.64,r*1.64)}else if(shape==='hexagon'){for(let i=0;i<6;i++){const a=-Math.PI/2+i*Math.PI/3,x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath()}else if(shape==='star'){for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r:r*.45,x=p.x+Math.cos(a)*rr,y=p.y+Math.sin(a)*rr;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath()}else ctx.arc(p.x,p.y,r,0,Math.PI*2)}
+      function draw(){const d=devicePixelRatio,w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);positions.clear();const vn=data.nodes.filter(visible),ids=new Set(vn.map(n=>n.id)),neighbors=selectedNeighbors();for(const n of vn)positions.set(n.id,project(n,w,h));for(const e of data.edges){if(!ids.has(e.source)||!ids.has(e.target))continue;const a=positions.get(e.source),b=positions.get(e.target),connected=e.source===selected||e.target===selected;ctx.globalAlpha=connected?.82:(focusRoot?.24:.1);ctx.strokeStyle=connected?'#bdeeff':'#6d91a6';ctx.lineWidth=connected?2:0.7;ctx.setLineDash(e.status==='INFERENCE'?[4,4]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}ctx.setLineDash([]);ctx.globalAlpha=1;for(const n of vn.slice().sort((a,b)=>positions.get(a.id).z-positions.get(b.id).z)){const p=positions.get(n.id),r=radius(n,p),hit=n.id===selected||n.id===hovered,isNear=neighbors.has(n.id),nodeColor=nodeColorHex(n),hypothesis=hypothesisOf(n);ctx.globalAlpha=!n.active&&n.kind==='agent'?.25:(isNear?1:.5);if(hypothesis){ctx.strokeStyle=branchColors[hypothesis]||nodeColor;ctx.lineWidth=n.kind==='hypothesis'?3:1.4;ctx.beginPath();ctx.arc(p.x,p.y,r+7,0,Math.PI*2);ctx.stroke()}ctx.fillStyle=nodeColor;nodePath(n,p,r);ctx.fill();if(n.kind==='agent'){ctx.fillStyle='#071522';ctx.beginPath();ctx.arc(p.x,p.y,r*.42,0,Math.PI*2);ctx.fill()}if(hit){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}if((n.kind==='hypothesis'||n.kind==='brain'||n.kind==='core'||n.kind==='author'||hit||search.value)&&r>5){ctx.fillStyle='#eef9ff';ctx.font=`${Math.max(11,12*p.scale)}px Segoe UI`;ctx.textAlign='center';ctx.fillText(n.label,p.x,p.y+r+15)}ctx.globalAlpha=1}requestAnimationFrame(draw)}
+      function hit(x,y){const b=canvas.getBoundingClientRect();return data.nodes.filter(visible).sort((a,z)=>positions.get(z.id).z-positions.get(a.id).z).find(n=>{const p=positions.get(n.id);return p&&Math.hypot(x-b.left-p.x,y-b.top-p.y)<Math.max(14,radius(n,p)+5)})}
+      canvas.onpointerdown=e=>{drag=true;lastX=downX=e.clientX;lastY=downY=e.clientY;canvas.setPointerCapture(e.pointerId)};
+      canvas.onpointermove=e=>{hovered=hit(e.clientX,e.clientY)?.id||'';if(drag){rotation+=(e.clientX-lastX)*.006;tilt=Math.max(-1.1,Math.min(1.1,tilt+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY}};
+      canvas.onpointerup=e=>{drag=false;if(Math.hypot(e.clientX-downX,e.clientY-downY)<7)select(hit(e.clientX,e.clientY))};
+      canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.55,Math.min(2.1,zoom*(e.deltaY>0?.9:1.1)))},{passive:false};
+      document.querySelector('#reset').addEventListener('click', function(){ rotation=.15;tilt=-.08;zoom=1; });
+      window.__aiosSeed = seed; window.__aiosStartLoop = () => draw();
+    }
+
+    /* =========================================================
+       Logique commune : détail, filtres, chargement des données
+       (strictement identique quel que soit le chemin de rendu)
+       ========================================================= */
+    function setStatus(value){statusBadge.textContent=value;statusBadge.className=`status ${value}`}
+    function renderConnections(items){connections.replaceChildren();connectionCount.textContent=`(${items.length})`;for(const item of items){const button=document.createElement('button');button.className='connection';button.type='button';button.dataset.node=item.node.id;const text=document.createElement('span');const strong=document.createElement('strong');strong.textContent=item.node.label;const small=document.createElement('small');const score=item.score===null||item.score===undefined?'':` · score ${item.score}`;small.textContent=`${item.direction==='outgoing'?'→':'←'} ${item.relation}${item.status?` · ${item.status}`:''}${score}`;text.append(strong,small);if(item.reason){const reason=document.createElement('small');reason.className='reason';reason.textContent=item.reason;text.append(reason)}const type=document.createElement('span');type.className='kind';type.textContent=kindLabels[item.node.kind]||item.node.kind;button.append(text,type);button.onclick=()=>select(data.nodes.find(n=>n.id===item.node.id));connections.append(button)}}
+    function renderSources(items){sources.replaceChildren();sourcesSection.hidden=!items.length;for(const item of items){const block=document.createElement('article');block.className='source';const head=document.createElement('div');head.className='source-title';const strong=document.createElement('strong');strong.textContent=item.type;const badge=document.createElement('span');badge.className=`status ${item.status}`;badge.textContent=item.status;head.append(strong,badge);const citation=document.createElement('p');citation.textContent=item.citation;const passage=document.createElement('p');passage.textContent=item.passage;const locator=document.createElement('code');locator.textContent=item.locator;block.append(head,citation,passage,locator);sources.append(block)}}
+    function renderQuestions(items){questions.replaceChildren();questionsSection.hidden=!items.length;for(const text of items){const li=document.createElement('li');li.textContent=text;questions.append(li)}}
+    function setActionLink(link,url,label){const safe=typeof url==='string'&&(url.startsWith('/')||/^https?:\/\//i.test(url));link.hidden=!safe;if(safe){link.href=url;link.textContent=label}}
+    async function select(n,preserveEdge=false){if(!n)return;selected=n.id;if(!preserveEdge)highlightEdge=null;const request=++detailRequest;kind.textContent=kindLabels[n.kind]||n.kind;title.textContent=n.label;summary.textContent='Construction de la synthèse et des relations…';thesisLink.textContent='';caution.textContent='';setStatus('INFERENCE');detailPanel.classList.add('loading');setActionLink(openLink,n.url,'Ouvrir cet espace');sourceLink.hidden=true;talkLink.hidden=true;setActionLink(linksLink,`/liaisons?entity=${encodeURIComponent(n.id)}`,'Voir et valider les liaisons');history.replaceState(null,'',`${location.pathname}?node=${encodeURIComponent(n.id)}`);try{const response=await fetch(`/voice-api/node-detail?id=${encodeURIComponent(n.id)}`);const result=await response.json();if(!response.ok)throw new Error(result.error||'Détail indisponible');if(request!==detailRequest)return;summary.textContent=result.synthesis.summary;thesisLink.textContent=result.synthesis.thesis_link;caution.textContent=result.synthesis.caution;setStatus(result.synthesis.status);renderConnections(result.connections);renderSources(result.sources);renderQuestions(result.questions);setActionLink(sourceLink,result.actions?.external_url,'Ouvrir l’article ou le DOI');setActionLink(talkLink,result.actions?.conversation_url,'En parler au Directeur')}catch(error){if(request!==detailRequest)return;summary.textContent=error.message;thesisLink.textContent='Le nœud reste visible dans le réseau, mais sa fiche détaillée est indisponible.';caution.textContent='UNVERIFIED — aucun résumé ne doit être réutilisé tant que la fiche ne charge pas.';setStatus('UNVERIFIED');renderConnections([]);renderSources([]);renderQuestions([])}finally{if(request===detailRequest)detailPanel.classList.remove('loading')}}
+
+    document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;kindFilterValue='all';kindFilter.value='all';hypothesisFilterValue='all';hypothesisFilter.value='all';focusRoot='';focusIds.clear();focusButton.textContent='Isoler ce voisinage';document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));const defaults={all:'director',these:'brain:these',teaching:'brain:teaching',personal:'brain:personal',english:'brain:english',technical:'director'};select(data.nodes.find(n=>n.id===defaults[filter])||data.nodes.find(visibleShared))});
+    kindFilter.onchange=()=>{kindFilterValue=kindFilter.value;focusRoot='';focusIds.clear();focusButton.textContent='Isoler ce voisinage';keepSelectionVisible()};
+    hypothesisFilter.onchange=()=>{hypothesisFilterValue=hypothesisFilter.value;focusRoot='';focusIds.clear();focusButton.textContent='Isoler ce voisinage';if(hypothesisFilterValue!=='all'){filter='these';document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='these'));select(data.nodes.find(n=>n.id==='hypothesis:'+hypothesisFilterValue)||data.nodes.find(visibleShared))}else keepSelectionVisible()};
+    document.querySelector('#activeOnly').onclick=e=>{activeOnly=!activeOnly;e.currentTarget.classList.toggle('active',activeOnly)};
+    document.querySelector('#reset').addEventListener('click', function(){ search.value='';filter='all';kindFilterValue='all';kindFilter.value='all';hypothesisFilterValue='all';hypothesisFilter.value='all';activeOnly=false;focusRoot='';focusIds.clear();focusButton.textContent='Isoler ce voisinage';document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='all'));document.querySelector('#activeOnly').classList.remove('active');select(data.nodes.find(n=>n.id==='director')) });
+    focusButton.onclick=()=>{if(focusRoot===selected){focusRoot='';focusIds.clear();focusButton.textContent='Isoler ce voisinage'}else{focusRoot=selected;focusIds=selectedNeighbors_shared();focusButton.textContent='Revenir au réseau complet'}};
+    function selectedNeighbors_shared(id=selected){const ids=new Set([id]);for(const e of data.edges){if(e.source===id)ids.add(e.target);if(e.target===id)ids.add(e.source)}return ids}
+
+    fetch('/voice-api/universe-graph').then(r=>r.json()).then(g=>{
+      data=g;
+      window.__aiosSeed();
+      const lib=g.stats.library||{};stats.textContent=`${g.stats.brains} cerveaux · ${lib.articles||0} articles · ${lib.documents||0} documents · ${lib.inferences||0} inférences · ${g.nodes.length} nœuds`;
+      const requested=new URLSearchParams(location.search).get('node');
+      select(data.nodes.find(n=>n.id===requested)||data.nodes.find(n=>n.id==='director'));
+      window.__aiosStartLoop();
+    }).catch(e=>{stats.textContent='Réseau indisponible';summary.textContent=e.message;setStatus('UNVERIFIED')});
+  </script>
+<script defer src="/aios-shell.js"></script>
+</body>
+</html>
+
+
+

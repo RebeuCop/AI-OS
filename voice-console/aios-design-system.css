@@ -1,0 +1,257 @@
+:root {
+  --aios-bg: #040811;
+  --aios-surface: rgba(9, 20, 35, .92);
+  --aios-surface-strong: #0b192a;
+  --aios-border: rgba(171, 218, 239, .16);
+  --aios-text: #edfaff;
+  --aios-muted: #9bb7c8;
+  --aios-accent: #7ce7ff;
+  --aios-accent-rgb: 124, 231, 255;
+  --aios-thesis: #b990ff;
+  --aios-school: #ffb35f;
+  --aios-personal: #5de0aa;
+  --aios-english: #55c8ff;
+  --aios-danger: #ff8f9c;
+  --aios-success: #69e5ac;
+  --aios-radius: 18px;
+  --aios-shadow: 0 22px 70px rgba(0, 0, 0, .34);
+  color-scheme: dark;
+}
+
+html[data-aios-context="these"] { --aios-accent: var(--aios-thesis); --aios-accent-rgb: 185, 144, 255; }
+html[data-aios-context="enseignement"] { --aios-accent: var(--aios-school); --aios-accent-rgb: 255, 179, 95; }
+html[data-aios-context="personnel"] { --aios-accent: var(--aios-personal); --aios-accent-rgb: 93, 224, 170; }
+html[data-aios-context="anglais"] { --aios-accent: var(--aios-english); --aios-accent-rgb: 85, 200, 255; }
+
+body.aios-shell-ready {
+  --cyan: var(--aios-accent);
+  --violet: var(--aios-thesis);
+  --green: var(--aios-success);
+  --text: var(--aios-text);
+  --muted: var(--aios-muted);
+  padding-bottom: 86px !important;
+  background-color: var(--aios-bg);
+}
+
+body.aios-shell-ready::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 78% 12%, rgba(var(--aios-accent-rgb), .10), transparent 32%),
+    radial-gradient(circle at 12% 62%, rgba(68, 181, 223, .08), transparent 30%);
+}
+
+.aios-skip-link {
+  position: fixed;
+  z-index: 2147483647;
+  top: 8px;
+  left: 8px;
+  transform: translateY(-150%);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--aios-accent);
+  color: #04101a;
+  font: 800 14px/1.2 Inter, Segoe UI, sans-serif;
+}
+.aios-skip-link:focus { transform: translateY(0); }
+
+body.aios-shell-ready > .aios-global-dock,
+body.aios-shell-ready > .bottom-nav,
+body.aios-shell-ready > .aios-universe-back { display: none !important; }
+
+.aios-system-dock {
+  position: fixed;
+  z-index: 2147483000;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100vw - 24px);
+  padding: 7px;
+  border: 1px solid rgba(var(--aios-accent-rgb), .28);
+  border-radius: 999px;
+  background: rgba(4, 9, 18, .93);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, .56), 0 0 30px rgba(var(--aios-accent-rgb), .08);
+  backdrop-filter: blur(18px) saturate(125%);
+}
+
+.aios-system-dock a,
+.aios-system-dock button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #b9cedb;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  font: 750 12px/1 Inter, Segoe UI, system-ui, sans-serif;
+}
+
+.aios-system-dock a:hover,
+.aios-system-dock button:hover,
+.aios-system-dock a[aria-current="page"] {
+  border-color: rgba(var(--aios-accent-rgb), .42);
+  background: rgba(var(--aios-accent-rgb), .12);
+  color: var(--aios-text);
+}
+
+.aios-system-dock .aios-dock-home {
+  color: var(--aios-accent);
+  font-weight: 950;
+}
+
+.aios-system-dock .aios-dock-symbol {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  color: var(--aios-accent);
+  font-size: 15px;
+}
+
+.aios-command-backdrop {
+  position: fixed;
+  z-index: 2147483001;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+  background: rgba(1, 5, 11, .72);
+  backdrop-filter: blur(7px);
+  transition: opacity .2s ease, visibility .2s ease;
+}
+
+.aios-command-drawer {
+  position: fixed;
+  z-index: 2147483002;
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: min(420px, calc(100vw - 28px));
+  overflow: auto;
+  transform: translateX(calc(100% + 24px));
+  transition: transform .24s ease;
+  border: 1px solid rgba(var(--aios-accent-rgb), .30);
+  border-radius: 24px;
+  padding: 22px;
+  background: linear-gradient(160deg, rgba(14, 31, 50, .98), rgba(4, 10, 19, .98));
+  box-shadow: -28px 0 90px rgba(0, 0, 0, .52);
+  color: var(--aios-text);
+  font-family: Inter, Segoe UI, system-ui, sans-serif;
+}
+
+body.aios-menu-open .aios-command-backdrop { opacity: 1; visibility: visible; }
+body.aios-menu-open .aios-command-drawer { transform: translateX(0); }
+
+.aios-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; }
+.aios-drawer-kicker { color: var(--aios-accent); letter-spacing: .16em; text-transform: uppercase; font-size: 11px; font-weight: 900; }
+.aios-drawer-head h2 { margin: 5px 0 0; font-size: 27px; font-weight: 650; }
+.aios-close {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--aios-border);
+  border-radius: 50%;
+  background: #0b1928;
+  color: var(--aios-text);
+  cursor: pointer;
+  font-size: 20px;
+}
+
+.aios-drawer-section { margin-top: 25px; }
+.aios-drawer-section > strong { display: block; margin-bottom: 9px; color: var(--aios-muted); font-size: 12px; letter-spacing: .11em; text-transform: uppercase; }
+.aios-brain-list, .aios-workspace-list { display: grid; gap: 8px; }
+.aios-brain-list { grid-template-columns: 1fr 1fr; }
+.aios-brain-link, .aios-workspace-link, .aios-mode-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--aios-border);
+  border-radius: 14px;
+  padding: 11px 12px;
+  background: rgba(7, 18, 31, .82);
+  color: var(--aios-text);
+  text-decoration: none;
+  font: 750 13px/1.2 Inter, Segoe UI, sans-serif;
+}
+.aios-brain-link:hover, .aios-workspace-link:hover, .aios-mode-button:hover { border-color: var(--aios-accent); background: rgba(var(--aios-accent-rgb), .09); }
+.aios-brain-link.active { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.aios-brain-link[data-brain="these"] { color: var(--aios-thesis); }
+.aios-brain-link[data-brain="enseignement"] { color: var(--aios-school); }
+.aios-brain-link[data-brain="personnel"] { color: var(--aios-personal); }
+.aios-brain-link[data-brain="anglais"] { color: var(--aios-english); }
+.aios-brain-link span:last-child { color: var(--aios-text); }
+
+.aios-shape { display: inline-grid; place-items: center; width: 19px; height: 19px; flex: 0 0 19px; border: 2px solid currentColor; box-shadow: 0 0 14px currentColor; }
+.aios-shape--diamond { transform: rotate(45deg); border-radius: 3px; }
+.aios-shape--circle { border-radius: 50%; }
+.aios-shape--hexagon { clip-path: polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%); background: currentColor; border: 0; opacity: .86; }
+.aios-shape--ring { border-radius: 50%; border-width: 3px; background: transparent; }
+
+.aios-mode-button { width: 100%; justify-content: space-between; cursor: pointer; }
+.aios-mode-button small { color: var(--aios-muted); font-weight: 500; }
+.aios-drawer-note { margin: 18px 0 0; padding: 12px; border-left: 3px solid var(--aios-accent); background: rgba(var(--aios-accent-rgb), .07); color: var(--aios-muted); font-size: 12px; line-height: 1.5; }
+
+.aios-shell-ready :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(var(--aios-accent-rgb), .55) !important;
+  outline-offset: 3px !important;
+}
+
+body.aios-shell-ready .brains .card {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--brain-accent, var(--aios-accent)) 55%, transparent);
+}
+body.aios-shell-ready .brains .card::after {
+  content: "";
+  position: absolute;
+  width: 130px;
+  height: 130px;
+  right: -60px;
+  bottom: -70px;
+  border: 1px solid var(--brain-accent, var(--aios-accent));
+  border-radius: 50%;
+  opacity: .25;
+  box-shadow: 0 0 38px var(--brain-accent, var(--aios-accent));
+}
+body.aios-shell-ready .brains .th { --brain-accent: var(--aios-thesis); }
+body.aios-shell-ready .brains .ed { --brain-accent: var(--aios-school); }
+body.aios-shell-ready .brains .pe { --brain-accent: var(--aios-personal); }
+body.aios-shell-ready .brains .en { --brain-accent: var(--aios-english); }
+body.aios-shell-ready .brains .card .label,
+body.aios-shell-ready .brains .card .icon { color: var(--brain-accent, var(--aios-accent)); }
+
+html[data-aios-view="focus"] body,
+html[data-aios-view="focus"] body::before,
+html[data-aios-view="focus"] body::after {
+  background-image: none !important;
+  animation: none !important;
+}
+html[data-aios-view="focus"] * { animation: none !important; transition-duration: .01ms !important; }
+html[data-aios-view="focus"] :is(.core, .orb, canvas) { box-shadow: none !important; }
+html[data-aios-view="focus"] .aios-system-dock,
+html[data-aios-view="focus"] .aios-command-drawer { backdrop-filter: none; }
+
+@media (max-width: 760px) {
+  body.aios-shell-ready { padding-bottom: 76px !important; }
+  .aios-system-dock { left: 8px; right: 8px; bottom: 7px; transform: none; justify-content: space-around; overflow: hidden; }
+  .aios-system-dock a, .aios-system-dock button { min-width: 0; padding: 7px 8px; flex-direction: column; gap: 3px; font-size: 9px; }
+  .aios-system-dock .aios-dock-home { display: none; }
+  .aios-system-dock .aios-dock-symbol { height: 16px; font-size: 14px; }
+  .aios-command-drawer { inset: 8px; width: auto; border-radius: 20px; padding: 18px; }
+  .aios-brain-list { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+

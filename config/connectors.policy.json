@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "updated_at": "2026-08-24",
+  "connectors": {
+    "context7": {
+      "label": "Context7",
+      "status": "POLICY_READY_READ_ONLY",
+      "enabled": true,
+      "endpoint": "https://mcp.context7.com/mcp",
+      "scope": "documentation_technique_publique",
+      "allowed_brains": ["technique"],
+      "rules": [
+        "Lecture seule",
+        "Aucun document de recherche ou participant",
+        "Une documentation technique ne constitue pas une preuve scientifique"
+      ]
+    },
+    "firecrawl": {
+      "label": "Firecrawl",
+      "status": "WAITING_API_KEY",
+      "enabled": false,
+      "scope": "veille_web_publique_pilote",
+      "allowed_brains": ["these", "enseignement"],
+      "allowed_tools": ["search", "scrape", "map"],
+      "forbidden_tools": ["agent", "interact", "extract", "crawl_without_approval"],
+      "max_pages_per_run": 20,
+      "rules": [
+        "Pages publiques uniquement",
+        "Aucun Gmail, Drive, Teetsh, espace authentifié ou donnée participante",
+        "Tout résultat reste UNVERIFIED jusqu'à source_verification",
+        "Les parcours de plus de 20 pages exigent une validation humaine"
+      ]
+    }
+  }
+}

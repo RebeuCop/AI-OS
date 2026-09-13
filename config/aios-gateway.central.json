@@ -1,0 +1,33 @@
+{
+  "default_project": "general",
+  "telegram": {
+    "allowed_user_ids": [],
+    "pairing_code_env": "AIOS_TELEGRAM_PAIRING_CODE",
+    "enabled": false,
+    "pairing_enabled": false
+  },
+  "security": {
+    "log_message_content": false,
+    "deny_when_allowlist_empty": true,
+    "max_message_characters": 6000
+  },
+  "discord": {
+    "allowed_user_ids": [],
+    "command_prefix": "!aios",
+    "enabled": false
+  },
+  "instance": "central",
+  "llm": {
+    "timeout_ms": 120000,
+    "model": "gemma3:12b-it-q4_K_M",
+    "vision_model": "gemma3:12b-it-q4_K_M",
+    "conversation_model": "gemma3:12b-it-q4_K_M",
+    "theory_writing_model": "gemma3:12b-it-q8_0",
+    "analysis_model": "qwen3.5:9b-q8_0",
+    "coding_model": "qwen3.5:9b-q8_0",
+    "uncensored_model": "dolphin3:8b",
+    "allow_uncensored": true,
+    "model_by_class": {"fast": "qwen3.5:9b-q4_K_M", "general": "gemma3:12b-it-q4_K_M", "reasoning": "gemma3:12b-it-q8_0"},
+    "endpoint": "http://127.0.0.1:11434/api/chat"
+  }
+}

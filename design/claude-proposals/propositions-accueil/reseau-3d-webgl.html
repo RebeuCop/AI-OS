@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIOS · Réseau cognitif — proposition D (vraie 3D WebGL)</title>
+<style>
+  :root{color-scheme:dark;--bg:#040a12;--panel:#091827f2;--line:#28536d;--text:#eef9ff;--muted:#9db6c6;
+    --cyan:#59dcff;--purple:#bc84ff;--green:#5de0a1;--orange:#ffad69;--yellow:#f6d365;--blue:#5f9dff;--danger:#ff8d8d}
+  *{box-sizing:border-box}
+  body{margin:0;background:#040a12;color:var(--text);font-family:Segoe UI,system-ui,sans-serif;overflow:hidden}
+  a,button,input{font-family:inherit}
+  a:focus-visible,button:focus-visible,input:focus-visible,li[tabindex]:focus-visible{outline:3px solid var(--cyan);outline-offset:2px;border-radius:6px}
+  .skip-link{position:absolute;left:12px;top:-60px;background:var(--cyan);color:#04212e;padding:10px 16px;border-radius:8px;font-weight:600;z-index:60;transition:top .18s cubic-bezier(.4,0,.2,1)}
+  .skip-link:focus{top:12px}
+  header{position:fixed;z-index:4;inset:0 0 auto;padding:15px 18px;background:#06101ced;border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .eyebrow{font-size:.7rem;letter-spacing:.16em;color:var(--cyan);text-transform:uppercase}
+  h1{font-size:1.2rem;font-weight:500;margin:.2rem 0}
+  .stats{color:var(--muted);font-size:.8rem;text-align:right}
+  .controls{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+  button,input,.nav{background:#0b2031;color:var(--text);border:1px solid #2b5c74;border-radius:8px;padding:9px 11px;font:inherit;font-size:.83rem;min-height:44px}
+  button,.nav{cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .nav{text-decoration:none}
+  button.active{background:#17628a;border-color:var(--cyan)}
+  input{min-width:210px}
+  button svg{width:15px;height:15px;flex:none}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
+  .detail{position:fixed;z-index:5;right:16px;top:130px;bottom:16px;width:min(455px,calc(100vw - 32px));padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);overflow:auto;box-shadow:0 20px 55px #0008}
+  .detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .detail-kind{color:var(--cyan);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase}
+  .detail h2{font-size:1.08rem;margin:4px 0 0;font-weight:500}
+  .detail h3{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;margin:18px 0 8px}
+  .detail p{color:var(--muted);margin:0;line-height:1.48;font-size:.86rem}
+  .detail .summary{color:var(--text);margin-top:13px}
+  .status{white-space:nowrap;border:1px solid #5c6d79;border-radius:99px;padding:3px 7px;font-size:.68rem}
+  .status.PARTIAL{border-color:#b38b3a;color:#ffe39c}.status.INFERENCE{border-color:#657ca8;color:#bcd1ff}
+  .status.VERIFIED{border-color:#2d8a63;color:#9dffd0}.status.UNVERIFIED,.status.CONTRADICTED{border-color:#a75b5b;color:#ffb5b5}
+  .caution{border-left:2px solid #b38b3a;padding-left:9px;margin-top:11px!important;font-size:.78rem!important}
+  .connection-list{display:grid;gap:7px}
+  .connection{display:grid;grid-template-columns:1fr auto;gap:8px;text-align:left;background:#0b203199;min-height:44px}
+  .connection strong{font-weight:500}.connection small{display:block;color:var(--muted);margin-top:2px}
+  .connection .kind{color:var(--cyan);font-size:.68rem;align-self:center}
+  .source{padding:10px 0;border-top:1px solid #234459}.source:first-child{border-top:0}
+  .source-title{display:flex;justify-content:space-between;gap:8px;align-items:start}
+  .source strong{font-size:.82rem;font-weight:500}.source p{font-size:.78rem;margin-top:5px}
+  .source code{display:block;color:#86b8d3;margin-top:5px;font-size:.7rem;overflow-wrap:anywhere}
+  .questions{margin:0;padding-left:18px;color:var(--muted);font-size:.82rem}.questions li+li{margin-top:6px}
+  .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:16px}.actions button,.actions a{flex:1;text-align:center;justify-content:center}
+  .open-link{display:flex;align-items:center;justify-content:center;color:var(--cyan);text-decoration:none;border:1px solid #2b5c74;border-radius:8px;padding:9px 11px;font-size:.83rem;min-height:44px}
+  .loading{opacity:.65}
+  .legend{position:fixed;z-index:4;left:16px;bottom:16px;background:#071522dd;border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--muted);font-size:.75rem}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 9px}.dot:first-child{margin-left:0}
+  .banner{position:fixed;z-index:4;left:16px;top:130px;max-width:360px;background:#2d2410dd;border:1px solid #7a611f;border-radius:10px;padding:10px 12px;font-size:.78rem;color:#ffe39c;display:none}
+  .banner.show{display:block}
+  .node-panel{position:fixed;z-index:6;top:0;left:0;height:100vh;width:min(320px,88vw);background:#050d16f5;border-right:1px solid var(--line);padding:130px 14px 14px;overflow:auto;transform:translateX(-100%);transition:transform .26s cubic-bezier(.4,0,.2,1)}
+  .node-panel.open{transform:translateX(0)}
+  .node-panel h2{font-size:.92rem;font-weight:500;margin:0 0 10px}
+  .node-panel input{width:100%;margin-bottom:10px}
+  .node-panel ul{list-style:none;margin:0;padding:0}
+  .node-panel li button{width:100%;text-align:left;justify-content:flex-start}
+  .node-panel li button.current{border-color:var(--cyan);background:#0c2c3d}
+  .node-panel li .swatch{width:9px;height:9px;border-radius:50%;flex:none}
+  @media(max-width:900px){.detail{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:48vh;padding:13px}.legend{display:none}header{padding:11px}.top{align-items:flex-start}.stats{font-size:.7rem}.controls{max-height:96px;overflow:auto}input{min-width:150px;flex:1}.banner{max-width:calc(100vw - 32px)}}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#liste-noeuds">Aller à la liste des nœuds (accès clavier)</a>
+<header>
+  <div class="top">
+    <div><div class="eyebrow">AIOS / proposition D — vraie 3D WebGL, non intégrée</div><h1>Réseau cognitif vivant</h1></div>
+    <div class="stats" id="stats" role="status">Chargement…</div>
+  </div>
+  <div class="controls" role="toolbar" aria-label="Filtres et outils du réseau">
+    <button class="active" data-filter="all">Tout</button>
+    <button data-filter="these">Doctorat</button>
+    <button data-filter="teaching">École</button>
+    <button data-filter="personal">Personnel</button>
+    <button data-filter="english">Anglais</button>
+    <button data-filter="technical">Technique</button>
+    <button id="activeOnly">Actifs seulement</button>
+    <input id="search" type="search" placeholder="Rechercher agent, auteur, concept…" aria-label="Rechercher dans le réseau">
+    <button id="motionToggle">
+      <svg id="motionIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z"/></svg>
+      <span id="motionLabel">Mettre en pause</span>
+    </button>
+    <button id="listToggle" aria-expanded="false" aria-controls="liste-noeuds">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Liste (clavier)
+    </button>
+    <button id="reset">Recentrer</button>
+    <a class="nav" href="/univers">Univers AIOS</a>
+  </div>
+</header>
+
+<div class="banner" id="offlineBanner" role="status">Connexion à <code>/voice-api/universe-graph</code> indisponible depuis ce fichier : affichage d'un jeu de données fictif de démonstration. Place ce fichier dans <code>voice-console/</code> et ouvre-le via le serveur AIOS pour voir les vraies données.</div>
+
+<canvas id="glcanvas" role="img" aria-label="Univers 3D interactif des cerveaux, auteurs, concepts, données, agents et skills AIOS. Glissez pour orbiter, molette pour zoomer, cliquez une sphère ou un lien pour voir toutes ses connexions en surbrillance."></canvas>
+<canvas id="labels" aria-hidden="true" style="position:fixed;inset:0;z-index:1;pointer-events:none;width:100vw;height:100vh"></canvas>
+
+<section class="detail" aria-live="polite">
+  <div class="detail-head">
+    <div><div class="detail-kind" id="kind">Noyau AIOS</div><h2 id="title">Directeur AIOS</h2></div>
+    <span class="status INFERENCE" id="statusBadge">INFERENCE</span>
+  </div>
+  <p class="summary" id="summary">Cliquez sur une sphère (ou un lien) pour ouvrir sa synthèse AIOS et faire briller toutes ses connexions directes.</p>
+  <h3>Lien avec la thèse</h3>
+  <p id="thesisLink">Le Directeur relie les quatre cerveaux et préserve leurs frontières.</p>
+  <p class="caution" id="caution">Une synthèse du graphe ne remplace jamais une source primaire.</p>
+  <h3>Connexions directes <span id="connectionCount"></span></h3>
+  <div class="connection-list" id="connections"></div>
+  <section id="sourcesSection" hidden><h3>Sources et traces</h3><div id="sources"></div></section>
+  <section id="questionsSection" hidden><h3>Questions à travailler</h3><ul class="questions" id="questions"></ul></section>
+  <div class="actions">
+    <button id="focus">Isoler ce voisinage</button>
+    <a class="open-link" id="open" hidden>Ouvrir cet espace</a>
+  </div>
+</section>
+
+<div class="legend" aria-hidden="true">
+  <span class="dot" style="background:var(--purple)"></span>Doctorat
+  <span class="dot" style="background:var(--green)"></span>École
+  <span class="dot" style="background:var(--orange)"></span>Personnel
+  <span class="dot" style="background:var(--yellow)"></span>Anglais
+  <span class="dot" style="background:var(--blue)"></span>Technique
+</div>
+
+<nav class="node-panel" id="liste-noeuds" aria-label="Liste accessible des nœuds du réseau">
+  <h2>Liste des nœuds (navigation clavier)</h2>
+  <input id="listSearch" type="search" placeholder="Filtrer la liste…" aria-label="Filtrer la liste des nœuds">
+  <ul id="nodeList"></ul>
+</nav>
+
+<script>
+(function(){
+"use strict";
+
+/* ================= Mathématiques 3D (mat4/vec3 minimales, sans dépendance externe) ================= */
+function mat4Perspective(fovy, aspect, near, far){
+  var f = 1/Math.tan(fovy/2), nf = 1/(near-far);
+  return new Float32Array([
+    f/aspect,0,0,0,
+    0,f,0,0,
+    0,0,(far+near)*nf,-1,
+    0,0,2*far*near*nf,0
+  ]);
+}
+function mat4LookAt(eye, center, up){
+  var zx=eye[0]-center[0], zy=eye[1]-center[1], zz=eye[2]-center[2];
+  var zl=Math.hypot(zx,zy,zz)||1; zx/=zl; zy/=zl; zz/=zl;
+  var xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+  var xl=Math.hypot(xx,xy,xz)||1; xx/=xl; xy/=xl; xz/=xl;
+  var yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+  return new Float32Array([
+    xx,yx,zx,0,
+    xy,yy,zy,0,
+    xz,yz,zz,0,
+    -(xx*eye[0]+xy*eye[1]+xz*eye[2]), -(yx*eye[0]+yy*eye[1]+yz*eye[2]), -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1
+  ]);
+}
+function mat4Multiply(a,b){
+  var out = new Float32Array(16);
+  for (var j=0;j<4;j++){
+    for (var i=0;i<4;i++){
+      out[j*4+i] = a[0*4+i]*b[j*4+0] + a[1*4+i]*b[j*4+1] + a[2*4+i]*b[j*4+2] + a[3*4+i]*b[j*4+3];
+    }
+  }
+  return out;
+}
+function mat4TransformVec3(m, v){
+  var x=v[0], y=v[1], z=v[2];
+  var cx = m[0]*x+m[4]*y+m[8]*z+m[12];
+  var cy = m[1]*x+m[5]*y+m[9]*z+m[13];
+  var cz = m[2]*x+m[6]*y+m[10]*z+m[14];
+  var cw = m[3]*x+m[7]*y+m[11]*z+m[15];
+  return [cx,cy,cz,cw];
+}
+
+/* ================= Modèle de données : appel réel à l'API AIOS, secours fictif si indisponible ================= */
+var GROUP_COLOR = {these:[0.737,0.518,1.0], teaching:[0.365,0.878,0.631], personal:[1.0,0.678,0.408],
+  english:[0.965,0.827,0.396], technical:[0.373,0.616,1.0], core:[0.349,0.863,1.0]};
+var STATUS_COLOR = {VERIFIED:"#2d8a63", PARTIAL:"#b38b3a", INFERENCE:"#657ca8", UNVERIFIED:"#a75b5b", CONTRADICTED:"#a75b5b"};
+var kindLabels = {core:"Noyau",brain:"Cerveau",agent:"Agent",skill:"Skill",concept:"Concept",question:"Question",axis:"Axe",
+  hypothesis:"Hypothèse",theory:"Cadre théorique",author:"Auteur",method:"Méthode",posture:"Posture",evidence:"Preuve",
+  corpus:"Corpus",service:"Service",tool:"Outil",article:"Article repéré",data:"Données / matériau"};
+var groupMap = {research:"these",monitoring:"these",these:"these",teaching:"teaching",personal:"personal",home:"personal",
+  english:"english",communication:"english",technical:"technical",core:"core"};
+function groupOf(n){ return groupMap[n.group] || n.group || "technical"; }
+
+function demoDataset(){
+  var N = [
+    {id:"director",label:"Directeur AIOS",kind:"core",group:"core",active:true},
+    {id:"these-agent",label:"Directeur de thèse",kind:"agent",group:"these",active:true},
+    {id:"sources",label:"Sources vérifiées",kind:"corpus",group:"these",active:true},
+    {id:"author-ex",label:"Auteur repère (exemple)",kind:"author",group:"these",active:true},
+    {id:"hypothese",label:"Hypothèse H1 (exemple)",kind:"hypothesis",group:"these",active:false},
+    {id:"ens-agent",label:"Assistant enseignement",kind:"agent",group:"teaching",active:true},
+    {id:"ebep",label:"Adaptation EBEP",kind:"skill",group:"teaching",active:true},
+    {id:"programme",label:"Programme officiel (exemple)",kind:"data",group:"teaching",active:true},
+    {id:"pers-agent",label:"Assistant personnel",kind:"agent",group:"personal",active:true},
+    {id:"projets",label:"Projets en cours",kind:"concept",group:"personal",active:true},
+    {id:"eng-agent",label:"English Coach",kind:"agent",group:"english",active:true},
+    {id:"cecrl",label:"Progression CECRL",kind:"skill",group:"english",active:true},
+    {id:"modeles",label:"Modèles locaux",kind:"tool",group:"technical",active:true},
+    {id:"gateway",label:"Passerelle AIOS",kind:"service",group:"technical",active:true}
+  ];
+  var E = [["director","these-agent"],["director","ens-agent"],["director","pers-agent"],["director","eng-agent"],["director","modeles"],
+    ["these-agent","sources"],["these-agent","author-ex"],["these-agent","hypothese"],
+    ["ens-agent","ebep"],["ens-agent","programme"],["pers-agent","projets"],["eng-agent","cecrl"],["modeles","gateway"]];
+  return { nodes:N, edges:E.map(function(e){ return {source:e[0], target:e[1]}; }),
+    stats:{brains:4, agents:5, active_agents:5, skills:3}, demo:true };
+}
+function demoDetail(node, edges, nodes){
+  var conns = edges.filter(function(e){ return e.source===node.id || e.target===node.id; }).map(function(e){
+    var otherId = e.source===node.id ? e.target : e.source;
+    var other = nodes.find(function(n){ return n.id===otherId; });
+    return { node: other, relation: "lié dans le réseau (exemple)", direction: e.source===node.id?"outgoing":"incoming" };
+  });
+  return {
+    synthesis:{ summary: node.kind==="core" ? "Oriente les demandes, garde les frontières entre les cerveaux et applique la règle de preuve documentaire." : ("Élément de démonstration (" + (kindLabels[node.kind]||node.kind) + "), données fictives — non connecté à l'API réelle."),
+      thesis_link: "Exemple de démonstration hors ligne.", caution: "UNVERIFIED — jeu de données de démonstration, ne pas citer.", status: node.status || "UNVERIFIED" },
+    connections: conns, sources: [], questions: []
+  };
+}
+
+/* ================= État global ================= */
+var canvas = document.getElementById("glcanvas");
+var gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+var labelCanvas = document.getElementById("labels");
+var labelCtx = labelCanvas.getContext("2d");
+var statsEl = document.getElementById("stats");
+var reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+var motionEnabled = !reduceMotionQuery.matches;
+var data = {nodes:[], edges:[]};
+var nodeById = {}, adjacency = {};
+var filter = "all", activeOnly = false, focusRoot = "", focusIds = null, searchTerm = "";
+var selected = "director", hovered = "", highlightEdge = null;
+var yaw = 0.4, pitch = -0.18, distance = 3.4, dragging = false, lastX = 0, lastY = 0, downX = 0, downY = 0;
+var elapsed = 0, lastFrame = null;
+var worldPos = {}; /* id -> [x,y,z] positions du frame courant */
+var screenPos = {}; /* id -> {x,y,z(depth),visible} */
+
+function hash(id){ var h=2166136261; for (var i=0;i<id.length;i++){ h = Math.imul(h ^ id.charCodeAt(i), 16777619); } return h>>>0; }
+var GROUP_CENTER = { core:[0,0,0], these:[-1.5,-0.25,0.3], teaching:[1.35,-0.3,0.25], personal:[0.95,1.05,-0.35],
+  english:[-0.8,1.1,0.15], technical:[0.05,-1.35,-0.3] };
+function seed(){
+  data.nodes.forEach(function(n){
+    var g = groupOf(n), c = GROUP_CENTER[g] || GROUP_CENTER.technical, h = hash(n.id);
+    n.orbitCenter = n.kind==="core" ? [0,0,0] : c;
+    n.orbitRadius = n.kind==="core" ? 0 : (n.kind==="brain"||n.kind==="agent" ? 0.32 : 0.55 + ((h>>8)%100)/220);
+    n.orbitAngle0 = (h%6283)/1000;
+    n.orbitTilt = ((h>>10)%200-100)/700;
+    n.orbitSpeed = n.kind==="core" ? 0 : (0.00007 + ((h>>12)%1000)/1000*0.00013) * (h%2===0?1:-1);
+    n.size = n.kind==="core" ? 30 : n.kind==="brain" ? 22 : (n.kind==="agent"||n.kind==="author") ? 15 : (n.kind==="skill"||n.kind==="corpus") ? 10 : 6;
+  });
+}
+function rebuildIndex(){
+  nodeById = {}; adjacency = {};
+  data.nodes.forEach(function(n){ nodeById[n.id]=n; });
+  data.edges.forEach(function(e){ (adjacency[e.source]=adjacency[e.source]||[]).push(e.target); (adjacency[e.target]=adjacency[e.target]||[]).push(e.source); });
+}
+function selectedNeighbors(id){ var ids = {}; ids[id]=true; data.edges.forEach(function(e){ if(e.source===id) ids[e.target]=true; if(e.target===id) ids[e.source]=true; }); return ids; }
+
+function groupVisible(n){
+  if (focusRoot && focusIds && !focusIds[n.id]) return false;
+  var g = groupOf(n);
+  return filter==="all" || g===filter || n.id==="director";
+}
+function matchesSearch(n){ if (!searchTerm) return true; return (n.label+" "+(n.role||"")+" "+n.kind).toLowerCase().indexOf(searchTerm)!==-1; }
+function visibleNodes(){ return data.nodes.filter(function(n){ return groupVisible(n) && (!activeOnly||n.active) && matchesSearch(n); }); }
+
+/* ================= WebGL : shaders ================= */
+function compile(type, src){
+  var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)){ console.error(gl.getShaderInfoLog(s)); }
+  return s;
+}
+function program(vsSrc, fsSrc){
+  var p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)){ console.error(gl.getProgramInfoLog(p)); }
+  return p;
+}
+var pointVS = "attribute vec3 aPos; attribute vec4 aColor; attribute float aSize;\n" +
+  "uniform mat4 uProj; uniform mat4 uView; varying vec4 vColor;\n" +
+  "void main(){ vec4 viewPos = uView * vec4(aPos,1.0); gl_Position = uProj * viewPos;\n" +
+  "  float dist = max(0.6, -viewPos.z); gl_PointSize = clamp(aSize * (3.4/dist), 2.0, 90.0); vColor = aColor; }";
+var pointFS = "precision mediump float; varying vec4 vColor; uniform sampler2D uSprite;\n" +
+  "void main(){ vec4 tex = texture2D(uSprite, gl_PointCoord); gl_FragColor = vec4(vColor.rgb, vColor.a * tex.a); }";
+var lineVS = "attribute vec3 aPos; attribute vec4 aColor; uniform mat4 uProj; uniform mat4 uView; varying vec4 vColor;\n" +
+  "void main(){ gl_Position = uProj * uView * vec4(aPos,1.0); vColor = aColor; }";
+var lineFS = "precision mediump float; varying vec4 vColor; void main(){ gl_FragColor = vColor; }";
+
+var progPoint = program(pointVS, pointFS);
+var progLine = program(lineVS, lineFS);
+
+/* texture sprite radiale (glow doux), générée localement, aucune image distante */
+function buildSpriteTexture(){
+  var size = 64, c = document.createElement("canvas"); c.width=c.height=size;
+  var cx = c.getContext("2d");
+  var g = cx.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+  g.addColorStop(0,"rgba(255,255,255,1)"); g.addColorStop(0.35,"rgba(255,255,255,0.9)");
+  g.addColorStop(0.75,"rgba(255,255,255,0.25)"); g.addColorStop(1,"rgba(255,255,255,0)");
+  cx.fillStyle = g; cx.fillRect(0,0,size,size);
+  var tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
+}
+var sprite = buildSpriteTexture();
+
+var pointBuf = gl.createBuffer(), pointColorBuf = gl.createBuffer(), pointSizeBuf = gl.createBuffer();
+var lineBuf = gl.createBuffer(), lineColorBuf = gl.createBuffer();
+
+/* ================= Étoiles de fond (vraie profondeur 3D, parallaxe naturelle) ================= */
+var STAR_COUNT = 900;
+var starPositions = new Float32Array(STAR_COUNT*3);
+var starColors = new Float32Array(STAR_COUNT*4);
+var starSizes = new Float32Array(STAR_COUNT);
+(function seedStars(){
+  for (var i=0;i<STAR_COUNT;i++){
+    var r = 8 + Math.random()*14, theta = Math.random()*Math.PI*2, phi = Math.acos(2*Math.random()-1);
+    starPositions[i*3] = r*Math.sin(phi)*Math.cos(theta);
+    starPositions[i*3+1] = r*Math.sin(phi)*Math.sin(theta);
+    starPositions[i*3+2] = r*Math.cos(phi);
+    var b = 0.5 + Math.random()*0.5;
+    starColors[i*4]=b; starColors[i*4+1]=b; starColors[i*4+2]=Math.min(1,b+0.08); starColors[i*4+3]=0.55+Math.random()*0.35;
+    starSizes[i] = 8 + Math.random()*14;
+  }
+})();
+
+function hexToRgb(hex){ var v = parseInt(hex.slice(1),16); return [((v>>16)&255)/255, ((v>>8)&255)/255, (v&255)/255]; }
+
+/* ================= Rendu ================= */
+function nodeWorldPosition(n, t){
+  var angle = n.orbitAngle0 + (motionEnabled ? n.orbitSpeed * t : 0);
+  var ox = Math.cos(angle) * n.orbitRadius, oz = Math.sin(angle) * n.orbitRadius, oy = Math.sin(angle*0.7) * n.orbitRadius * n.orbitTilt;
+  return [ n.orbitCenter[0]+ox, n.orbitCenter[1]+oy, n.orbitCenter[2]+oz ];
+}
+function cameraEye(){
+  var cy = Math.cos(pitch), sy = Math.sin(pitch);
+  return [ distance*Math.sin(yaw)*cy, distance*sy, distance*Math.cos(yaw)*cy ];
+}
+
+function frame(now){
+  if (lastFrame===null) lastFrame = now;
+  var dt = now - lastFrame; lastFrame = now;
+  if (motionEnabled){ elapsed += dt; yaw += dt*0.000018; }
+
+  var w = canvas.clientWidth, h = canvas.clientHeight, d = window.devicePixelRatio||1;
+  canvas.width = Math.max(1,w*d); canvas.height = Math.max(1,h*d);
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clearColor(0.012,0.024,0.043,1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  var proj = mat4Perspective(Math.PI/4, w/Math.max(1,h), 0.1, 60);
+  var eye = cameraEye();
+  var view = mat4LookAt(eye, [0,0,0], [0,1,0]);
+  var viewProj = mat4Multiply(proj, view);
+
+  var vn = visibleNodes();
+  var visibleIds = {}; vn.forEach(function(n){ visibleIds[n.id]=true; });
+  worldPos = {}; screenPos = {};
+  vn.forEach(function(n){
+    var wp = nodeWorldPosition(n, elapsed); worldPos[n.id] = wp;
+    var clip = mat4TransformVec3(viewProj, wp);
+    var ndcX = clip[0]/clip[3], ndcY = clip[1]/clip[3];
+    screenPos[n.id] = { x: (ndcX*0.5+0.5)*w, y: (1-(ndcY*0.5+0.5))*h, depth: clip[3], visible: clip[3] > 0.05 };
+  });
+
+  var neighbors = selectedNeighbors(selected);
+
+  /* -------- lignes (liens) -------- */
+  var linePos = [], lineCol = [];
+  data.edges.forEach(function(e){
+    if (!visibleIds[e.source] || !visibleIds[e.target]) return;
+    var a = worldPos[e.source], b = worldPos[e.target]; if (!a||!b) return;
+    var connected = e.source===selected || e.target===selected;
+    var isHighlightEdge = highlightEdge && ((highlightEdge.source===e.source && highlightEdge.target===e.target) || (highlightEdge.source===e.target && highlightEdge.target===e.source));
+    var alpha = isHighlightEdge ? 1 : (connected ? 0.85 : (focusRoot ? 0.10 : 0.16));
+    var col = isHighlightEdge ? [1,1,1] : (connected ? [0.74,0.93,1] : [0.43,0.57,0.65]);
+    linePos.push(a[0],a[1],a[2], b[0],b[1],b[2]);
+    lineCol.push(col[0],col[1],col[2],alpha, col[0],col[1],col[2],alpha);
+
+    /* particule de circulation animée le long du lien, plus marquée sur les connexions mises en avant */
+    var period = 3600 + (hash(e.source+e.target)%2600);
+    var phase = (hash(e.target+e.source)%1000)/1000;
+    var t = motionEnabled ? ((elapsed + phase*period) % period)/period : 0.5;
+    if (connected || isHighlightEdge || !focusRoot){
+      var px = a[0]+(b[0]-a[0])*t, py = a[1]+(b[1]-a[1])*t, pz = a[2]+(b[2]-a[2])*t;
+      worldPos["__pulse_"+e.source+"_"+e.target] = [px,py,pz];
+    }
+  });
+  gl.useProgram(progLine);
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(linePos), gl.DYNAMIC_DRAW);
+  var aPosL = gl.getAttribLocation(progLine,"aPos"); gl.enableVertexAttribArray(aPosL); gl.vertexAttribPointer(aPosL,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineColorBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lineCol), gl.DYNAMIC_DRAW);
+  var aColL = gl.getAttribLocation(progLine,"aColor"); gl.enableVertexAttribArray(aColL); gl.vertexAttribPointer(aColL,4,gl.FLOAT,false,0,0);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progLine,"uProj"), false, proj);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progLine,"uView"), false, view);
+  gl.lineWidth(1);
+  gl.drawArrays(gl.LINES, 0, linePos.length/3);
+
+  /* -------- points : étoiles de fond -------- */
+  gl.useProgram(progPoint);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progPoint,"uProj"), false, proj);
+  gl.uniformMatrix4fv(gl.getUniformLocation(progPoint,"uView"), false, view);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sprite);
+  gl.uniform1i(gl.getUniformLocation(progPoint,"uSprite"), 0);
+
+  function drawPoints(positions, colors, sizes){
+    gl.bindBuffer(gl.ARRAY_BUFFER, pointBuf); gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
+    var aPos = gl.getAttribLocation(progPoint,"aPos"); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos,3,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pointColorBuf); gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
+    var aCol = gl.getAttribLocation(progPoint,"aColor"); gl.enableVertexAttribArray(aCol); gl.vertexAttribPointer(aCol,4,gl.FLOAT,false,0,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pointSizeBuf); gl.bufferData(gl.ARRAY_BUFFER, sizes, gl.DYNAMIC_DRAW);
+    var aSize = gl.getAttribLocation(progPoint,"aSize"); gl.enableVertexAttribArray(aSize); gl.vertexAttribPointer(aSize,1,gl.FLOAT,false,0,0);
+    gl.drawArrays(gl.POINTS, 0, positions.length/3);
+  }
+  drawPoints(starPositions, starColors, starSizes);
+
+  /* -------- points : particules de circulation -------- */
+  var pulseKeys = Object.keys(worldPos).filter(function(k){ return k.indexOf("__pulse_")===0; });
+  if (pulseKeys.length){
+    var pp=[], pc=[], ps=[];
+    pulseKeys.forEach(function(k){ var p=worldPos[k]; pp.push(p[0],p[1],p[2]); pc.push(0.75,0.94,1,0.9); ps.push(10); });
+    drawPoints(new Float32Array(pp), new Float32Array(pc), new Float32Array(ps));
+  }
+
+  /* -------- points : nœuds (sphères) -------- */
+  var np=[], nc=[], ns=[];
+  vn.slice().sort(function(a,b){ return (screenPos[b.id]?screenPos[b.id].depth:0) - (screenPos[a.id]?screenPos[a.id].depth:0); }).forEach(function(n){
+    var wp = worldPos[n.id]; if (!wp) return;
+    var isSel = n.id===selected, isHover = n.id===hovered, isNear = !!neighbors[n.id];
+    var dim = focusRoot && !isNear;
+    var col = GROUP_COLOR[groupOf(n)] || GROUP_COLOR.technical;
+    var alpha = !n.active && n.kind==="agent" ? 0.35 : (dim ? 0.16 : (isNear||!selected ? 1 : 0.42));
+    var emphasis = isSel ? 1.55 : (isHover ? 1.28 : (isNear ? 1.08 : 1));
+    var pulse = (isSel && motionEnabled) ? 1 + Math.sin(elapsed/420)*0.12 : 1;
+    np.push(wp[0],wp[1],wp[2]);
+    nc.push(col[0],col[1],col[2], alpha);
+    ns.push(n.size * emphasis * pulse * (window.devicePixelRatio||1));
+  });
+  drawPoints(new Float32Array(np), new Float32Array(nc), new Float32Array(ns));
+
+  /* -------- étiquettes texte (canvas 2D superposé, net et lisible à toute distance) -------- */
+  labelCanvas.width = Math.max(1,w*d); labelCanvas.height = Math.max(1,h*d);
+  labelCtx.setTransform(d,0,0,d,0,0); labelCtx.clearRect(0,0,w,h);
+  vn.forEach(function(n){
+    var p = screenPos[n.id]; if (!p || !p.visible) return;
+    var isSel = n.id===selected, isHover = n.id===hovered;
+    var showLabel = n.kind==="core" || n.kind==="brain" || n.kind==="agent" || n.kind==="author" || isSel || isHover || searchTerm;
+    if (!showLabel) return;
+    var dim = focusRoot && !neighbors[n.id];
+    labelCtx.globalAlpha = dim ? 0.22 : (isSel||isHover ? 1 : 0.85);
+    labelCtx.fillStyle = "#eef9ff";
+    labelCtx.font = (isSel ? "600 " : "500 ") + Math.max(12, 13*Math.min(1.6, 260/Math.max(60,p.depth*80))) + "px Segoe UI, system-ui, sans-serif";
+    labelCtx.textAlign = "center";
+    labelCtx.fillText(n.label, p.x, p.y + (n.size||14) + 17);
+  });
+  labelCtx.globalAlpha = 1;
+
+  statsEl.textContent = vn.length + " nœuds affichés" + (data.stats ? " · " + (data.stats.brains||0) + " cerveaux · " + (data.stats.agents||0) + " agents · " + (data.stats.skills||0) + " skills" : "") + (data.demo ? " · démo hors ligne" : "") + " · mouvement " + (motionEnabled?"actif":"en pause");
+  requestAnimationFrame(frame);
+}
+
+/* ================= Sélection / panneau détail (structure alignée sur aios-graph.html en production) ================= */
+var title=document.getElementById("title"), kind=document.getElementById("kind"), summary=document.getElementById("summary"),
+    thesisLink=document.getElementById("thesisLink"), caution=document.getElementById("caution"), statusBadge=document.getElementById("statusBadge"),
+    connectionsEl=document.getElementById("connections"), connectionCount=document.getElementById("connectionCount"),
+    sourcesSection=document.getElementById("sourcesSection"), sourcesEl=document.getElementById("sources"),
+    questionsSection=document.getElementById("questionsSection"), questionsEl=document.getElementById("questions"),
+    openLink=document.getElementById("open"), focusButton=document.getElementById("focus"), detailPanel=document.querySelector(".detail");
+var detailRequest = 0;
+function setStatus(v){ statusBadge.textContent=v; statusBadge.className="status "+v; }
+function renderConnections(items){
+  connectionsEl.replaceChildren(); connectionCount.textContent = "("+items.length+")";
+  items.forEach(function(item){
+    if (!item.node) return;
+    var b = document.createElement("button"); b.className="connection"; b.type="button";
+    var text = document.createElement("span"); var strong=document.createElement("strong"); strong.textContent=item.node.label;
+    var small = document.createElement("small"); small.textContent = (item.direction==="outgoing"?"→ ":"← ")+item.relation;
+    text.append(strong,small);
+    var type = document.createElement("span"); type.className="kind"; type.textContent = kindLabels[item.node.kind]||item.node.kind;
+    b.append(text,type); b.onclick=function(){ select(item.node.id); };
+    connectionsEl.append(b);
+  });
+}
+function renderSources(items){
+  sourcesEl.replaceChildren(); sourcesSection.hidden = !items.length;
+  items.forEach(function(item){
+    var block=document.createElement("article"); block.className="source";
+    var head=document.createElement("div"); head.className="source-title";
+    var strong=document.createElement("strong"); strong.textContent=item.type;
+    var badge=document.createElement("span"); badge.className="status "+item.status; badge.textContent=item.status;
+    head.append(strong,badge);
+    var citation=document.createElement("p"); citation.textContent=item.citation;
+    var passage=document.createElement("p"); passage.textContent=item.passage;
+    var locator=document.createElement("code"); locator.textContent=item.locator;
+    block.append(head,citation,passage,locator); sourcesEl.append(block);
+  });
+}
+function renderQuestions(items){
+  questionsEl.replaceChildren(); questionsSection.hidden = !items.length;
+  items.forEach(function(t){ var li=document.createElement("li"); li.textContent=t; questionsEl.append(li); });
+}
+function select(id){
+  var n = nodeById[id]; if (!n) return;
+  selected = id; highlightEdge = null;
+  var request = ++detailRequest;
+  kind.textContent = kindLabels[n.kind]||n.kind; title.textContent = n.label;
+  summary.textContent = "Construction de la synthèse et des relations…"; thesisLink.textContent=""; caution.textContent="";
+  setStatus("INFERENCE"); detailPanel.classList.add("loading");
+  openLink.hidden = !n.url; if (n.url){ openLink.href=n.url; openLink.textContent="Ouvrir cet espace"; }
+  document.querySelectorAll(".node-panel li button").forEach(function(b){ b.classList.toggle("current", b.dataset.id===id); });
+
+  if (data.demo){
+    var result = demoDetail(n, data.edges, data.nodes);
+    summary.textContent = result.synthesis.summary; thesisLink.textContent = result.synthesis.thesis_link;
+    caution.textContent = result.synthesis.caution; setStatus(result.synthesis.status);
+    renderConnections(result.connections); renderSources(result.sources); renderQuestions(result.questions);
+    detailPanel.classList.remove("loading");
+    return;
+  }
+  try { history.replaceState(null,"", location.pathname+"?node="+encodeURIComponent(id)); } catch(e){}
+  fetch("/voice-api/node-detail?id="+encodeURIComponent(id)).then(function(r){
+    return r.json().then(function(result){ if (!r.ok) throw new Error(result.error||"Détail indisponible"); return result; });
+  }).then(function(result){
+    if (request!==detailRequest) return;
+    summary.textContent = result.synthesis.summary; thesisLink.textContent = result.synthesis.thesis_link;
+    caution.textContent = result.synthesis.caution; setStatus(result.synthesis.status);
+    renderConnections(result.connections); renderSources(result.sources); renderQuestions(result.questions);
+  }).catch(function(error){
+    if (request!==detailRequest) return;
+    summary.textContent = error.message; thesisLink.textContent = "Le nœud reste visible dans le réseau, mais sa fiche détaillée est indisponible.";
+    caution.textContent = "UNVERIFIED — aucun résumé ne doit être réutilisé tant que la fiche ne charge pas."; setStatus("UNVERIFIED");
+    renderConnections([]); renderSources([]); renderQuestions([]);
+  }).finally(function(){ if (request===detailRequest) detailPanel.classList.remove("loading"); });
+}
+
+/* ================= Interaction pointeur : orbite caméra + sélection (nœud OU lien) ================= */
+function hitTestNode(x,y){
+  var b = canvas.getBoundingClientRect();
+  var vn = visibleNodes().slice().sort(function(a,z){ return (screenPos[z.id]?-screenPos[z.id].depth:0) - (screenPos[a.id]?-screenPos[a.id].depth:0); });
+  for (var i=0;i<vn.length;i++){
+    var n = vn[i], p = screenPos[n.id]; if (!p || !p.visible) continue;
+    if (Math.hypot(x-b.left-p.x, y-b.top-p.y) < 22) return n;
+  }
+  return null;
+}
+function hitTestEdge(x,y){
+  var b = canvas.getBoundingClientRect(), px = x-b.left, py = y-b.top, best=null, bestDist=14;
+  data.edges.forEach(function(e){
+    var a = screenPos[e.source], c = screenPos[e.target]; if (!a||!c||!a.visible||!c.visible) return;
+    var dx=c.x-a.x, dy=c.y-a.y, len2=dx*dx+dy*dy;
+    var t = len2 ? Math.max(0,Math.min(1,((px-a.x)*dx+(py-a.y)*dy)/len2)) : 0;
+    var qx=a.x+dx*t, qy=a.y+dy*t, dist=Math.hypot(px-qx,py-qy);
+    if (dist<bestDist){ bestDist=dist; best=e; }
+  });
+  return best;
+}
+canvas.addEventListener("pointerdown", function(e){ dragging=true; lastX=downX=e.clientX; lastY=downY=e.clientY; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointermove", function(e){
+  var hit = hitTestNode(e.clientX,e.clientY); hovered = hit ? hit.id : "";
+  canvas.style.cursor = hit ? "pointer" : (dragging ? "grabbing" : "grab");
+  if (dragging){ yaw += (e.clientX-lastX)*0.007; pitch = Math.max(-1.3,Math.min(1.3, pitch+(e.clientY-lastY)*0.006)); lastX=e.clientX; lastY=e.clientY; }
+});
+canvas.addEventListener("pointerup", function(e){
+  dragging=false;
+  if (Math.hypot(e.clientX-downX, e.clientY-downY) < 7){
+    var hitN = hitTestNode(e.clientX,e.clientY);
+    if (hitN){ select(hitN.id); return; }
+    var hitE = hitTestEdge(e.clientX,e.clientY);
+    if (hitE){ highlightEdge = hitE; select(hitE.source); }
+  }
+});
+canvas.addEventListener("wheel", function(e){ e.preventDefault(); distance = Math.max(1.2, Math.min(9, distance*(e.deltaY>0?1.08:0.92))); }, {passive:false});
+
+/* ================= Filtres / recherche / mouvement / liste clavier (identique en principe à la logique de production) ================= */
+document.querySelectorAll("[data-filter]").forEach(function(b){
+  b.addEventListener("click", function(){
+    filter = b.dataset.filter; focusRoot=""; focusIds=null; focusButton.textContent="Isoler ce voisinage";
+    document.querySelectorAll("[data-filter]").forEach(function(x){ x.classList.toggle("active", x===b); });
+  });
+});
+document.getElementById("activeOnly").addEventListener("click", function(){ activeOnly=!activeOnly; this.classList.toggle("active", activeOnly); });
+document.getElementById("search").addEventListener("input", function(){ searchTerm = this.value.trim().toLowerCase(); });
+document.getElementById("reset").addEventListener("click", function(){
+  yaw=0.4; pitch=-0.18; distance=3.4; document.getElementById("search").value=""; searchTerm=""; filter="all"; activeOnly=false; focusRoot=""; focusIds=null;
+  focusButton.textContent="Isoler ce voisinage";
+  document.querySelectorAll("[data-filter]").forEach(function(x){ x.classList.toggle("active", x.dataset.filter==="all"); });
+  document.getElementById("activeOnly").classList.remove("active");
+});
+focusButton.addEventListener("click", function(){
+  if (focusRoot===selected){ focusRoot=""; focusIds=null; focusButton.textContent="Isoler ce voisinage"; }
+  else { focusRoot=selected; focusIds=selectedNeighbors(selected); focusButton.textContent="Revenir au réseau complet"; }
+});
+
+var motionBtn=document.getElementById("motionToggle"), motionIcon=document.getElementById("motionIcon"), motionLabel=document.getElementById("motionLabel");
+function applyMotionUI(){
+  motionBtn.classList.toggle("active", motionEnabled);
+  motionLabel.textContent = motionEnabled ? "Mettre en pause" : "Activer le mouvement";
+  motionIcon.innerHTML = motionEnabled ? '<path d="M7 5h3v14H7zM14 5h3v14h-3z"/>' : '<path d="M8 5v14l11-7z"/>';
+}
+motionBtn.addEventListener("click", function(){ motionEnabled = !motionEnabled; applyMotionUI(); });
+applyMotionUI();
+
+var listPanel=document.getElementById("liste-noeuds"), listToggle=document.getElementById("listToggle"), listSearch=document.getElementById("listSearch"), nodeListEl=document.getElementById("nodeList");
+function colorHex(n){ var c = GROUP_COLOR[groupOf(n)]||GROUP_COLOR.technical; return "rgb("+Math.round(c[0]*255)+","+Math.round(c[1]*255)+","+Math.round(c[2]*255)+")"; }
+function renderList(){
+  var q = listSearch.value.trim().toLowerCase();
+  nodeListEl.innerHTML = "";
+  data.nodes.filter(function(n){ return !q || (n.label+" "+groupOf(n)).toLowerCase().indexOf(q)!==-1; }).forEach(function(n){
+    var li=document.createElement("li"); var btn=document.createElement("button"); btn.dataset.id=n.id;
+    btn.innerHTML = '<span class="swatch" style="background:'+colorHex(n)+'" aria-hidden="true"></span>' + n.label;
+    btn.addEventListener("click", function(){ select(n.id); });
+    li.appendChild(btn); nodeListEl.appendChild(li);
+  });
+}
+listSearch.addEventListener("input", renderList);
+listToggle.addEventListener("click", function(){
+  var open = listPanel.classList.toggle("open");
+  listToggle.setAttribute("aria-expanded", open?"true":"false");
+  if (open) listSearch.focus();
+});
+
+/* ================= Chargement des données ================= */
+function boot(dataset){
+  data = dataset; seed(); rebuildIndex(); renderList();
+  var requested = null; try { requested = new URLSearchParams(location.search).get("node"); } catch(e){}
+  select((requested && nodeById[requested]) ? requested : (nodeById.director ? "director" : data.nodes[0].id));
+  requestAnimationFrame(frame);
+}
+if (window.location.protocol === "file:") {
+  document.getElementById("offlineBanner").classList.add("show");
+  boot(demoDataset());
+} else {
+  fetch("/voice-api/universe-graph").then(function(r){ return r.json(); }).then(function(g){
+    g.demo = false; boot(g);
+  }).catch(function(){
+    document.getElementById("offlineBanner").classList.add("show");
+    boot(demoDataset());
+  });
+}
+})();
+</script>
+</body>
+</html>

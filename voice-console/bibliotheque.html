@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bibliothèque AIOS</title>
+<style>
+:root{color-scheme:dark;--bg:#040912;--panel:#0a1826;--line:#214f68;--text:#edf9ff;--muted:#9bb5c5;--cyan:#58dcff;--green:#67e6aa;--amber:#ffd17a;--red:#ff8f8f}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 75% 5%,#17354b,#040912 52rem);color:var(--text);font-family:Inter,Segoe UI,system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:26px 18px 70px}nav{display:flex;gap:8px;flex-wrap:wrap}a,button,input,select{font:inherit}nav a,.button{color:var(--text);text-decoration:none;border:1px solid var(--line);background:#081725;border-radius:9px;padding:8px 11px;cursor:pointer}
+.hero{margin:28px 0}.eyebrow{color:var(--cyan);letter-spacing:.18em;font-size:.72rem}h1{font-size:clamp(2rem,6vw,4.3rem);font-weight:500;margin:.15rem 0}.hero p{color:var(--muted);max-width:850px;line-height:1.55}
+.legend{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.legend article{border:1px solid var(--line);background:#071522;border-radius:12px;padding:12px}.legend strong{display:block;color:var(--cyan);font-size:.85rem}.legend span{color:var(--muted);font-size:.76rem;line-height:1.45}.analysis-progress{border:1px solid var(--line);background:#071522;border-radius:12px;padding:13px;margin:12px 0;color:var(--muted);font-size:.86rem}.progress-track{height:7px;background:#03101a;border-radius:99px;overflow:hidden;margin-top:9px}.progress-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .4s}
+.upload{border:1px solid #2d738e;background:linear-gradient(145deg,#0d2233,#07121d);border-radius:16px;padding:18px;display:grid;gap:13px}.drop{border:1px dashed #3f91ad;border-radius:13px;padding:25px;text-align:center;color:var(--muted)}.drop.drag{background:#12344a;border-color:var(--cyan)}
+.upload-row,.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.upload-row select,.toolbar select,.toolbar input{background:#06111b;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.toolbar{margin:22px 0}.toolbar input{flex:1;min-width:230px}.privacy{color:var(--muted);font-size:.83rem}.privacy input{accent-color:var(--cyan)}.status{min-height:1.4em;color:var(--green)}
+.sections{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px}.section-pill{border:1px solid var(--line);border-radius:99px;padding:6px 10px;color:var(--muted);font-size:.77rem;cursor:pointer}.section-pill:hover{color:var(--cyan);border-color:#3f91ad}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.doc{border:1px solid var(--line);background:#091724dd;border-radius:13px;padding:14px;min-height:190px;display:flex;flex-direction:column}.doc h3{font-size:.98rem;margin:8px 0;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:.77rem;line-height:1.5;white-space:pre-line}
+.badges{display:flex;gap:5px;flex-wrap:wrap}.badge{border:1px solid #7c6634;color:var(--amber);border-radius:99px;padding:2px 7px;font-size:.68rem}.badge.verified{border-color:#347959;color:var(--green)}.badge.inference{border-color:#356782;color:var(--cyan)}.badge.error{border-color:#844;color:var(--red)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:auto;padding-top:13px}.actions a{color:var(--cyan);text-decoration:none;font-size:.82rem}.empty{text-align:center;color:var(--muted);padding:45px;grid-column:1/-1}
+@media(max-width:900px){.grid,.legend{grid-template-columns:1fr 1fr}}@media(max-width:620px){.grid,.legend{grid-template-columns:1fr}}
+.classification-box{margin-top:10px;padding:9px;border:1px solid #28546b;border-radius:9px;background:#06111b;display:grid;gap:7px}.classification-box select,.classification-box input{width:100%;background:#040d15;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px}.classification-box small{color:var(--muted);line-height:1.35}.classification-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.classification-box button{justify-self:start}@media(max-width:500px){.classification-row{grid-template-columns:1fr}}
+</style>
+<style id="aios-universe-back-style">.aios-universe-back{position:fixed;left:14px;bottom:14px;z-index:2147483647;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #58dcff88;border-radius:999px;background:#061522e8;color:#eafaff!important;text-decoration:none!important;font:600 13px/1.2 Inter,Segoe UI,system-ui,sans-serif;box-shadow:0 0 22px #1ca9d544;backdrop-filter:blur(10px)}.aios-universe-back:hover{background:#0d3046;border-color:#72e4ff;transform:translateY(-1px)}@media(max-width:560px){.aios-universe-back{left:9px;bottom:9px;padding:8px 11px;font-size:12px}}</style><style id="aiosGlobalDockStyle">.aios-global-dock{position:fixed;z-index:9999;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:5px;padding:7px;border:1px solid #63e5ff40;border-radius:999px;background:#050913eF;box-shadow:0 18px 55px #000a;backdrop-filter:blur(16px);max-width:calc(100vw - 20px);overflow:auto}.aios-global-dock a{white-space:nowrap;text-decoration:none;color:#b8cede!important;border:1px solid #ffffff16;border-radius:999px;padding:8px 10px;font:700 12px Inter,Segoe UI,sans-serif;background:#0a1725}.aios-global-dock a:hover{color:#05101a!important;background:#63e5ff}@media(max-width:680px){.aios-global-dock{left:8px;right:8px;transform:none;justify-content:flex-start}.aios-global-dock a{padding:8px 9px}}</style><link rel="stylesheet" href="/aios-design-system.css">
+</head>
+<body><a id="aios-universe-back" class="aios-universe-back" href="/univers">← Mon Univers</a>
+<main>
+<nav><a href="/univers">Univers AIOS</a><a href="/pilotage">Pilotage doctoral</a><a href="/atelier-preuves">Atelier de preuves</a><a href="/aios-live">AIOS Live</a><a href="/archives">Mémoire & archives</a><a href="/aios-3d">Réseau 3D</a></nav>
+<section class="hero"><div class="eyebrow">AIOS / DOCUMENTS</div><h1>Bibliothèque</h1><p>Chaque nouveau dépôt reçoit un rapport individuel. Les fichiers restent à leur emplacement d’origine : « Documents de travail » est un classement virtuel et réversible.</p></section>
+<section class="legend">
+<article><strong>VERIFIED</strong><span>Élément contrôlé : identité bibliographique ou passage exact. Cela ne valide pas automatiquement tout le document.</span></article>
+<article><strong>PARTIAL</strong><span>Une partie est contrôlée, mais il manque encore une vérification, une nuance ou une validation humaine.</span></article>
+<article><strong>INFERENCE</strong><span>Résumé, score d’utilité et rapprochement avec la thèse proposés par l’analyse, jamais utilisés comme preuve.</span></article>
+<article><strong>ACCÈS UNIVERSITAIRE</strong><span>Référence pertinente repérée, mais texte intégral non consulté. À récupérer légalement avec votre futur accès.</span></article>
+</section>
+<section class="analysis-progress" id="analysisStatus">Calcul de la progression…</section>
+<section class="upload">
+<div class="drop" id="drop"><strong>Déposer des documents</strong><br><span>PDF, Word, Excel, PowerPoint, texte, EPUB ou HTML · 50 Mo maximum</span><br><input type="file" id="files" multiple accept=".pdf,.doc,.docx,.txt,.md,.csv,.xls,.xlsx,.ppt,.pptx,.epub,.odt,.ods,.odp,.html,.htm"></div>
+<div class="upload-row">
+<label>Cerveau <select id="uploadProject"><option value="these">Doctorat</option><option value="enseignement">École</option><option value="personnel">Personnel</option><option value="anglais">Anglais</option></select></label>
+<label>Nature <select id="uploadRole"><option value="auto">Détection automatique</option><option value="source">Source / article / ouvrage</option><option value="working_document">Document de travail / fiche / protocole</option></select></label>
+<label class="privacy"><input type="checkbox" id="privacy"> Je confirme l’absence de données de participant, consentement ou données d’élève identifiables.</label>
+<button class="button" id="upload">Téléverser et analyser</button>
+</div><div class="status" id="uploadStatus"></div>
+</section>
+<section class="toolbar"><input id="search" type="search" placeholder="Rechercher un titre, un dossier ou un rapport"><select id="section"><option value="all">Toutes les collections</option></select><button class="button" id="refresh">Actualiser</button></section>
+<div class="sections" id="sections"></div>
+<section class="grid" id="grid"><div class="empty">Chargement de la bibliothèque…</div></section>
+</main>
+<script>
+const grid=document.querySelector('#grid');
+const search=document.querySelector('#search');
+const section=document.querySelector('#section');
+const fileInput=document.querySelector('#files');
+const drop=document.querySelector('#drop');
+const uploadStatus=document.querySelector('#uploadStatus');
+const analysisStatus=document.querySelector('#analysisStatus');
+let library={files:[],sections:[]};
+function size(bytes){if(bytes<1024)return bytes+' o';if(bytes<1048576)return(bytes/1024).toFixed(1)+' Ko';return(bytes/1048576).toFixed(1)+' Mo'}
+function badge(text,kind){const item=document.createElement('span');item.className='badge '+(kind||'');item.textContent=text;return item}
+function render(){
+  const q=search.value.trim().toLowerCase(),selected=section.value;
+  const files=library.files.filter(function(file){
+    return (selected==='all'||file.section===selected||(file.collections||[]).includes(selected))&&(!q||(file.name+' '+file.relative_path+' '+file.section_label+' '+(file.doi||'')+' '+(file.authors||[]).join(' ')+' '+(file.linked_concepts||[]).join(' ')).toLowerCase().includes(q));
+  });
+  grid.replaceChildren();
+  if(!files.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Aucun document ne correspond à ce filtre.';grid.append(empty);return}
+  files.forEach(function(file){
+    const card=document.createElement('article');card.className='doc';
+    const badges=document.createElement('div');badges.className='badges';
+    badges.append(badge(file.status,file.status==='VERIFIED'?'verified':''));
+    if(file.source_identity_status)badges.append(badge('SOURCE '+file.source_identity_status,file.source_identity_status==='VERIFIED'?'verified':''));
+    if(file.report_processing&&file.report_processing!=='COMPLETE')badges.append(badge('RAPPORT '+file.report_processing,file.report_processing==='ERROR'?'error':'inference'));
+    if(file.access_status==='university_required')badges.append(badge('ACCÈS UNIVERSITAIRE','error'));
+    if(file.priority)badges.append(badge('PRIORITÉ '+file.priority.toUpperCase(),'inference'));
+    if(file.usefulness_percent!=null)badges.append(badge('UTILITÉ '+file.usefulness_percent+' %','inference'));
+    const title=document.createElement('h3');title.textContent=file.name;
+    const meta=document.createElement('div');meta.className='meta';
+    meta.textContent=file.section_label+(file.virtual_reference?' · Référence sans fichier':' · '+size(file.size))+'\n'+new Date(file.modified_at).toLocaleString('fr-FR')+'\n'+file.relative_path+(file.doi?'\nDOI : '+file.doi:'')+(file.linked_hypotheses?.length?'\nHypothèses : '+file.linked_hypotheses.join(', ')+' — INFERENCE':'')+(file.thesis_interest?'\nIntérêt : '+file.thesis_interest:'');
+    const actions=document.createElement('div');actions.className='actions';
+    if(file.virtual_reference){
+      if(file.external_url){const external=document.createElement('a');external.href=file.external_url;external.target='_blank';external.rel='noopener';external.textContent='Accéder à la référence';actions.append(external)}
+    }else{
+      const view=document.createElement('a');view.href='/voice-api/library/view?id='+encodeURIComponent(file.id);view.target='_blank';view.textContent='Ouvrir';
+      const download=document.createElement('a');download.href='/voice-api/library/file?id='+encodeURIComponent(file.id);download.textContent='Télécharger';actions.append(view,download);
+    }
+    if(file.report_id){const report=document.createElement('a');report.href='/rapport?id='+encodeURIComponent(file.report_id);report.textContent='Voir le rapport';actions.append(report)}
+    if(file.storage_section==='intake'&&!file.virtual_reference){
+      const box=document.createElement('div');box.className='classification-box';
+      const destination=document.createElement('select');
+      [['intake','À classer'],['theory','Cadre théorique'],['methods','Méthodologie'],['thesis_corpus','Corpus doctoral'],['working','Document de travail'],['pilotage','Pilotage doctoral'],['manuscript','Rédaction et manuscrit']].forEach(function(pair){destination.add(new Option(pair[1],pair[0]))});
+      destination.value=file.classification?.section||file.suggested_section||'thesis_corpus';
+      const role=document.createElement('select');role.add(new Option('Source / article / ouvrage','source'));role.add(new Option('Document de travail','working_document'));role.value=file.classification?.document_role||file.document_role||'source';
+      const tags=document.createElement('input');tags.placeholder='Étiquettes séparées par des virgules';tags.value=(file.tags||[]).join(', ');
+      const hint=document.createElement('small');hint.textContent='Proposition AIOS : '+file.suggestion_reason+' Le fichier original ne sera pas déplacé.';
+      const classify=document.createElement('button');classify.className='button';classify.textContent=file.classification?'Modifier le classement':'Classer ce document';
+      classify.onclick=async function(){classify.disabled=true;try{const response=await fetch('/voice-api/library/classify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:file.id,section:destination.value,document_role:role.value,tags:tags.value.split(',').map(function(v){return v.trim()}).filter(Boolean),human_confirmation:true})});const body=await response.json();if(!response.ok)throw new Error(body.error);await load()}catch(error){hint.textContent=error.message;classify.disabled=false}};
+      const row=document.createElement('div');row.className='classification-row';row.append(destination,role);box.append(row,tags,hint,classify);card.append(box);
+    }
+    card.append(badges,title,meta,actions);grid.append(card);
+  });
+}
+async function load(){
+  try{
+    const response=await fetch('/voice-api/library');const body=await response.json();if(!response.ok)throw new Error(body.error);
+    library=body;
+    const documents=body.files.filter(function(file){return file.document_role!=='analysis_report'&&!file.virtual_reference});
+    const complete=documents.filter(function(file){return file.report_processing==='COMPLETE'}).length;
+    const running=documents.filter(function(file){return file.report_processing==='RUNNING'}).length;
+    const queued=documents.filter(function(file){return file.report_processing==='QUEUED'}).length;
+    const errors=documents.filter(function(file){return file.report_processing==='ERROR'}).length;
+    const percent=documents.length?Math.round(100*complete/documents.length):0;
+    analysisStatus.innerHTML='<strong style="color:var(--cyan)">Analyse documentaire globale : '+complete+' / '+documents.length+' ('+percent+' %)</strong><br>'+running+' en cours · '+queued+' en attente'+(errors?' · '+errors+' à relancer':'')+'<div class="progress-track"><div class="progress-fill" style="width:'+percent+'%"></div></div>';
+    section.replaceChildren(new Option('Toutes les collections','all'));document.querySelector('#sections').replaceChildren();
+    body.sections.forEach(function(item){
+      section.add(new Option(item.label+' ('+item.count+')',item.id));
+      const pill=document.createElement('button');pill.className='section-pill';pill.textContent=item.label+' · '+item.count;
+      pill.onclick=function(){section.value=item.id;render()};document.querySelector('#sections').append(pill);
+    });render();
+  }catch(error){grid.replaceChildren();const empty=document.createElement('div');empty.className='empty';empty.textContent=error.message;grid.append(empty)}
+}
+async function upload(){
+  const files=Array.from(fileInput.files);
+  if(!files.length){uploadStatus.textContent='Sélectionnez au moins un fichier.';return}
+  if(!document.querySelector('#privacy').checked){uploadStatus.textContent='La confirmation de confidentialité est obligatoire.';return}
+  uploadStatus.textContent='Téléversement puis mise en file d’analyse…';let done=0;
+  for(const file of files){
+    try{
+      const response=await fetch('/voice-api/library/upload',{method:'POST',headers:{
+        'content-type':'application/octet-stream','x-file-name':encodeURIComponent(file.name),
+        'x-library-project':document.querySelector('#uploadProject').value,
+        'x-document-role':document.querySelector('#uploadRole').value,
+        'x-confidentiality-confirmation':'public-or-nonsensitive'
+      },body:file});
+      const body=await response.json();if(!response.ok)throw new Error(body.error);done++;
+    }catch(error){uploadStatus.textContent=file.name+' : '+error.message;return}
+  }
+  uploadStatus.textContent=done+' document(s) déposé(s). Le rapport apparaîtra automatiquement après analyse.';
+  fileInput.value='';await load();
+}
+['dragenter','dragover'].forEach(function(event){drop.addEventListener(event,function(e){e.preventDefault();drop.classList.add('drag')})});
+['dragleave','drop'].forEach(function(event){drop.addEventListener(event,function(e){e.preventDefault();drop.classList.remove('drag')})});
+drop.addEventListener('drop',function(event){fileInput.files=event.dataTransfer.files});
+search.oninput=render;section.onchange=render;document.querySelector('#refresh').onclick=load;document.querySelector('#upload').onclick=upload;
+load();setInterval(function(){if(library.files.some(function(file){return file.report_processing==='QUEUED'||file.report_processing==='RUNNING'}))load()},30000);
+</script>
+<script>
+
+
+</script>
+<nav class="aios-global-dock" aria-label="Accès rapides AIOS"><a href="/univers">⌂ Univers</a><a href="/pilotage">✓ Pilotage</a><a href="/apprentissage">◎ Apprendre</a><a href="/atelier-preuves">◆ Preuves</a><a href="/liaisons">⌁ Liaisons</a><a href="/manuscrit">✎ Manuscrit</a><a href="/bibliotheque">▥ Sources</a><a href="/aios-live?project=these">◈ Parler</a></nav><script defer src="/aios-shell.js"></script>
+</body>
+</html>

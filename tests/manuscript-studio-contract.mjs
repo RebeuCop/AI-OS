@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'aios-manuscript-'));
+process.env.AIOS_MANUSCRIPT_ROOT = temp;
+process.env.AIOS_MANUSCRIPT_ARCHIVE = path.join(temp, 'archives');
+fs.mkdirSync(path.join(temp, 'chapitres'), {recursive:true});
+fs.writeFileSync(path.join(temp, 'references.bib'), '@book{known, title={Test}}', 'utf8');
+fs.writeFileSync(path.join(temp, 'index.qmd'), '# Test\n\n[@known, p. 1] [@missing]', 'utf8');
+const module = await import('../src/manuscript-studio.mjs?test=' + Date.now());
+assert.deepEqual(module.__test.citationsFor('Voir [@known, p. 3] et @other.'), ['known','other']);
+assert.equal(module.__test.wordCount('Bonjour le monde.'), 3);
+assert.throws(() => module.getManuscriptChapter('../../secret'), /chapitre inconnu/);
+const state = module.getManuscriptState();
+assert.equal(state.evidence.status, 'PARTIAL');
+assert.deepEqual(state.evidence.missing_keys, ['missing']);
+const saved = module.saveManuscriptChapter({id:'introduction', content:'# Introduction\n\nTexte [@known].'});
+assert.equal(saved.chapter.words > 0, true);
+assert.equal(fs.existsSync(path.join(temp, 'chapitres', '01_introduction.qmd')), true);
+console.log('manuscript-studio-contract: OK');

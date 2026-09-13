@@ -1,0 +1,23 @@
+{
+  "llm": {
+    "endpoint": "http://127.0.0.1:11434/api/chat",
+    "model": "qwen2.5:14b",
+    "timeout_ms": 120000
+  },
+  "telegram": {
+    "enabled": false,
+    "allowed_user_ids": [],
+    "pairing_enabled": false,
+    "pairing_code_env": "AIOS_TELEGRAM_PAIRING_CODE"
+  },
+  "discord": {
+    "enabled": false,
+    "allowed_user_ids": [],
+    "command_prefix": "!aios"
+  },
+  "security": {
+    "max_message_characters": 6000,
+    "deny_when_allowlist_empty": true,
+    "log_message_content": false
+  }
+}

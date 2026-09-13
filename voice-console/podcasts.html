@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Podcast Lab · AIOS</title>
+  <link rel="stylesheet" href="/aios-design-system.css">
+  <link rel="stylesheet" href="/podcasts.css?v=20260912-profiles-editor">
+</head>
+<body>
+  <main id="aios-main-content" class="podcast-shell">
+    <header class="podcast-hero">
+      <div>
+        <p class="eyebrow">AIOS · cerveau Doctorat</p>
+        <h1>Thesis Podcast</h1>
+        <p class="hero-copy">Transformer une question ou des sources de la bibliothèque en épisode pédagogique, scientifique et traçable.</p>
+      </div>
+      <div class="hero-actions">
+        <a class="button ghost" href="/univers">← Mon univers</a>
+        <a class="button ghost" href="/bibliotheque">Bibliothèque</a>
+      </div>
+    </header>
+
+    <section class="trust-strip" aria-label="Garanties scientifiques">
+      <span>Sources conservées</span><span id="ragStatus">RAG local · vérification…</span><span>Audit avant audio</span><span>Validation humaine</span><span>Reprise après erreur</span>
+    </section>
+
+    <div class="lab-grid">
+      <form id="podcastForm" class="panel composer">
+        <div class="panel-head">
+          <div><p class="eyebrow">Nouvel épisode</p><h2>Composer</h2></div>
+          <span class="status-pill" id="engineStatus">Initialisation…</span>
+        </div>
+
+        <label for="topic">Sujet ou consigne</label>
+        <textarea id="topic" name="topic" rows="6" maxlength="5000" required placeholder="Ex. Compare mes articles sur l’appropriation de l’IA générative par les enseignants et discute leurs limites méthodologiques."></textarea>
+
+        <div class="field-grid">
+          <label>Sources
+            <select id="sourceMode" name="source_mode">
+              <option value="library">Rechercher dans ma bibliothèque</option>
+              <option value="selected">Documents sélectionnés</option>
+              <option value="none">Aucune source documentaire</option>
+            </select>
+          </label>
+          <label>Format
+            <select id="format" name="format"></select>
+          </label>
+          <label>Durée cible
+            <select id="duration" name="duration"></select>
+          </label>
+          <label>Niveau
+            <select id="level" name="level"></select>
+          </label>
+          <label>Profil de génération
+            <select id="generationProfile" name="generation_profile"></select>
+            <small id="generationProfileHelp" class="field-help">AIOS choisit selon la durée, les sources et le format.</small>
+          </label>
+          <label>Intervenants
+            <select id="speakers" name="speakers">
+              <option value="1">1 voix · narration</option>
+              <option value="2" selected>2 voix · dialogue</option>
+              <option value="3">3 voix</option>
+              <option value="4">4 voix</option>
+            </select>
+          </label>
+          <label>Moteur vocal
+            <select id="provider" name="tts_provider"></select>
+          </label>
+        </div>
+
+        <fieldset id="sourcePicker" class="source-picker">
+          <legend>Choisir les documents</legend>
+          <div class="source-tools">
+            <input id="sourceSearch" type="search" placeholder="Rechercher titre, auteur, concept…">
+            <span id="sourceCount">0 sélectionné</span>
+          </div>
+          <div id="sourceList" class="source-list" aria-live="polite"></div>
+        </fieldset>
+
+        <fieldset class="voice-picker">
+          <legend>Voix</legend>
+          <div id="voiceList" class="voice-grid"></div>
+        </fieldset>
+
+        <details class="options">
+          <summary>Options scientifiques et pédagogiques</summary>
+          <div class="option-grid">
+            <label><input id="citations" type="checkbox" checked> Citations et références</label>
+            <label><input id="chapters" type="checkbox" checked> Chapitrage</label>
+            <label><input id="reviewQuestions" type="checkbox"> Questions de révision</label>
+            <label><input id="finalSummary" type="checkbox" checked> Résumé final</label>
+            <label><input id="bibliography" type="checkbox" checked> Bibliographie de l’épisode</label>
+          </div>
+        </details>
+
+        <div class="estimate-card" id="estimateCard">
+          <div><span>Durée estimée</span><strong id="estimateDuration">—</strong></div>
+          <div><span>Volume oral</span><strong id="estimateCharacters">—</strong></div>
+          <div><span>Coût TTS</span><strong id="estimateCost">—</strong></div>
+          <div><span>Modèle</span><strong id="estimateModel">—</strong></div>
+        </div>
+        <label id="costConfirmation" class="cost-confirm hidden"><input id="confirmCost" type="checkbox"> Je prévois d’utiliser ce moteur payant. La confirmation définitive sera demandée après contrôle du script.</label>
+
+        <p class="privacy-note">Les documents et passages restent dans AIOS. Seuls les segments du script sont envoyés au moteur vocal choisi. N’utilisez pas ici de données de terrain identifiantes.</p>
+        <button class="primary-action" id="generateButton" type="submit">Préparer le plan et le script</button>
+        <p class="form-message" id="formMessage" role="status"></p>
+      </form>
+
+      <aside class="panel progress-panel">
+        <div class="panel-head"><div><p class="eyebrow">Production</p><h2>Progression</h2></div><span id="progressPercent">0 %</span></div>
+        <div class="progress-track"><span id="progressBar"></span></div>
+        <ol id="progressSteps" class="progress-steps">
+          <li data-stage="sources">Analyse des sources</li>
+          <li data-stage="outline">Plan</li>
+          <li data-stage="scripting">Chapitres</li>
+          <li data-stage="review">Audit et validation</li>
+          <li data-stage="audio">Génération audio</li>
+          <li data-stage="assembly">Assemblage</li>
+          <li data-stage="completed">Terminé</li>
+        </ol>
+        <p id="progressMessage" class="muted">Aucune génération en cours.</p>
+        <div id="currentEpisode" class="current-episode hidden"></div>
+      </aside>
+    </div>
+
+    <section class="panel daily-review-panel">
+      <div class="section-heading">
+        <div><p class="eyebrow">Mémoire doctorale</p><h2>Révision du jour</h2></div>
+        <div id="learningStats" class="daily-stats">Calcul local…</div>
+      </div>
+      <p class="muted">AIOS propose quelques questions nouvelles ou arrivées à échéance. Le rythme s’adapte à vos réponses sans modifier le statut scientifique des contenus.</p>
+      <div id="learningQueue" class="daily-queue" aria-live="polite"></div>
+    </section>
+
+    <section class="panel learning-analytics-panel">
+      <div class="section-heading analytics-heading">
+        <div><p class="eyebrow">Cartographie d’apprentissage</p><h2>Ce que je maîtrise · ce que je dois consolider</h2></div>
+        <span class="inference-badge">Relations · INFERENCE</span>
+      </div>
+      <div id="analyticsSummary" class="analytics-summary" aria-live="polite"></div>
+      <div class="analytics-layout">
+        <div>
+          <div class="analytics-tabs" role="tablist" aria-label="Type de connaissance">
+            <button class="analytics-tab active" data-analytics-mode="concepts" type="button" role="tab" aria-selected="true">Concepts</button>
+            <button class="analytics-tab" data-analytics-mode="hypotheses" type="button" role="tab" aria-selected="false">Hypothèses</button>
+            <button class="analytics-tab" data-analytics-mode="authors" type="button" role="tab" aria-selected="false">Auteurs</button>
+            <button class="analytics-tab" data-analytics-mode="chapters" type="button" role="tab" aria-selected="false">Chapitres</button>
+          </div>
+          <div id="knowledgePriorities" class="knowledge-priorities"></div>
+        </div>
+        <aside class="episode-progress-panel">
+          <h3>Progression par épisode</h3>
+          <div id="episodeProgress" class="episode-progress-list"></div>
+        </aside>
+      </div>
+      <p class="analytics-note">Les scores mesurent ton entraînement à partir des épisodes. Ils ne valident pas scientifiquement une hypothèse, un concept ou un auteur.</p>
+    </section>
+
+    <section class="library-section">
+      <div class="section-heading">
+        <div><p class="eyebrow">Archives audio</p><h2>Bibliothèque de podcasts</h2></div>
+        <button class="button ghost" id="refreshButton" type="button">Actualiser</button>
+      </div>
+      <div id="episodeList" class="episode-grid" aria-live="polite"></div>
+    </section>
+  </main>
+  <script defer src="/podcasts.js?v=20260912-profiles-editor"></script>
+  <script defer src="/aios-shell.js"></script>
+</body>
+</html>

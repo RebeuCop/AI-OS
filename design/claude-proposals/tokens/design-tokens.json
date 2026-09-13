@@ -1,0 +1,128 @@
+{
+  "$schema": "AIOS design tokens — proposition DA Claude — 2026-08-24",
+  "meta": {
+    "note": "Palette et échelles proposées pour corriger les écarts relevés dans 00_AUDIT_ECRANS_EXISTANTS.md (violet trop clair, orange trop vif, absence de fichier central). À valider avant intégration ; ne remplace aucun fichier de production.",
+    "sourceBrief": "CLAUDE_DA_HANDOFF.md"
+  },
+  "color": {
+    "background": {
+      "base": "#050A12",
+      "raised": "#0A1827",
+      "panel": "#0D2030",
+      "panelAlt": "#07121D"
+    },
+    "line": {
+      "default": "#1E3A4D",
+      "strong": "#28536D",
+      "accent": "#3A8CB1"
+    },
+    "text": {
+      "high": "#EAF8FF",
+      "muted": "#9BB4C6",
+      "faint": "#6E8A9C"
+    },
+    "director": {
+      "cyan": "#56D8FF",
+      "cyanGlow": "#2388A1",
+      "usage": "Directeur AIOS uniquement — connecteur visuel entre les quatre cerveaux, jamais utilisé comme couleur d'un cerveau."
+    },
+    "brains": {
+      "doctorat": {
+        "deep": "#5B32C4",
+        "mid": "#7C4DE0",
+        "tint": "#B9A2F5",
+        "usage": "Violet profond, exigeant, analytique. 'deep' pour fonds/bordures fortes, 'tint' réservé au texte sur fond sombre (contraste)."
+      },
+      "enseignement": {
+        "deep": "#1F8A5F",
+        "mid": "#3DDC97",
+        "tint": "#A6F2CE",
+        "usage": "Vert lumineux, clair, accueillant."
+      },
+      "personnel": {
+        "deep": "#8A4E24",
+        "mid": "#D98A4C",
+        "tint": "#F2C89B",
+        "usage": "Orange chaleureux mais discret — 'mid' remplace l'orange trop vif (#ffae68) constaté à l'audit."
+      },
+      "anglais": {
+        "deep": "#8A7420",
+        "mid": "#E8C860",
+        "tint": "#F5E3A3",
+        "usage": "Or doux, dynamique, conversationnel."
+      }
+    },
+    "evidenceStatus": {
+      "VERIFIED": "#3DDC97",
+      "PARTIAL": "#E8C860",
+      "INFERENCE": "#5F9DFF",
+      "UNVERIFIED": "#9BB4C6",
+      "CONTRADICTED": "#F2705B",
+      "usage": "Badge de statut sur un nœud/une relation du réseau cognitif. Toujours accompagné d'un libellé texte, jamais de la couleur seule (accessibilité daltonisme)."
+    }
+  },
+  "typography": {
+    "family": {
+      "display": "-apple-system, 'Segoe UI', system-ui, sans-serif",
+      "body": "-apple-system, 'Segoe UI', system-ui, sans-serif",
+      "note": "Polices système uniquement, aucune police distante, conforme au brief."
+    },
+    "scale": {
+      "eyebrow": { "size": "0.78rem", "lineHeight": 1.3, "letterSpacing": "0.2em", "weight": 600 },
+      "body": { "size": "1rem", "lineHeight": 1.55, "weight": 400 },
+      "bodyLarge": { "size": "1.15rem", "lineHeight": 1.55, "weight": 400 },
+      "h3": { "size": "1.4rem", "lineHeight": 1.3, "weight": 500 },
+      "h2": { "size": "1.9rem", "lineHeight": 1.25, "weight": 500 },
+      "h1": { "size": "clamp(2rem, 4.5vw, 3.6rem)", "lineHeight": 1.1, "weight": 500 }
+    },
+    "minSizeProjection": "1.05rem",
+    "note": "Taille de base relevée par rapport aux standards web pour rester lisible en vidéoprojection (contrainte enseignant CM1/CM2, réutilisée ici pour toute grande diagonale)."
+  },
+  "spacing": {
+    "unit": 4,
+    "scale": [4, 8, 12, 16, 20, 24, 32, 44, 56, 72],
+    "touchTarget": {
+      "minWidth": 44,
+      "minHeight": 44,
+      "note": "Non négociable — brief §Contraintes."
+    }
+  },
+  "radius": {
+    "sm": "8px",
+    "md": "13px",
+    "lg": "18px",
+    "pill": "999px"
+  },
+  "elevation": {
+    "panel": "0 0 28px rgba(35,136,161,0.14)",
+    "focusGlow": "0 0 0 3px rgba(86,216,255,0.55)"
+  },
+  "motion": {
+    "duration": {
+      "instant": "100ms",
+      "fast": "180ms",
+      "base": "260ms",
+      "slow": "420ms",
+      "ambient": "8000ms"
+    },
+    "easing": {
+      "standard": "cubic-bezier(.4,0,.2,1)",
+      "emphasize": "cubic-bezier(.16,1,.3,1)",
+      "entrance": "cubic-bezier(.16,1,.3,1)",
+      "exit": "cubic-bezier(.4,0,1,1)"
+    },
+    "rules": [
+      "Toute animation doit expliquer une relation ou un changement d'état — jamais décorative pure.",
+      "prefers-reduced-motion:reduce coupe systématiquement : rotations ambiantes, boucles continues, translations d'entrée (remplacées par un simple fade ≤120ms ou un affichage direct).",
+      "Une boucle ambiante (respiration de l'orbe directeur, rotation lente du réseau) ne dépasse jamais une amplitude visuelle de quelques pixels ou quelques degrés, et propose toujours un bouton pause visible.",
+      "Survol/focus : transform translateY(-2px) + ombre, durée 'fast', easing 'standard'.",
+      "Apparition de panneau ou de carte : fade + translateY(8px), durée 'base', easing 'entrance', décalage en cascade 40ms entre éléments d'une même liste.",
+      "Changement de sélection dans le réseau cognitif : crossfade du panneau de détail, durée 'base', jamais de saut brutal de contenu.",
+      "Aucun élément ne doit clignoter ou tourner en continu à plus de 1 cycle toutes les 4 secondes (confort visuel, cohérent avec le ton 'calme, nocturne')."
+    ]
+  },
+  "iconography": {
+    "format": "SVG original, viewBox 24x24, trait 1.5px, coins arrondis",
+    "note": "Remplace les glyphes Unicode (◈ ◉ ◎ ◍ ✦ ▣ ◫ ⌁) relevés à l'audit dans univers.html — un jeu de 12 icônes de base est à produire dans un lot dédié 'icons/'."
+  }
+}

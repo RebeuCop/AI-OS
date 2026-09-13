@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIOS — Réseau cognitif, univers de galaxies (proposition)</title>
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#03060C; --panel:#0A1827e6; --panel-alt:#07121De6;
+    --line:#1E3A4D; --line-strong:#28536D; --line-accent:#3A8CB1;
+    --text:#EAF8FF; --muted:#9BB4C6; --faint:#6E8A9C;
+    --cyan:#56D8FF;
+    --th-deep:#5B32C4; --th-mid:#7C4DE0; --th-tint:#B9A2F5;
+    --ed-deep:#1F8A5F; --ed-mid:#3DDC97; --ed-tint:#A6F2CE;
+    --pe-deep:#8A4E24; --pe-mid:#D98A4C; --pe-tint:#F2C89B;
+    --en-deep:#8A7420; --en-mid:#E8C860; --en-tint:#F5E3A3;
+    --tc-deep:#28527E; --tc-mid:#5F9DFF; --tc-tint:#AECBFF;
+    --ok:#3DDC97; --warn:#E8C860; --info:#5F9DFF; --unknown:#9BB4C6; --bad:#F2705B;
+    --dur-fast:180ms; --dur-base:260ms; --ease-standard:cubic-bezier(.4,0,.2,1);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; background:var(--bg); color:var(--text);
+    font-family:-apple-system,"Segoe UI",system-ui,sans-serif; overflow:hidden;
+  }
+  a,button,input{font-family:inherit}
+  a:focus-visible, button:focus-visible, input:focus-visible, li[tabindex]:focus-visible{
+    outline:3px solid var(--cyan); outline-offset:2px; border-radius:8px;
+  }
+  .skip-link{
+    position:absolute; left:12px; top:-60px; background:var(--cyan); color:#04212e; padding:10px 16px;
+    border-radius:8px; font-weight:600; z-index:60; transition:top var(--dur-fast) var(--ease-standard);
+  }
+  .skip-link:focus{ top:12px; }
+
+  header{
+    position:fixed; z-index:5; inset:0 0 auto; padding:14px 18px; background:#050d16ee;
+    border-bottom:1px solid var(--line); backdrop-filter:blur(10px);
+  }
+  .top{display:flex; align-items:flex-start; justify-content:space-between; gap:14px; flex-wrap:wrap}
+  .eyebrow{font-size:.72rem; letter-spacing:.16em; color:var(--cyan); text-transform:uppercase; font-weight:600}
+  h1{font-size:1.15rem; font-weight:500; margin:.25rem 0}
+  .stats{color:var(--muted); font-size:.8rem; text-align:right}
+  .controls{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center}
+  .controls button, .controls input, .controls select{
+    background:#0b2031; color:var(--text); border:1px solid #2b5c74; border-radius:9px;
+    padding:9px 12px; font-size:.85rem; min-height:44px;
+  }
+  .controls button{cursor:pointer; display:inline-flex; align-items:center; gap:7px}
+  .controls button svg{width:16px; height:16px; flex:none}
+  .controls button.active{background:#17628a; border-color:var(--cyan)}
+  .controls input[type="search"]{min-width:190px}
+  .sep{width:1px; align-self:stretch; background:var(--line); margin:0 2px}
+
+  canvas{display:block; width:100vw; height:100vh; touch-action:none; background:transparent}
+
+  .detail{
+    position:fixed; z-index:5; left:16px; bottom:16px; width:min(420px,calc(100vw - 32px));
+    padding:16px; background:var(--panel); border:1px solid var(--line); border-radius:14px; backdrop-filter:blur(10px);
+  }
+  .detail h2{font-size:1.05rem; margin:0 0 6px; font-weight:500}
+  .detail p{color:var(--muted); margin:0 0 8px; line-height:1.45; font-size:.87rem}
+  .badge{
+    display:inline-flex; align-items:center; gap:6px; font-size:.78rem; padding:5px 11px; border-radius:999px;
+    border:1px solid currentColor; margin-bottom:8px;
+  }
+  .badge .dot{width:8px; height:8px; border-radius:50%; background:currentColor}
+  .badge.verified{color:var(--ok)} .badge.partial{color:var(--warn)} .badge.inference{color:var(--info)}
+  .badge.unverified{color:var(--unknown)} .badge.contradicted{color:var(--bad)}
+  .epistemic{font-size:.78rem; color:var(--faint); border-top:1px dashed var(--line); padding-top:8px; margin-top:4px}
+
+  .legend{
+    position:fixed; z-index:5; right:16px; bottom:16px; background:var(--panel-alt); border:1px solid var(--line);
+    border-radius:10px; padding:10px 12px; color:var(--muted); font-size:.74rem; max-width:230px;
+  }
+  .legend .row{display:flex; align-items:center; gap:7px; margin:3px 0}
+  .legend .dot{width:9px; height:9px; border-radius:50%; flex:none}
+
+  .node-panel{
+    position:fixed; z-index:6; top:0; right:0; height:100vh; width:min(340px,88vw); background:#050d16f5;
+    border-left:1px solid var(--line); padding:78px 16px 16px; overflow:auto; transform:translateX(100%);
+    transition:transform var(--dur-base) var(--ease-standard);
+  }
+  .node-panel.open{transform:translateX(0)}
+  .node-panel h2{font-size:.95rem; font-weight:500; margin:0 0 10px}
+  .node-panel input{
+    width:100%; margin-bottom:10px; background:#0b2031; border:1px solid #2b5c74; border-radius:9px;
+    color:var(--text); padding:10px 12px; min-height:44px;
+  }
+  .node-panel ul{list-style:none; margin:0; padding:0}
+  .node-panel li button{
+    width:100%; text-align:left; background:transparent; border:1px solid var(--line); border-radius:9px;
+    color:var(--text); padding:10px 12px; margin-bottom:6px; cursor:pointer; min-height:44px;
+    display:flex; align-items:center; gap:8px; font-size:.85rem;
+  }
+  .node-panel li button:hover, .node-panel li button.current{border-color:var(--cyan); background:#0c2c3d}
+  .node-panel li .swatch{width:9px; height:9px; border-radius:50%; flex:none}
+
+  .path-bar{
+    position:fixed; z-index:5; top:118px; left:50%; transform:translateX(-50%); background:var(--panel);
+    border:1px solid var(--line-accent); border-radius:12px; padding:10px 14px; display:none; gap:8px; align-items:center;
+    flex-wrap:wrap; max-width:min(680px,92vw);
+  }
+  .path-bar.open{display:flex}
+  .path-bar select{background:#0b2031; color:var(--text); border:1px solid #2b5c74; border-radius:8px; padding:8px 10px; min-height:44px}
+  .path-bar button{min-height:44px; padding:8px 14px; border-radius:8px; border:1px solid #2a7e9d; background:#0c2c3d; color:var(--text); cursor:pointer}
+  .path-bar .result{font-size:.82rem; color:var(--muted); width:100%}
+
+  @media (max-width:760px){
+    header{padding:11px}
+    .top{align-items:flex-start}
+    .stats{font-size:.7rem}
+    .legend{display:none}
+    .controls input[type="search"]{width:100%}
+    .path-bar{top:auto; bottom:180px}
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#liste-noeuds">Aller à la liste des nœuds (accès clavier)</a>
+<header>
+  <div class="top">
+    <div>
+      <div class="eyebrow">AIOS · proposition — univers de galaxies</div>
+      <h1>Réseau cognitif vivant</h1>
+    </div>
+    <div class="stats" id="stats" role="status">Chargement…</div>
+  </div>
+  <div class="controls" role="toolbar" aria-label="Filtres et outils du réseau">
+    <button class="active" data-filter="all">Toutes les galaxies</button>
+    <button data-filter="these">Doctorat</button>
+    <button data-filter="teaching">École</button>
+    <button data-filter="personal">Personnel</button>
+    <button data-filter="english">Anglais</button>
+    <button id="doctoralContext" title="Met en avant la galaxie Doctorat et sa chaîne de preuves">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12.5l2 2 4-4.5"/></svg>
+      Contexte doctoral
+    </button>
+    <span class="sep" aria-hidden="true"></span>
+    <label style="display:flex;align-items:center;gap:6px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" style="width:16px;height:16px"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="search" type="search" placeholder="Rechercher un nœud…" aria-label="Rechercher un agent, un skill, un concept">
+    </label>
+    <button id="pathToggle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="5" cy="6" r="2.3"/><circle cx="19" cy="18" r="2.3"/><path d="M7 7l10 10"/></svg>
+      Chemin entre deux nœuds
+    </button>
+    <button id="motionToggle">
+      <svg id="motionIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      <span id="motionLabel">Activer le mouvement</span>
+    </button>
+    <button id="listToggle" aria-expanded="false" aria-controls="liste-noeuds">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Liste des nœuds
+    </button>
+  </div>
+</header>
+
+<div class="path-bar" id="pathBar">
+  <select id="pathA" aria-label="Premier nœud"></select>
+  <span aria-hidden="true">→</span>
+  <select id="pathB" aria-label="Second nœud"></select>
+  <button id="pathFind">Trouver le chemin</button>
+  <button id="pathClear">Effacer</button>
+  <div class="result" id="pathResult" aria-live="polite"></div>
+</div>
+
+<canvas id="graph" role="img" aria-label="Carte interactive des galaxies AIOS : Directeur au centre, quatre galaxies (Doctorat, École, Personnel, Anglais) reliées par des traînées de lumière animées. Utilisez la liste des nœuds pour une navigation clavier complète."></canvas>
+
+<section class="detail" aria-live="polite">
+  <div id="badgeSlot"></div>
+  <h2 id="title">Directeur AIOS</h2>
+  <p id="description">Glissez pour orienter la vue, molette pour zoomer, ou utilisez la liste des nœuds (clavier). Le mouvement ambiant est éteint par défaut ; activez-le avec le bouton dédié.</p>
+  <p class="epistemic">Une relation visuelle ne constitue jamais une preuve scientifique. Statuts et relations ci-dessus sont des données fictives de démonstration.</p>
+</section>
+
+<div class="legend" aria-hidden="true">
+  <div class="row"><span class="dot" style="background:var(--th-mid)"></span>Doctorat</div>
+  <div class="row"><span class="dot" style="background:var(--ed-mid)"></span>École</div>
+  <div class="row"><span class="dot" style="background:var(--pe-mid)"></span>Personnel</div>
+  <div class="row"><span class="dot" style="background:var(--en-mid)"></span>Anglais</div>
+  <div class="row"><span class="dot" style="background:var(--tc-mid)"></span>Technique</div>
+  <div class="row"><span class="dot" style="background:var(--cyan)"></span>Directeur</div>
+</div>
+
+<nav class="node-panel" id="liste-noeuds" aria-label="Liste accessible des nœuds du réseau">
+  <h2>Liste des nœuds (navigation clavier)</h2>
+  <input id="listSearch" type="search" placeholder="Filtrer la liste…" aria-label="Filtrer la liste des nœuds">
+  <ul id="nodeList"></ul>
+</nav>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- Données fictives de démonstration ---------- */
+var NODES = [
+  {id:"director", label:"Directeur AIOS", kind:"core", group:"core", active:true,
+   description:"Oriente les demandes, garde les frontières entre les quatre galaxies et applique la règle de preuve documentaire."},
+
+  {id:"these-agent", label:"Directeur de thèse", kind:"planet", group:"these", active:true,
+   description:"Aide à problématiser, discuter et structurer le travail doctoral."},
+  {id:"sources", label:"Sources vérifiées", kind:"moon", group:"these", active:true, status:"VERIFIED",
+   description:"Corpus de sources dont la provenance (référence, page, DOI) a été contrôlée."},
+  {id:"veille", label:"Veille scientifique", kind:"moon", group:"these", active:true,
+   description:"Suivi d'articles et de pratiques récentes, toujours avec traçabilité."},
+  {id:"corpus-these", label:"Corpus de qualification", kind:"dust", group:"these", status:"VERIFIED",
+   description:"Index documentaire local rattaché à la phase de qualification (exemple fictif)."},
+  {id:"theorie", label:"Cadre théorique (exemple)", kind:"dust", group:"these", status:"PARTIAL",
+   description:"Cadre déclaré, partiellement recoupé avec les sources primaires — à approfondir."},
+  {id:"hypothese", label:"Hypothèse H1 (exemple)", kind:"dust", group:"these", status:"INFERENCE",
+   description:"Piste de travail déduite des entretiens, non encore testée systématiquement."},
+  {id:"piste-alt", label:"Piste alternative (exemple)", kind:"dust", group:"these", status:"CONTRADICTED",
+   description:"Piste explorée puis contredite par un recoupement ultérieur — conservée pour traçabilité, pas pour usage."},
+
+  {id:"ens-agent", label:"Assistant enseignement", kind:"planet", group:"teaching", active:true,
+   description:"Prépare séquences, cahier journal et supports projetés pour la classe."},
+  {id:"ebep", label:"Adaptation EBEP", kind:"moon", group:"teaching", active:true,
+   description:"Même compétence que la version typique, avec un étayage matériel et cognitif renforcé."},
+  {id:"teetsh", label:"Teetsh copilot", kind:"moon", group:"teaching", active:true,
+   description:"Assistance à la préparation de supports pédagogiques."},
+  {id:"programme", label:"Programme officiel (exemple)", kind:"dust", group:"teaching", status:"VERIFIED",
+   description:"Référence programme contrôlée pour la conformité des séquences."},
+
+  {id:"pers-agent", label:"Assistant personnel", kind:"planet", group:"personal", active:true,
+   description:"Organisation, projets et idées personnelles, sans mélange avec les autres espaces."},
+  {id:"projets", label:"Projets en cours", kind:"moon", group:"personal", active:true,
+   description:"Suivi des projets personnels actifs."},
+  {id:"taches", label:"Tâches (exemple)", kind:"dust", group:"personal", status:"UNVERIFIED",
+   description:"Liste de tâches libres, non soumise à vérification documentaire."},
+
+  {id:"eng-agent", label:"English Coach", kind:"planet", group:"english", active:true,
+   description:"Conversation audio, progression CECRL et anglais académique."},
+  {id:"cecrl", label:"Progression CECRL", kind:"moon", group:"english", active:true,
+   description:"Suivi provisoire du niveau, jamais présenté comme certification."},
+  {id:"prononciation", label:"Feedback prononciation", kind:"moon", group:"english", active:true,
+   description:"Retours sur la prononciation à l'oral."},
+
+  {id:"modeles", label:"Modèles locaux", kind:"planet", group:"technical", active:true,
+   description:"Moteurs locaux ; leur consensus ne constitue jamais une preuve."},
+  {id:"gateway", label:"Passerelle AIOS", kind:"moon", group:"technical", active:true,
+   description:"Route les demandes vers le bon agent et le bon cerveau."},
+  {id:"memoire", label:"Mémoire & archives", kind:"dust", group:"technical",
+   description:"Archives séparées par cerveau : Doctorat, École, Personnel, Anglais."}
+];
+
+var EDGES = [
+  ["director","these-agent","core"],["director","ens-agent","core"],["director","pers-agent","core"],
+  ["director","eng-agent","core"],["director","modeles","core"],
+  ["these-agent","sources","link"],["these-agent","veille","link"],["these-agent","corpus-these","link"],
+  ["these-agent","theorie","link"],["these-agent","hypothese","link"],["these-agent","piste-alt","link"],
+  ["sources","corpus-these","link"],
+  ["ens-agent","ebep","link"],["ens-agent","teetsh","link"],["ens-agent","programme","link"],
+  ["pers-agent","projets","link"],["pers-agent","taches","link"],
+  ["eng-agent","cecrl","link"],["eng-agent","prononciation","link"],
+  ["modeles","gateway","link"],["modeles","memoire","link"],["director","memoire","link"]
+];
+
+var GROUP_CENTER = {
+  core:{x:0,y:0}, these:{x:-1.32,y:-0.30}, teaching:{x:1.22,y:-0.32}, personal:{x:0.85,y:1.05},
+  english:{x:-0.72,y:1.12}, technical:{x:0.02,y:-1.28}
+};
+var GROUP_COLOR = {
+  these:"var(--th-mid)", teaching:"var(--ed-mid)", personal:"var(--pe-mid)",
+  english:"var(--en-mid)", technical:"var(--tc-mid)", core:"var(--cyan)"
+};
+function resolveColor(cssVar){
+  var probe=document.createElement("span"); probe.style.color=cssVar; document.body.appendChild(probe);
+  var c=getComputedStyle(probe).color; document.body.removeChild(probe); return c;
+}
+var COLOR_RESOLVED = {};
+Object.keys(GROUP_COLOR).forEach(function(k){ COLOR_RESOLVED[k]=resolveColor(GROUP_COLOR[k]); });
+var STATUS_COLOR = {
+  VERIFIED: resolveColor("var(--ok)"), PARTIAL: resolveColor("var(--warn)"), INFERENCE: resolveColor("var(--info)"),
+  UNVERIFIED: resolveColor("var(--unknown)"), CONTRADICTED: resolveColor("var(--bad)")
+};
+
+/* ---------- Placement (orbites locales, pas de positions figées) ---------- */
+function hash(id){ var h=2166136261; for (var i=0;i<id.length;i++){ h = Math.imul(h ^ id.charCodeAt(i), 16777619); } return h>>>0; }
+NODES.forEach(function(n){
+  var c = GROUP_CENTER[n.group] || GROUP_CENTER.technical;
+  var h = hash(n.id);
+  var baseRadius = n.kind==="core" ? 0 : n.kind==="planet" ? 0.30 : n.kind==="moon" ? 0.52 + ((h>>4)%40)/220 : 0.66 + ((h>>8)%60)/220;
+  n.cx = c.x; n.cy = c.y;
+  n.orbitRadius = baseRadius;
+  n.orbitAngle0 = (h % 6283) / 1000;
+  n.orbitSpeed = n.kind==="core" ? 0 : (0.00006 + ((h>>12)%1000)/1000 * 0.00012) * (h % 2 === 0 ? 1 : -1);
+  n.sizeBase = n.kind==="core" ? 26 : n.kind==="planet" ? 15 : n.kind==="moon" ? 9 : 5;
+  n.z = ((h>>16)%100 - 50)/70;
+});
+var nodeById = {}; NODES.forEach(function(n){ nodeById[n.id]=n; });
+var edgeList = EDGES.map(function(e,i){ return {source:e[0], target:e[1], type:e[2], phase:(hash(e[0]+e[1])%1000)/1000, period:5200+(hash(e[1]+e[0])%2600)}; });
+var adjacency = {};
+edgeList.forEach(function(e){
+  (adjacency[e.source] = adjacency[e.source]||[]).push(e.target);
+  (adjacency[e.target] = adjacency[e.target]||[]).push(e.source);
+});
+
+/* ---------- État ---------- */
+var canvas = document.getElementById("graph"), ctx = canvas.getContext("2d");
+var statsEl = document.getElementById("stats"), title = document.getElementById("title"),
+    description = document.getElementById("description"), badgeSlot = document.getElementById("badgeSlot");
+var filter = "all", searchTerm = "", activeOnlyContext = false;
+var rotation = 0.12, tilt = -0.06, zoom = 1, drag = false, lastX = 0, lastY = 0, downX = 0, downY = 0;
+var selected = "director", hovered = "";
+var positions = {};
+var reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+var motionEnabled = false; /* toujours OFF par défaut, y compris si le système n'a pas prefers-reduced-motion : agence explicite via le bouton */
+var pathMode = false, pathHighlight = null, pathNodes = null;
+var lastFrame = null, elapsed = 0;
+
+function groupVisible(n){
+  if (activeOnlyContext) return n.group==="these" || n.group==="core";
+  return filter==="all" || n.group===filter || n.id==="director";
+}
+function matchesSearch(n){
+  if (!searchTerm) return true;
+  return (n.label+" "+n.kind+" "+n.group).toLowerCase().indexOf(searchTerm) !== -1;
+}
+function visibleNodes(){ return NODES.filter(function(n){ return groupVisible(n) && matchesSearch(n); }); }
+
+/* ---------- Projection ---------- */
+function project(n, w, h, t){
+  var angle = n.kind==="core" ? 0 : n.orbitAngle0 + (motionEnabled ? n.orbitSpeed * t : 0);
+  var lx = n.cx + Math.cos(angle) * n.orbitRadius;
+  var ly = n.cy + Math.sin(angle) * n.orbitRadius * 0.62;
+  var ca = Math.cos(rotation), sa = Math.sin(rotation), ct = Math.cos(tilt), st = Math.sin(tilt);
+  var x = lx*ca - n.z*sa, z1 = lx*sa + n.z*ca;
+  var y = ly*ct - z1*st, z2 = ly*st + z1*ct;
+  var scale = Math.max(0.42, 3.6/(3.6+z2)) * zoom;
+  return { x: w/2 + x*w*0.165*scale, y: h/2 + 60 + y*h*0.165*scale, z: z2, scale: scale };
+}
+function radiusOf(n, p){ return Math.max(3.2, n.sizeBase * p.scale); }
+
+/* ---------- Starfield (fond, statique par défaut) ---------- */
+var stars = [];
+(function seedStars(){
+  var count = 220;
+  for (var i=0;i<count;i++){
+    stars.push({ x: Math.random(), y: Math.random(), r: Math.random()*1.3+0.3,
+                 tw: Math.random()*6000+4000, phase: Math.random()*6.28, layer: Math.random()<0.35?2:1 });
+  }
+})();
+
+function drawBackground(w,h,t){
+  ctx.fillStyle = "#03060C"; ctx.fillRect(0,0,w,h);
+  var g = ctx.createRadialGradient(w*0.5,h*0.4,0,w*0.5,h*0.4,Math.max(w,h)*0.7);
+  g.addColorStop(0,"#0d2038"); g.addColorStop(1,"#03060C");
+  ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+  stars.forEach(function(s){
+    var drift = motionEnabled ? (t*0.0000045*s.layer) : 0;
+    var sx = ((s.x + drift) % 1) * w, sy = s.y*h;
+    var alpha = 0.35 + 0.35*Math.sin((motionEnabled? t: 0)/s.tw*6.28 + s.phase);
+    ctx.globalAlpha = Math.max(0.15, alpha);
+    ctx.fillStyle = "#dff3ff";
+    ctx.beginPath(); ctx.arc(sx, sy, s.r*s.layer, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- Rendu ---------- */
+function draw(now){
+  if (lastFrame===null) lastFrame = now;
+  var dt = now - lastFrame; lastFrame = now;
+  if (motionEnabled){ elapsed += dt; rotation += dt*0.0000075; }
+  var w = canvas.clientWidth, h = canvas.clientHeight, d = window.devicePixelRatio||1;
+  canvas.width = w*d; canvas.height = h*d; ctx.setTransform(d,0,0,d,0,0);
+
+  drawBackground(w,h,elapsed);
+
+  var vn = visibleNodes();
+  var ids = {}; vn.forEach(function(n){ ids[n.id]=true; });
+  positions = {};
+  vn.forEach(function(n){ positions[n.id] = project(n,w,h,elapsed); });
+
+  var pathEdgeKeys = {};
+  if (pathHighlight){
+    for (var i=0;i<pathHighlight.length-1;i++){ pathEdgeKeys[pathHighlight[i]+"|"+pathHighlight[i+1]] = true; pathEdgeKeys[pathHighlight[i+1]+"|"+pathHighlight[i]] = true; }
+  }
+
+  edgeList.forEach(function(e){
+    if (!ids[e.source] || !ids[e.target]) return;
+    var a = positions[e.source], b = positions[e.target];
+    var onPath = pathHighlight && pathEdgeKeys[e.source+"|"+e.target];
+    var dim = pathHighlight && !onPath;
+    ctx.globalAlpha = dim ? 0.08 : (e.type==="core" ? 0.45 : 0.22);
+    ctx.strokeStyle = onPath ? "#ffffff" : "#6d91a6";
+    ctx.lineWidth = onPath ? 2 : (e.type==="core" ? 1.2 : 0.7);
+    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+
+    /* particule de circulation le long du lien */
+    var t = motionEnabled ? ((elapsed + e.phase*e.period) % e.period) / e.period : 0.5;
+    var px = a.x + (b.x-a.x)*t, py = a.y + (b.y-a.y)*t;
+    ctx.globalAlpha = dim ? 0.15 : (onPath ? 1 : 0.85);
+    ctx.fillStyle = onPath ? "#ffffff" : (motionEnabled ? "#bfe9ff" : "#89b7cc");
+    ctx.beginPath(); ctx.arc(px,py, onPath?3:2, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  vn.slice().sort(function(a,b){ return positions[a.id].z - positions[b.id].z; }).forEach(function(n){
+    var p = positions[n.id];
+    var r = radiusOf(n,p);
+    var isSel = n.id===selected, isHover = n.id===hovered;
+    var dim = pathHighlight && pathHighlight.indexOf(n.id)===-1;
+    ctx.globalAlpha = dim ? 0.18 : (!n.active && n.kind!=="dust" ? 0.55 : 1);
+
+    if (n.status){
+      var halo = motionEnabled ? r + 4 + Math.sin(elapsed/900)*1.6 : r+4;
+      ctx.strokeStyle = STATUS_COLOR[n.status]; ctx.lineWidth = 2; ctx.globalAlpha = dim?0.15:0.85;
+      ctx.beginPath(); ctx.arc(p.x,p.y,halo,0,Math.PI*2); ctx.stroke();
+      ctx.globalAlpha = dim ? 0.18 : 1;
+    }
+
+    ctx.fillStyle = COLOR_RESOLVED[n.group] || COLOR_RESOLVED.technical;
+    ctx.beginPath();
+    if (n.kind==="dust"){ ctx.arc(p.x,p.y,r,0,Math.PI*2); }
+    else if (n.kind==="moon"){ ctx.arc(p.x,p.y,r,0,Math.PI*2); }
+    else { ctx.arc(p.x,p.y,r,0,Math.PI*2); }
+    ctx.fill();
+    if (n.id==="director"){
+      ctx.save(); ctx.shadowColor = "#56D8FF"; ctx.shadowBlur = motionEnabled ? 22+Math.sin(elapsed/1400)*6 : 20;
+      ctx.fill(); ctx.restore();
+    }
+    if (isSel || isHover){
+      var pulse = (isSel && motionEnabled) ? r + 5 + Math.sin(elapsed/500)*2 : r+4;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = isSel?2.4:1.4;
+      ctx.beginPath(); ctx.arc(p.x,p.y,pulse,0,Math.PI*2); ctx.stroke();
+    }
+    if ((n.kind==="core" || n.kind==="planet" || isSel || isHover || searchTerm) && r>4.5){
+      ctx.globalAlpha = dim?0.25:1;
+      ctx.fillStyle = "#eaf8ff"; ctx.font = Math.max(11,12*p.scale)+"px -apple-system,Segoe UI,system-ui,sans-serif";
+      ctx.textAlign = "center"; ctx.fillText(n.label, p.x, p.y + r + 15);
+    }
+  });
+  ctx.globalAlpha = 1;
+
+  statsEl.textContent = vn.length + " nœuds affichés · " + edgeList.length + " liens (exemple fictif) · mouvement " + (motionEnabled?"actif":"en pause");
+  requestAnimationFrame(draw);
+}
+
+/* ---------- Sélection / détail ---------- */
+function statusBadge(status){
+  if (!status) return "";
+  var cls = status.toLowerCase();
+  return '<span class="badge '+cls+'"><span class="dot" aria-hidden="true"></span>'+status+'</span>';
+}
+function select(id){
+  var n = nodeById[id]; if (!n) return;
+  selected = id;
+  title.textContent = n.label;
+  badgeSlot.innerHTML = statusBadge(n.status);
+  description.textContent = n.description + " — Galaxie : " + (n.group==="core"?"Directeur":n.group) + ". État : " + (n.active?"actif / disponible":"catalogué, activé à la demande") + ".";
+  document.querySelectorAll(".node-panel li button").forEach(function(b){ b.classList.toggle("current", b.dataset.id===id); });
+}
+
+/* ---------- Interactions canvas ---------- */
+function hitTest(x,y){
+  var b = canvas.getBoundingClientRect();
+  var vn = visibleNodes().slice().sort(function(a,z){ return (positions[z.id]?positions[z.id].z:0) - (positions[a.id]?positions[a.id].z:0); });
+  for (var i=0;i<vn.length;i++){
+    var n = vn[i], p = positions[n.id]; if (!p) continue;
+    var r = radiusOf(n,p);
+    if (Math.hypot(x-b.left-p.x, y-b.top-p.y) < Math.max(14, r+6)) return n;
+  }
+  return null;
+}
+canvas.addEventListener("pointerdown", function(e){ drag=true; lastX=downX=e.clientX; lastY=downY=e.clientY; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointermove", function(e){
+  var hit = hitTest(e.clientX,e.clientY); hovered = hit ? hit.id : "";
+  canvas.style.cursor = hit ? "pointer" : (drag ? "grabbing" : "grab");
+  if (drag){ rotation += (e.clientX-lastX)*0.006; tilt = Math.max(-1.1, Math.min(1.1, tilt+(e.clientY-lastY)*0.004)); lastX=e.clientX; lastY=e.clientY; }
+});
+canvas.addEventListener("pointerup", function(e){
+  drag=false;
+  if (Math.hypot(e.clientX-downX, e.clientY-downY) < 7){ var hit = hitTest(e.clientX,e.clientY); if (hit) select(hit.id); }
+});
+canvas.addEventListener("wheel", function(e){ e.preventDefault(); zoom = Math.max(0.55, Math.min(2.2, zoom*(e.deltaY>0?0.9:1.1))); }, {passive:false});
+
+/* ---------- Filtres ---------- */
+document.querySelectorAll("[data-filter]").forEach(function(b){
+  b.addEventListener("click", function(){
+    filter = b.dataset.filter; activeOnlyContext = false;
+    document.querySelectorAll("[data-filter]").forEach(function(x){ x.classList.toggle("active", x===b); });
+    document.getElementById("doctoralContext").classList.remove("active");
+  });
+});
+document.getElementById("doctoralContext").addEventListener("click", function(){
+  activeOnlyContext = !activeOnlyContext;
+  this.classList.toggle("active", activeOnlyContext);
+  if (activeOnlyContext){ document.querySelectorAll("[data-filter]").forEach(function(x){ x.classList.remove("active"); }); }
+});
+document.getElementById("search").addEventListener("input", function(){ searchTerm = this.value.trim().toLowerCase(); });
+
+/* ---------- Mouvement : pause par défaut, agence explicite ---------- */
+var motionBtn = document.getElementById("motionToggle"), motionIcon = document.getElementById("motionIcon"), motionLabel = document.getElementById("motionLabel");
+function applyMotionUI(){
+  motionBtn.classList.toggle("active", motionEnabled);
+  motionLabel.textContent = motionEnabled ? "Mettre en pause" : "Activer le mouvement";
+  motionIcon.innerHTML = motionEnabled ? '<path d="M7 5h3v14H7zM14 5h3v14h-3z"/>' : '<path d="M8 5v14l11-7z"/>';
+}
+motionBtn.addEventListener("click", function(){ motionEnabled = !motionEnabled; applyMotionUI(); });
+applyMotionUI();
+
+/* ---------- Liste accessible (navigation clavier complète) ---------- */
+var listPanel = document.getElementById("liste-noeuds"), listToggle = document.getElementById("listToggle"), listSearch = document.getElementById("listSearch"), nodeListEl = document.getElementById("nodeList");
+function renderList(){
+  var q = listSearch.value.trim().toLowerCase();
+  nodeListEl.innerHTML = "";
+  NODES.filter(function(n){ return !q || (n.label+" "+n.group).toLowerCase().indexOf(q)!==-1; }).forEach(function(n){
+    var li = document.createElement("li");
+    var btn = document.createElement("button");
+    btn.dataset.id = n.id;
+    btn.innerHTML = '<span class="swatch" style="background:'+(COLOR_RESOLVED[n.group]||COLOR_RESOLVED.technical)+'" aria-hidden="true"></span>' + n.label + (n.status ? " — " + n.status : "");
+    btn.addEventListener("click", function(){ select(n.id); });
+    li.appendChild(btn); nodeListEl.appendChild(li);
+  });
+}
+renderList();
+listSearch.addEventListener("input", renderList);
+listToggle.addEventListener("click", function(){
+  var open = listPanel.classList.toggle("open");
+  listToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) listSearch.focus();
+});
+
+/* ---------- Chemin entre deux nœuds ---------- */
+var pathBar = document.getElementById("pathBar"), pathA = document.getElementById("pathA"), pathB = document.getElementById("pathB"), pathResult = document.getElementById("pathResult");
+NODES.forEach(function(n){
+  [pathA,pathB].forEach(function(sel){ var o=document.createElement("option"); o.value=n.id; o.textContent=n.label; sel.appendChild(o); });
+});
+pathB.value = NODES[NODES.length-1].id;
+document.getElementById("pathToggle").addEventListener("click", function(){
+  pathMode = !pathMode; this.classList.toggle("active", pathMode); pathBar.classList.toggle("open", pathMode);
+  if (!pathMode){ pathHighlight = null; pathResult.textContent = ""; }
+});
+document.getElementById("pathClear").addEventListener("click", function(){ pathHighlight=null; pathResult.textContent=""; });
+document.getElementById("pathFind").addEventListener("click", function(){
+  var start = pathA.value, goal = pathB.value;
+  var queue = [[start]], seen = {}; seen[start]=true; var found = null;
+  while (queue.length){
+    var path = queue.shift(); var last = path[path.length-1];
+    if (last===goal){ found = path; break; }
+    (adjacency[last]||[]).forEach(function(next){ if (!seen[next]){ seen[next]=true; queue.push(path.concat([next])); } });
+  }
+  if (found){ pathHighlight = found; pathResult.textContent = "Chemin (" + (found.length-1) + " lien(s)) : " + found.map(function(id){ return nodeById[id].label; }).join(" → "); }
+  else { pathHighlight = null; pathResult.textContent = "Aucun chemin trouvé entre ces deux nœuds dans ce graphe d'exemple."; }
+});
+
+/* ---------- Réagit si la préférence système change en cours de session ---------- */
+reduceMotionQuery.addEventListener("change", function(){ /* on laisse le contrôle explicite à l'utilisateur, pas de coupure forcée surprenante */ });
+
+select("director");
+requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

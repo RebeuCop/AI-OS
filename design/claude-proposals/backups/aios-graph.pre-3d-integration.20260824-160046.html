@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AIOS · Réseau cognitif vivant</title>
+  <style>
+    :root{color-scheme:dark;--bg:#040a12;--panel:#091827f2;--line:#28536d;--text:#eef9ff;--muted:#9db6c6;--cyan:#59dcff;--purple:#bc84ff;--green:#5de0a1;--orange:#ffad69;--yellow:#f6d365;--blue:#5f9dff;--danger:#ff8d8d}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(circle at 50% 35%,#102b42,#040a12 58%);color:var(--text);font-family:Segoe UI,system-ui,sans-serif;overflow:hidden}
+    header{position:fixed;z-index:4;inset:0 0 auto;padding:15px 18px;background:#06101ced;border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:14px}.eyebrow{font-size:.7rem;letter-spacing:.16em;color:var(--cyan)}h1{font-size:1.2rem;font-weight:500;margin:.2rem 0}.stats{color:var(--muted);font-size:.8rem;text-align:right}
+    .controls{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}button,input,select,.nav{background:#0b2031;color:var(--text);border:1px solid #2b5c74;border-radius:8px;padding:7px 10px;font:inherit;font-size:.83rem}button,.nav{cursor:pointer}.nav{text-decoration:none}button.active{background:#17628a;border-color:var(--cyan)}input{min-width:210px}select{max-width:190px}
+    canvas{display:block;width:100vw;height:100vh;touch-action:none}
+    .detail{position:fixed;z-index:5;right:16px;top:130px;bottom:16px;width:min(455px,calc(100vw - 32px));padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(12px);overflow:auto;box-shadow:0 20px 55px #0008}
+    .detail-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.detail-kind{color:var(--cyan);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase}.detail h2{font-size:1.08rem;margin:4px 0 0;font-weight:500}.detail h3{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;margin:18px 0 8px}.detail p{color:var(--muted);margin:0;line-height:1.48;font-size:.86rem}.detail .summary{color:var(--text);margin-top:13px}.status{white-space:nowrap;border:1px solid #5c6d79;border-radius:99px;padding:3px 7px;font-size:.68rem}.status.PARTIAL{border-color:#b38b3a;color:#ffe39c}.status.INFERENCE{border-color:#657ca8;color:#bcd1ff}.status.VERIFIED{border-color:#2d8a63;color:#9dffd0}.status.UNVERIFIED,.status.CONTRADICTED{border-color:#a75b5b;color:#ffb5b5}.caution{border-left:2px solid #b38b3a;padding-left:9px;margin-top:11px!important;font-size:.78rem!important}
+    .connection-list{display:grid;gap:7px}.connection{display:grid;grid-template-columns:1fr auto;gap:8px;text-align:left;background:#0b203199}.connection strong{font-weight:500}.connection small{display:block;color:var(--muted);margin-top:2px}.connection .reason{font-size:.7rem;color:#c6b98f}.connection .kind{color:var(--cyan);font-size:.68rem;align-self:center;text-align:right}
+    .source{padding:10px 0;border-top:1px solid #234459}.source:first-child{border-top:0}.source-title{display:flex;justify-content:space-between;gap:8px;align-items:start}.source strong{font-size:.82rem;font-weight:500}.source p{font-size:.78rem;margin-top:5px}.source code{display:block;color:#86b8d3;margin-top:5px;font-size:.7rem;overflow-wrap:anywhere}.questions{margin:0;padding-left:18px;color:var(--muted);font-size:.82rem}.questions li+li{margin-top:6px}
+    .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:16px}.actions button,.actions a{flex:1;text-align:center}.open-link{display:block;color:var(--cyan);text-decoration:none;border:1px solid #2b5c74;border-radius:8px;padding:7px 10px;font-size:.83rem}
+    .loading{opacity:.65}.legend{position:fixed;z-index:4;left:16px;bottom:16px;background:#071522dd;border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--muted);font-size:.75rem}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 9px}.dot:first-child{margin-left:0}
+    @media(max-width:900px){.detail{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:54vh;padding:13px}.legend{display:none}header{padding:11px}.top{align-items:flex-start}.stats{font-size:.7rem}.controls{max-height:78px;overflow:auto}input{min-width:150px;flex:1}}
+    @media(max-width:520px){.detail{max-height:58vh}.detail-head{gap:7px}.detail h2{font-size:1rem}.controls button,.controls input,.controls .nav{padding:6px 8px}.stats{max-width:130px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top">
+      <div><div class="eyebrow">AIOS / CARTOGRAPHIE RÉELLE</div><h1>Réseau cognitif vivant</h1></div>
+      <div class="stats" id="stats">Chargement…</div>
+    </div>
+    <div class="controls">
+      <button data-filter="all">Tout</button>
+      <button class="active" data-filter="these">Doctorat</button>
+      <button data-filter="teaching">École</button>
+      <button data-filter="personal">Personnel</button>
+      <button data-filter="english">Anglais</button>
+      <button data-filter="technical">Technique</button>
+      <select id="kindFilter" aria-label="Afficher une partie de la bibliothèque">
+        <option value="library">Bibliothèque doctorale</option>
+        <option value="article">Articles scientifiques</option>
+        <option value="document">Documents de travail</option>
+        <option value="hypothesis">Hypothèses H1–H4</option>
+        <option value="inference">Toutes les inférences</option>
+        <option value="concept">Concepts</option>
+        <option value="author">Auteurs</option>
+        <option value="data">Données et matériaux</option>
+        <option value="system">Agents et système AIOS</option>
+        <option value="all">Tous les nœuds</option>
+      </select>
+      <button id="activeOnly">Actifs seulement</button>
+      <input id="search" type="search" placeholder="Rechercher agent, auteur, concept…" aria-label="Rechercher dans le réseau">
+      <button id="reset">Recentrer</button>
+      <a class="nav" href="/univers">Univers AIOS</a>
+    </div>
+  </header>
+  <canvas id="graph" role="img" aria-label="Réseau interactif des cerveaux, auteurs, concepts, données, agents et skills AIOS"></canvas>
+  <section class="detail" id="detail" aria-live="polite">
+    <div class="detail-head">
+      <div><div class="detail-kind" id="kind">Noyau AIOS</div><h2 id="title">Directeur AIOS</h2></div>
+      <span class="status INFERENCE" id="statusBadge">INFERENCE</span>
+    </div>
+    <p class="summary" id="summary">Cliquez sur une sphère pour ouvrir sa synthèse AIOS et explorer ses relations directes.</p>
+    <h3>Lien avec la thèse</h3>
+    <p id="thesisLink">Le Directeur relie les quatre cerveaux et préserve leurs frontières.</p>
+    <p class="caution" id="caution">Une synthèse du graphe ne remplace jamais une source primaire.</p>
+    <h3>Connexions directes <span id="connectionCount"></span></h3>
+    <div class="connection-list" id="connections"></div>
+    <section id="sourcesSection" hidden><h3>Sources et traces</h3><div id="sources"></div></section>
+    <section id="questionsSection" hidden><h3>Questions à travailler</h3><ul class="questions" id="questions"></ul></section>
+    <div class="actions">
+      <button id="focus">Isoler ce voisinage</button>
+      <a class="open-link" id="sourceLink" target="_blank" rel="noopener" hidden>Ouvrir la source</a>
+      <a class="open-link" id="talkLink" hidden>En parler au Directeur</a>
+      <a class="open-link" id="open" hidden>Ouvrir cet espace</a>
+    </div>
+  </section>
+  <div class="legend">● article &nbsp; ■ document &nbsp; ◆ inférence &nbsp; ◎ hypothèse &nbsp; — lien documenté &nbsp; ╌ lien inféré</div>
+  <script>
+    const canvas=document.querySelector('#graph'),ctx=canvas.getContext('2d'),stats=document.querySelector('#stats'),title=document.querySelector('#title'),kind=document.querySelector('#kind'),summary=document.querySelector('#summary'),thesisLink=document.querySelector('#thesisLink'),caution=document.querySelector('#caution'),statusBadge=document.querySelector('#statusBadge'),connections=document.querySelector('#connections'),connectionCount=document.querySelector('#connectionCount'),sourcesSection=document.querySelector('#sourcesSection'),sources=document.querySelector('#sources'),questionsSection=document.querySelector('#questionsSection'),questions=document.querySelector('#questions'),openLink=document.querySelector('#open'),sourceLink=document.querySelector('#sourceLink'),talkLink=document.querySelector('#talkLink'),focusButton=document.querySelector('#focus'),detailPanel=document.querySelector('#detail'),search=document.querySelector('#search'),kindFilter=document.querySelector('#kindFilter');
+    let data={nodes:[],edges:[]},filter='these',kindFilterValue='library',activeOnly=false,rotation=.15,tilt=-.08,zoom=1,drag=false,lastX=0,lastY=0,selected='hypothesis:h1',hovered='',positions=new Map(),downX=0,downY=0,focusRoot='',focusIds=new Set(),detailRequest=0;
+    const groupMap={research:'these',monitoring:'these',these:'these',teaching:'teaching',personal:'personal',home:'personal',english:'english',communication:'english',technical:'technical',core:'core'},colors={these:'#bc84ff',teaching:'#5de0a1',personal:'#ffad69',english:'#f6d365',technical:'#5f9dff',core:'#59dcff'},branchColors={h1:'#59dcff',h2:'#ffad69',h3:'#bc84ff',h4:'#5de0a1'},kindLabels={core:'Noyau',brain:'Cerveau',agent:'Agent',skill:'Skill',concept:'Concept',question:'Question',axis:'Axe',hypothesis:'Hypothèse',theory:'Cadre théorique',author:'Auteur',method:'Méthode',posture:'Posture',evidence:'Preuve',corpus:'Corpus',service:'Service',tool:'Outil',article:'Article scientifique',document:'Document de travail',inference:'Inférence explicite',data:'Données / matériau'};
+    function groupOf(n){return groupMap[n.group]||n.group||'technical'}
+    function hash(id){let h=2166136261;for(const ch of id)h=Math.imul(h^ch.charCodeAt(0),16777619);return h>>>0}
+    function seed(){const hypothesisCenters={h1:[-1.28,-.92,.22],h2:[1.28,-.92,.12],h3:[1.28,.92,-.08],h4:[-1.28,.92,.08]};for(const n of data.nodes){const h=hash(n.id),g=groupOf(n),base={core:[0,0,0],these:[0,0,.1],teaching:[1.25,-.35,.15],personal:[.9,1.15,-.2],english:[-.7,1.25,.1],technical:[0,-1.35,-.25]}[g]||[0,-1.35,-.25],c=n.hypothesis&&hypothesisCenters[n.hypothesis]?hypothesisCenters[n.hypothesis]:base,a=(h%628)/100,r=n.kind==='hypothesis'?0:n.kind==='article'?.25+((h>>8)%100)/150:n.kind==='inference'?.18+((h>>8)%100)/185:n.kind==='brain'?.25:.35+((h>>8)%100)/115;n.p={x:c[0]+Math.cos(a)*r,y:c[1]+Math.sin(a)*r,z:c[2]+(((h>>16)%100)-50)/110};if(n.id==='director')n.p={x:0,y:0,z:0}}}
+    function selectedNeighbors(id=selected){const ids=new Set([id]);for(const e of data.edges){if(e.source===id)ids.add(e.target);if(e.target===id)ids.add(e.source)}return ids}
+    const libraryKinds=new Set(['article','document','hypothesis','inference','concept','author','theory','method','data','corpus','evidence','question','axis','posture']),systemKinds=new Set(['agent','skill','service','brain','core','tool']);
+    function kindVisible(n){if(kindFilterValue==='all')return true;if(kindFilterValue==='library')return libraryKinds.has(n.kind);if(kindFilterValue==='system')return systemKinds.has(n.kind);return n.kind===kindFilterValue}
+    function visible(n){const g=groupOf(n),q=search.value.trim().toLowerCase();return(!focusRoot||focusIds.has(n.id))&&(filter==='all'||g===filter)&&kindVisible(n)&&(!activeOnly||n.active)&&(!q||`${n.label} ${n.full_label||''} ${n.role||''} ${n.kind} ${(n.authors||[]).join(' ')}`.toLowerCase().includes(q))}
+    function keepSelectionVisible(){const current=data.nodes.find(n=>n.id===selected);if(!current||!visible(current)){const first=data.nodes.find(visible);if(first)select(first)}}
+    function project(n,w,h){const ca=Math.cos(rotation),sa=Math.sin(rotation),ct=Math.cos(tilt),st=Math.sin(tilt),x=n.p.x*ca-n.p.z*sa,z=n.p.x*sa+n.p.z*ca,y=n.p.y*ct-z*st,z2=n.p.y*st+z*ct,scale=Math.max(.45,3.8/(3.8+z2))*zoom;return{x:w/2+x*w*.19*scale,y:h/2+42+y*h*.19*scale,z:z2,scale}}
+    function radius(n,p){return Math.max(4,(n.kind==='hypothesis'?28:n.kind==='core'?25:n.kind==='brain'?21:n.kind==='article'?8:n.kind==='inference'?6:n.kind==='concept'?11:n.kind==='author'?11:n.kind==='skill'||n.kind==='document'?7:9)*p.scale)}
+    function nodePath(n,p,r){ctx.beginPath();if(n.kind==='inference'){ctx.moveTo(p.x,p.y-r);ctx.lineTo(p.x+r,p.y);ctx.lineTo(p.x,p.y+r);ctx.lineTo(p.x-r,p.y);ctx.closePath()}else if(n.kind==='skill'||n.kind==='document'){ctx.rect(p.x-r,p.y-r,r*2,r*2)}else ctx.arc(p.x,p.y,r,0,Math.PI*2)}
+    function draw(){const d=devicePixelRatio,w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w*d;canvas.height=h*d;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);positions.clear();const vn=data.nodes.filter(visible),ids=new Set(vn.map(n=>n.id)),neighbors=selectedNeighbors();for(const n of vn)positions.set(n.id,project(n,w,h));for(const e of data.edges){if(!ids.has(e.source)||!ids.has(e.target))continue;const a=positions.get(e.source),b=positions.get(e.target),connected=e.source===selected||e.target===selected;ctx.globalAlpha=connected?.82:(focusRoot?.24:.1);ctx.strokeStyle=connected?'#bdeeff':'#6d91a6';ctx.lineWidth=connected?2:0.7;ctx.setLineDash(e.status==='INFERENCE'?[4,4]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}ctx.setLineDash([]);ctx.globalAlpha=1;for(const n of vn.slice().sort((a,b)=>positions.get(a.id).z-positions.get(b.id).z)){const p=positions.get(n.id),r=radius(n,p),hit=n.id===selected||n.id===hovered,isNear=neighbors.has(n.id),nodeColor=branchColors[n.hypothesis]||colors[groupOf(n)]||colors.technical;ctx.globalAlpha=!n.active&&n.kind==='agent'?.25:(isNear?1:.5);if(n.kind==='hypothesis'){ctx.strokeStyle=nodeColor;ctx.lineWidth=3;ctx.beginPath();ctx.arc(p.x,p.y,r+7,0,Math.PI*2);ctx.stroke()}ctx.fillStyle=nodeColor;nodePath(n,p,r);ctx.fill();if(hit){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}if((n.kind==='hypothesis'||n.kind==='brain'||n.kind==='core'||n.kind==='author'||hit||search.value)&&r>5){ctx.fillStyle='#eef9ff';ctx.font=`${Math.max(11,12*p.scale)}px Segoe UI`;ctx.textAlign='center';ctx.fillText(n.label,p.x,p.y+r+15)}ctx.globalAlpha=1}requestAnimationFrame(draw)}
+    function hit(x,y){const b=canvas.getBoundingClientRect();return data.nodes.filter(visible).sort((a,z)=>positions.get(z.id).z-positions.get(a.id).z).find(n=>{const p=positions.get(n.id);return p&&Math.hypot(x-b.left-p.x,y-b.top-p.y)<Math.max(14,radius(n,p)+5)})}
+    function setStatus(value){statusBadge.textContent=value;statusBadge.className=`status ${value}`}
+    function renderConnections(items){connections.replaceChildren();connectionCount.textContent=`(${items.length})`;for(const item of items){const button=document.createElement('button');button.className='connection';button.type='button';button.dataset.node=item.node.id;const text=document.createElement('span');const strong=document.createElement('strong');strong.textContent=item.node.label;const small=document.createElement('small');const score=item.score===null||item.score===undefined?'':` · score ${item.score}`;small.textContent=`${item.direction==='outgoing'?'→':'←'} ${item.relation}${item.status?` · ${item.status}`:''}${score}`;text.append(strong,small);if(item.reason){const reason=document.createElement('small');reason.className='reason';reason.textContent=item.reason;text.append(reason)}const type=document.createElement('span');type.className='kind';type.textContent=kindLabels[item.node.kind]||item.node.kind;button.append(text,type);button.onclick=()=>select(data.nodes.find(n=>n.id===item.node.id));connections.append(button)}}
+    function renderSources(items){sources.replaceChildren();sourcesSection.hidden=!items.length;for(const item of items){const block=document.createElement('article');block.className='source';const head=document.createElement('div');head.className='source-title';const strong=document.createElement('strong');strong.textContent=item.type;const badge=document.createElement('span');badge.className=`status ${item.status}`;badge.textContent=item.status;head.append(strong,badge);const citation=document.createElement('p');citation.textContent=item.citation;const passage=document.createElement('p');passage.textContent=item.passage;const locator=document.createElement('code');locator.textContent=item.locator;block.append(head,citation,passage,locator);sources.append(block)}}
+    function renderQuestions(items){questions.replaceChildren();questionsSection.hidden=!items.length;for(const text of items){const li=document.createElement('li');li.textContent=text;questions.append(li)}}
+    function setActionLink(link,url,label){const safe=typeof url==='string'&&(url.startsWith('/')||/^https?:\/\//i.test(url));link.hidden=!safe;if(safe){link.href=url;link.textContent=label}}
+    async function select(n){if(!n)return;selected=n.id;const request=++detailRequest;kind.textContent=kindLabels[n.kind]||n.kind;title.textContent=n.label;summary.textContent='Construction de la synthèse et des relations…';thesisLink.textContent='';caution.textContent='';setStatus('INFERENCE');detailPanel.classList.add('loading');setActionLink(openLink,n.url,'Ouvrir cet espace');sourceLink.hidden=true;talkLink.hidden=true;history.replaceState(null,'',`${location.pathname}?node=${encodeURIComponent(n.id)}`);try{const response=await fetch(`/voice-api/node-detail?id=${encodeURIComponent(n.id)}`);const result=await response.json();if(!response.ok)throw new Error(result.error||'Détail indisponible');if(request!==detailRequest)return;summary.textContent=result.synthesis.summary;thesisLink.textContent=result.synthesis.thesis_link;caution.textContent=result.synthesis.caution;setStatus(result.synthesis.status);renderConnections(result.connections);renderSources(result.sources);renderQuestions(result.questions);setActionLink(sourceLink,result.actions?.external_url,'Ouvrir l’article ou le DOI');setActionLink(talkLink,result.actions?.conversation_url,'En parler au Directeur')}catch(error){if(request!==detailRequest)return;summary.textContent=error.message;thesisLink.textContent='Le nœud reste visible dans le réseau, mais sa fiche détaillée est indisponible.';caution.textContent='UNVERIFIED — aucun résumé ne doit être réutilisé tant que la fiche ne charge pas.';setStatus('UNVERIFIED');renderConnections([]);renderSources([]);renderQuestions([])}finally{if(request===detailRequest)detailPanel.classList.remove('loading')}}
+    canvas.onpointerdown=e=>{drag=true;lastX=downX=e.clientX;lastY=downY=e.clientY;canvas.setPointerCapture(e.pointerId)};
+    canvas.onpointermove=e=>{hovered=hit(e.clientX,e.clientY)?.id||'';if(drag){rotation+=(e.clientX-lastX)*.006;tilt=Math.max(-1.1,Math.min(1.1,tilt+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY}};
+    canvas.onpointerup=e=>{drag=false;if(Math.hypot(e.clientX-downX,e.clientY-downY)<7)select(hit(e.clientX,e.clientY))};
+    canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.55,Math.min(2.1,zoom*(e.deltaY>0?.9:1.1)))},{passive:false};
+    document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;focusRoot='';focusIds.clear();focusButton.textContent='Isoler ce voisinage';document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));keepSelectionVisible()});
+    kindFilter.onchange=()=>{kindFilterValue=kindFilter.value;focusRoot='';focusIds.clear();focusButton.textContent='Isoler ce voisinage';keepSelectionVisible()};
+    document.querySelector('#activeOnly').onclick=e=>{activeOnly=!activeOnly;e.currentTarget.classList.toggle('active',activeOnly)};
+    document.querySelector('#reset').onclick=()=>{rotation=.15;tilt=-.08;zoom=1;search.value='';filter='these';kindFilterValue='library';kindFilter.value='library';activeOnly=false;focusRoot='';focusIds.clear();focusButton.textContent='Isoler ce voisinage';document.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='these'));document.querySelector('#activeOnly').classList.remove('active')};
+    focusButton.onclick=()=>{if(focusRoot===selected){focusRoot='';focusIds.clear();focusButton.textContent='Isoler ce voisinage'}else{focusRoot=selected;focusIds=selectedNeighbors();focusButton.textContent='Revenir au réseau complet'}};
+    fetch('/voice-api/universe-graph').then(r=>r.json()).then(g=>{data=g;seed();const lib=g.stats.library||{};stats.textContent=`${lib.articles||0} articles · ${lib.documents||0} documents · ${lib.inferences||0} inférences · ${lib.concepts||0} concepts · ${g.nodes.length} nœuds`;const requested=new URLSearchParams(location.search).get('node');select(data.nodes.find(n=>n.id===requested)||data.nodes.find(n=>n.id==='hypothesis:h1'));draw()}).catch(e=>{stats.textContent='Réseau indisponible';summary.textContent=e.message;setStatus('UNVERIFIED')});
+  </script>
+</body>
+</html>

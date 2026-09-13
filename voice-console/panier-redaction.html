@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panier de rédaction · AIOS</title>
+<style>
+:root{--bg:#050914;--panel:#0c1726;--line:#29425d;--text:#eef7ff;--muted:#99afc4;--cyan:#61dfff;--violet:#c69cff;--green:#6fe2ad;--amber:#ffd17f;--red:#ff9696}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 10% 0,#162944 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 Inter,Segoe UI,sans-serif}a{color:inherit}header{position:sticky;top:0;z-index:8;border-bottom:1px solid var(--line);background:#06101de8;backdrop-filter:blur(16px)}.bar{max-width:1500px;margin:auto;padding:14px 22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.brand{font-weight:800;color:var(--cyan);text-decoration:none}.nav{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap}.btn,button{border:1px solid #3d607d;background:#0b2133;color:var(--text);border-radius:11px;padding:9px 13px;text-decoration:none;cursor:pointer;font:inherit}.btn:hover,button:hover{border-color:var(--cyan)}button.primary{background:#2a1f48;border-color:#735da7}button.insert{background:#124838;border-color:#3c9b78}button.undo{background:#4a2c20;border-color:#a26a43}button:disabled{opacity:.48;cursor:wait}
+main{max-width:1500px;margin:auto;padding:28px 22px 90px}.hero{display:grid;grid-template-columns:1.4fr .8fr;gap:16px}.panel{border:1px solid var(--line);border-radius:18px;background:linear-gradient(150deg,#0e1e2ee8,#09131fe8);padding:19px;box-shadow:0 20px 70px #0005}.eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:11px;color:var(--cyan)}h1{font-size:clamp(30px,4vw,48px);line-height:1.05;margin:8px 0}h2,h3{margin:4px 0 10px}.policy{border-left:3px solid var(--amber);padding-left:12px;color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.metric{border:1px solid var(--line);border-radius:13px;padding:13px;background:#07131f}.metric b{display:block;font-size:24px;color:var(--violet)}
+.builder{margin-top:17px}.formgrid{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px}.field{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:13px}.field select,.field textarea{width:100%;background:#06121d;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px;font:inherit}.wide{grid-column:1/-1}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.status{min-height:24px;color:var(--muted)}.tabs{display:flex;gap:8px;margin:20px 0 12px}.tabs button.active{border-color:var(--violet);background:#241b3e}.cards{display:grid;gap:15px}.card{border:1px solid var(--line);border-radius:16px;background:#091724;padding:17px}.meta{display:flex;gap:7px;flex-wrap:wrap;color:var(--muted);font-size:12px}.tag{border:1px solid var(--line);padding:3px 8px;border-radius:999px}.verified{color:var(--green)}.inference{color:var(--amber)}blockquote{margin:13px 0;padding:13px;border-left:3px solid var(--cyan);background:#06121d;font:16px/1.55 Georgia,serif}.preview{display:grid;grid-template-columns:1fr 1fr;gap:10px}.context{border:1px dashed #34536e;border-radius:11px;padding:11px;white-space:pre-wrap;max-height:220px;overflow:auto;color:var(--muted)}.draft{width:100%;min-height:180px;background:#050f19;color:var(--text);border:1px solid #5c4d82;border-radius:12px;padding:14px;font:16px/1.6 Georgia,serif}.empty{text-align:center;padding:38px;color:var(--muted)}.hidden{display:none!important}@media(max-width:880px){.hero,.formgrid,.preview{grid-template-columns:1fr}.nav{margin-left:0}.wide{grid-column:auto}.metrics{grid-template-columns:repeat(3,1fr)}main{padding:16px 12px 80px}.panel,.card{padding:14px}}
+</style>
+<link rel="stylesheet" href="/aios-design-system.css">
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/univers">AIOS · Panier de rédaction</a><div class="nav"><a class="btn" href="/couverture-these">Couverture</a><a class="btn" href="/atelier-preuves">Atelier de preuves</a><a class="btn" href="/manuscrit">Manuscrit</a><a class="btn" href="/bibliotheque">Bibliothèque</a><a class="btn" href="/univers">Univers</a></div></div></header>
+<main>
+<section class="hero">
+ <div class="panel"><div class="eyebrow">Du passage validé au manuscrit</div><h1>Rédiger, prévisualiser, puis décider</h1><p>Choisissez une preuve, sa fonction et l’endroit précis du plan. Le modèle local prépare un passage contextualisé sans modifier la thèse.</p><p class="policy"><strong>Contrôle humain obligatoire :</strong> l’insertion n’a lieu qu’après votre confirmation. Une sauvegarde du chapitre et de la bibliographie est créée avant chaque modification.</p></div>
+ <div class="panel"><div class="eyebrow">État du panier</div><div class="metrics"><div class="metric"><b id="evidenceCount">—</b>preuves</div><div class="metric"><b id="proposalCount">—</b>propositions</div><div class="metric"><b id="insertCount">—</b>insertions</div></div><p class="policy">Le passage source peut être VERIFIED ; son utilisation argumentative reste une INFERENCE contrôlée.</p></div>
+</section>
+<section class="panel builder">
+ <div class="eyebrow">Nouvelle proposition</div><h2>Choisir la destination</h2>
+ <div class="formgrid">
+  <label class="field wide">Preuve validée<select id="evidence"></select></label>
+  <label class="field">Chapitre<select id="chapter"></select></label>
+  <label class="field">Section du plan<select id="section"></select></label>
+  <label class="field">Position<select id="mode"></select></label>
+  <label class="field">Fonction du passage<select id="role"></select></label>
+  <label class="field wide">Consigne facultative<textarea id="instruction" rows="3" placeholder="Ex. Relier ce passage à la genèse instrumentale, sans généraliser à tous les enseignants."></textarea></label>
+ </div>
+ <div class="actions"><button id="generate" class="primary">Préparer la proposition</button><span id="builderStatus" class="status"></span></div>
+</section>
+<div class="tabs"><button id="showProposals" class="active">Propositions</button><button id="showHistory">Historique et annulations</button></div>
+<section id="proposals" class="cards"></section><section id="history" class="cards hidden"></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let state=null;
+const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+async function api(url,options){const response=await fetch(url,{cache:'no-store',...options});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.error||'Erreur AIOS');return body}
+function selectedEvidence(){return state.evidence.find(item=>item.id===$('evidence').value)}
+function sourceLabel(item){const s=item.source||{};return [(s.authors||[]).join(', '),s.year,s.title,s.page?'p. '+s.page:''].filter(Boolean).join(' · ')}
+function fillSelect(element,entries,placeholder){element.innerHTML=(placeholder?'<option value="">'+esc(placeholder)+'</option>':'')+entries.map(entry=>'<option value="'+esc(entry.value)+'">'+esc(entry.label)+'</option>').join('')}
+function refreshSections(){const chapter=state.outline.find(item=>item.id===$('chapter').value),entries=(chapter?.sections||[]).map(item=>({value:item.id,label:'H'+item.level+' · '+item.title}));fillSelect($('section'),entries,entries.length?'Tout le chapitre / aucune section':'Aucune section détectée');$('section').disabled=$('mode').value==='chapter_end'}
+function renderBuilder(){
+ fillSelect($('evidence'),state.evidence.map(item=>({value:item.id,label:sourceLabel(item)})),state.evidence.length?'Choisir une preuve…':'Aucune preuve validée');
+ fillSelect($('chapter'),state.outline.map(item=>({value:item.id,label:item.title+' · '+item.words+' mots'})));
+ fillSelect($('mode'),Object.entries(state.modes).map(([value,label])=>({value,label})));
+ fillSelect($('role'),Object.entries(state.roles).map(([value,label])=>({value,label})));
+ const params=new URLSearchParams(location.search),evidence=params.get('evidence'),chapter=params.get('chapter');if(evidence&&state.evidence.some(item=>item.id===evidence))$('evidence').value=evidence;if(chapter&&state.outline.some(item=>item.id===chapter))$('chapter').value=chapter;
+ const prepared=state.prepared.find(item=>item.evidence_id===$('evidence').value);if(prepared&&state.outline.some(item=>item.id===prepared.chapter_id))$('chapter').value=prepared.chapter_id;
+ refreshSections();$('evidenceCount').textContent=state.evidence.length;$('proposalCount').textContent=state.proposals.filter(item=>item.status==='PROPOSED').length;$('insertCount').textContent=state.operations.filter(item=>item.status==='INSERTED').length;$('generate').disabled=!state.evidence.length
+}
+function proposalCard(item){
+ const s=item.source||{},reader='/lecteur-document?report='+encodeURIComponent(s.report_id||'')+'&passage='+encodeURIComponent(s.passage_id||'');
+ return '<article class="card" data-proposal="'+esc(item.id)+'"><div class="meta"><span class="tag '+(item.passage_status==='VERIFIED'?'verified':'')+'">Passage '+esc(item.passage_status)+'</span><span class="tag inference">Utilisation '+esc(item.relevance_status)+'</span><span class="tag">'+esc(item.status)+'</span></div><h3>'+esc(item.chapter_title)+' · '+esc(item.target_label)+'</h3><p>'+esc(item.role_label)+'</p><p class="muted">'+esc(sourceLabel({source:s}))+'</p><blockquote>'+esc(s.quote||'')+'</blockquote><div class="preview"><div><div class="eyebrow">Contexte avant</div><div class="context">'+esc(item.context?.before||'Début du chapitre')+'</div></div><div><div class="eyebrow">Contexte après</div><div class="context">'+esc(item.context?.after||'Fin du chapitre')+'</div></div></div><p><strong>Proposition modifiable</strong></p><textarea class="draft">'+esc(item.draft)+'</textarea><div class="actions"><a class="btn" target="_blank" rel="noopener" href="'+reader+'">Revoir la source</a>'+(item.status==='PROPOSED'?'<button class="insert" data-insert>Insérer après confirmation</button>':'<a class="btn" href="/manuscrit?chapter='+encodeURIComponent(item.chapter_id)+'">Ouvrir le chapitre</a>')+'<span class="status cardStatus"></span></div></article>'
+}
+function operationCard(item){return '<article class="card" data-operation="'+esc(item.id)+'"><div class="meta"><span class="tag">'+esc(item.status)+'</span><span class="tag">'+esc(item.chapter_id)+'</span><span class="tag">'+esc(item.citation_key)+'</span></div><h3>'+esc(item.target_label)+'</h3><p>Insertion : '+esc(new Date(item.inserted_at).toLocaleString('fr-FR'))+'</p><div class="actions">'+(item.status==='INSERTED'?'<button class="undo" data-undo>Annuler cette insertion</button>':'<span class="verified">Insertion déjà annulée.</span>')+'<span class="status cardStatus"></span></div></article>'}
+function renderCards(){
+ $('proposals').innerHTML=state.proposals.length?state.proposals.map(proposalCard).join(''):'<div class="empty">Aucune proposition pour le moment. Validez d’abord un passage dans l’Atelier de preuves.</div>';
+ $('history').innerHTML=state.operations.length?state.operations.map(operationCard).join(''):'<div class="empty">Aucune insertion enregistrée.</div>';
+ document.querySelectorAll('[data-insert]').forEach(button=>button.onclick=()=>insertProposal(button.closest('[data-proposal]')));
+ document.querySelectorAll('[data-undo]').forEach(button=>button.onclick=()=>undoOperation(button.closest('[data-operation]')))
+}
+async function load(){try{state=await api('/voice-api/manuscript-basket');renderBuilder();renderCards()}catch(error){$('builderStatus').textContent=error.message}}
+async function generate(){
+ const evidence=$('evidence').value;if(!evidence){$('builderStatus').textContent='Choisissez une preuve validée.';return}
+ const button=$('generate');button.disabled=true;$('builderStatus').textContent='Le modèle local rédige la proposition… cela peut prendre quelques instants.';
+ try{await api('/voice-api/manuscript-basket/proposal',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({evidence_id:evidence,chapter_id:$('chapter').value,section_id:$('section').value,mode:$('mode').value,role:$('role').value,instruction:$('instruction').value,human_confirmation:true})});$('builderStatus').textContent='Proposition prête. Relisez-la avant toute insertion.';await load()}catch(error){$('builderStatus').textContent=error.message}finally{button.disabled=false}
+}
+async function insertProposal(card){const id=card.dataset.proposal,text=card.querySelector('.draft').value,status=card.querySelector('.cardStatus');if(!confirm('Insérer ce passage dans le manuscrit ? Une sauvegarde sera créée et la référence ajoutée à la bibliographie.'))return;const button=card.querySelector('[data-insert]');button.disabled=true;status.textContent='Sauvegarde et insertion…';try{await api('/voice-api/manuscript-basket/insert',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({proposal_id:id,final_text:text,human_confirmation:true})});status.textContent='Insertion terminée et versionnée.';await load()}catch(error){status.textContent=error.message;button.disabled=false}}
+async function undoOperation(card){const id=card.dataset.operation,status=card.querySelector('.cardStatus');if(!confirm('Revenir exactement à la version précédant cette insertion ?'))return;const button=card.querySelector('[data-undo]');button.disabled=true;status.textContent='Restauration…';try{await api('/voice-api/manuscript-basket/undo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation_id:id,human_confirmation:true})});status.textContent='Insertion annulée.';await load()}catch(error){status.textContent=error.message;button.disabled=false}}
+$('chapter').onchange=refreshSections;$('mode').onchange=refreshSections;$('evidence').onchange=()=>{const prepared=state.prepared.find(item=>item.evidence_id===$('evidence').value);if(prepared)$('chapter').value=prepared.chapter_id;refreshSections()};$('generate').onclick=generate;
+$('showProposals').onclick=()=>{$('showProposals').classList.add('active');$('showHistory').classList.remove('active');$('proposals').classList.remove('hidden');$('history').classList.add('hidden')};$('showHistory').onclick=()=>{$('showHistory').classList.add('active');$('showProposals').classList.remove('active');$('history').classList.remove('hidden');$('proposals').classList.add('hidden')};load();
+</script>
+<script defer src="/aios-shell.js"></script>
+</body></html>

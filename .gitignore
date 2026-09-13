@@ -1,0 +1,22 @@
+node_modules/
+*.env
+*.env.*
+!.env.example
+*.secret
+*.clixml
+config/aios-gateway.json
+
+# Sorties locales et fichiers générés
+.playwright-cli/
+**/__pycache__/
+*.py[cod]
+coverage/
+.nyc_output/
+*.log
+logs/
+tmp/
+temp/
+
+# Métadonnées propres aux postes de travail
+.DS_Store
+Thumbs.db
