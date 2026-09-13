@@ -1,0 +1,12 @@
+(()=>{
+'use strict';
+const labels={podcast:'Podcast',passage:'Passage',affirmation:'Affirmation',liaison:'Liaison'},priorityLabels={1:'Urgent',2:'Important',3:'À examiner',4:'À organiser'};let state={items:[],counts:{}};
+const $=id=>document.getElementById(id),el=(tag,textValue,className)=>{const item=document.createElement(tag);if(textValue!==undefined)item.textContent=String(textValue);if(className)item.className=className;return item};
+async function api(){const response=await fetch('/voice-api/scientific-review-queue',{cache:'no-store'}),body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.error||'File indisponible');return body}
+function drawStats(){const values=[['total','Total'],['urgent','Urgents'],['podcast','Podcasts'],['passage','Passages'],['affirmation','Affirmations'],['liaison','Liaisons']];$('stats').replaceChildren(...values.map(([key,label])=>{const box=el('div',undefined,'stat');box.append(el('strong',state.counts[key]||0),el('span',label));return box}))}
+function visible(item){const query=$('search').value.trim().toLowerCase(),category=$('category').value,priority=$('priority').value,hay=(item.title+' '+item.summary+' '+item.detail+' '+item.status).toLowerCase();return(!query||hay.includes(query))&&(!category||item.category===category)&&(!priority||String(item.priority)===priority)}
+function card(item){const root=el('article',undefined,'card'+(item.priority===1?' urgent':'')),meta=el('div',undefined,'meta'),category=el('span',labels[item.category]||item.category,'badge category'),status=el('span',item.status,'badge'),priority=el('span',priorityLabels[item.priority]||'À examiner','badge'+(item.priority===1?' urgent':''));meta.append(category,status,priority);const title=el('h3',item.title),summary=el('p',item.summary),detail=el('p',item.detail||'','detail'),open=el('a','Ouvrir et décider →','button open');open.href=item.url;root.append(meta,title,summary,detail,open);return root}
+function render(){const items=state.items.filter(visible);$('cards').replaceChildren(...(items.length?items.map(card):[el('div','Rien à valider avec ces filtres.','empty')]))}
+async function load(){try{state=await api();drawStats();render();$('errors').textContent=(state.errors||[]).map(item=>item.source+' : '+item.error).join(' · ')}catch(error){$('cards').replaceChildren(el('div',error.message,'empty'))}}
+$('search').addEventListener('input',render);$('category').addEventListener('change',render);$('priority').addEventListener('change',render);$('refresh').addEventListener('click',load);load();
+})();

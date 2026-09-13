@@ -35,6 +35,7 @@ const FILE_KINDS = {
   metadata: {name: 'metadata.json', type: 'application/json; charset=utf-8', disposition: 'inline'},
   sources: {name: 'sources.json', type: 'application/json; charset=utf-8', disposition: 'inline'},
   audit: {name: 'audit.json', type: 'application/json; charset=utf-8', disposition: 'inline'},
+  authorization: {name: 'scientific-authorization.json', type: 'application/json; charset=utf-8', disposition: 'inline'},
   timeline: {name: 'timeline.json', type: 'application/json; charset=utf-8', disposition: 'inline'},
   study: {name: 'guide-revision.md', type: 'text/markdown; charset=utf-8', disposition: 'inline'},
   learning: {name: 'learning.json', type: 'application/json; charset=utf-8', disposition: 'inline'},
@@ -42,6 +43,7 @@ const FILE_KINDS = {
   oral_sessions: {name: 'oral-sessions.json', type: 'application/json; charset=utf-8', disposition: 'inline'}
 };
 const AUDIT_VERDICTS = new Set(['SUPPORTED','PARTIAL','INFERENCE_EXPLICIT','UNSUPPORTED','CONTRADICTED']);
+const SEGMENT_KINDS = new Set(['source_statement','interpretation','hypothesis','pedagogical','claim']);
 const LEARNING_TYPES = new Set(['recall','evidence','critical','application','jury']);
 const jobs = new Map();
 const learningJobs = new Set();
@@ -50,6 +52,7 @@ const execFileAsync = promisify(execFile);
 function clean(value, limit = 4000) { return String(value ?? '').replace(/\u0000/g, '').trim().slice(0, limit); }
 function unique(values, limit = 40) { return [...new Set((Array.isArray(values) ? values : []).map(value => clean(value, 1000)).filter(Boolean))].slice(0, limit); }
 function segmentFingerprint(segment) { return crypto.createHash('sha256').update(JSON.stringify({text:clean(segment?.text,7000),source_ids:unique(segment?.source_ids,12),evidence_status:segment?.evidence_status||''})).digest('hex'); }
+function auditFingerprint(audit) { return crypto.createHash('sha256').update(JSON.stringify(audit || {})).digest('hex'); }
 function bool(value, fallback = false) { return value === undefined ? fallback : value === true; }
 function now() { return new Date().toISOString(); }
 function episodeDirectory(id, root = PODCAST_ROOT) {
@@ -130,7 +133,8 @@ function normalizedInput(raw = {}) {
     options: {
       citations: bool(raw.options?.citations, true), chapters: bool(raw.options?.chapters, true),
       review_questions: bool(raw.options?.review_questions, false),
-      final_summary: bool(raw.options?.final_summary, true), bibliography: bool(raw.options?.bibliography, true)
+      final_summary: bool(raw.options?.final_summary, true), bibliography: bool(raw.options?.bibliography, true),
+      speak_source_ids: bool(raw.options?.speak_source_ids, false)
     },
     custom_roles: unique(raw.custom_roles, 4), confirm_cost: raw.confirm_cost === true
   };
@@ -187,6 +191,15 @@ function speakerNames(input) {
       : ['Animatrice','Sociologue','Chercheur en sciences de l’éducation','Méthodologue'];
   return defaults.slice(0, input.speakers);
 }
+function inferredSegmentKind(segment={}) {
+  const explicit=clean(segment.segment_kind,80);if(SEGMENT_KINDS.has(explicit))return explicit;
+  const sourceIds=unique(segment.source_ids,12);if(sourceIds.length)return 'source_statement';
+  const value=clean(segment.text,7000).toLocaleLowerCase('fr');
+  const pedagogical=/\?$/.test(value)||/^(bonjour|bienvenue|merci|passons|revenons|commençons|poursuivons|pour conclure|en résumé)/.test(value)||/(pouvez-vous|peux-tu|quelle?s? (?:sont|est)|comment (?:avez-vous|peut-on)|aujourd'hui,? nous allons|notre invit[ée]|nous remercions)/.test(value);
+  if(pedagogical)return 'pedagogical';
+  if(segment.evidence_status==='INFERENCE')return 'interpretation';
+  return 'claim';
+}
 function normalizeChapter(raw, outlineChapter, input, sourceIds, fallbackText = '') {
   const speakers = speakerNames(input);
   const rawSegments = Array.isArray(raw?.segments) ? raw.segments : [{speaker: speakers[0], text: fallbackText || raw?.text || 'Chapitre non généré.', source_ids: [], evidence_status: 'UNVERIFIED'}];
@@ -196,7 +209,7 @@ function normalizeChapter(raw, outlineChapter, input, sourceIds, fallbackText = 
     text: clean(segment.text, 7000),
     source_ids: unique(segment.source_ids, 12).filter(id => sourceIds.has(id)),
     evidence_status: EVIDENCE_STATUSES.has(segment.evidence_status) ? segment.evidence_status : (segment.source_ids?.length ? 'PARTIAL' : 'INFERENCE')
-  })).filter(segment => segment.text);
+  })).filter(segment => segment.text).map(segment=>({...segment,segment_kind:inferredSegmentKind(segment)}));
   return {id:outlineChapter.id, title:outlineChapter.title, start_minute:outlineChapter.start_minute, duration_minutes:outlineChapter.duration_minutes, summary:clean(raw?.summary, 1200), segments};
 }
 function textChunks(text, max = 2500) {
@@ -210,6 +223,20 @@ function textChunks(text, max = 2500) {
   }
   if (remaining) chunks.push(remaining);
   return chunks;
+}
+function audioTextForSpeech(text, input = {}) {
+  const original = clean(text, 16000);
+  if (!original || input.options?.speak_source_ids === true) return original;
+  return original
+    .replace(/(?:selon\s+la\s+)?(?:source|rep[eè]re)\s*:?\s*\[\s*RAG[\s_-]*\d+\s*\]/giu, '')
+    .replace(/\[\s*RAG[\s_-]*\d+\s*\]/giu, '')
+    .replace(/\bRAG[\s_-]*\d+\b/giu, '')
+    .replace(/\(\s*\)|\[\s*\]/g, '')
+    .replace(/,\s*,+/g, ',')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/([,;:])(?=\S)/g, '$1 ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
 }
 async function assembleAudio(audioFiles, directory) {
   const target = path.join(directory, 'podcast.mp3');
@@ -282,7 +309,10 @@ function auditSourceContext(sources, sourceIds) {
 }
 function deterministicVerdict(segment, sourceMap, sourceMode) {
   const linked = segment.source_ids.filter(id => sourceMap.has(id));
+  const segmentKind=inferredSegmentKind(segment);
   if (segment.evidence_status === 'CONTRADICTED') return {verdict:'CONTRADICTED',reason:'Le segment est explicitement marqué CONTRADICTED.'};
+  if (segmentKind === 'pedagogical' && !linked.length) return {verdict:'INFERENCE_EXPLICIT',reason:'Question, transition ou cadrage oral sans affirmation scientifique autonome.'};
+  if (['interpretation','hypothesis'].includes(segmentKind) && segment.evidence_status === 'INFERENCE' && !linked.length) return {verdict:'INFERENCE_EXPLICIT',reason:'Interprétation ou hypothèse explicitement distinguée des sources.'};
   if (segment.evidence_status === 'UNVERIFIED') return {verdict:'UNSUPPORTED',reason:'Un contenu UNVERIFIED ne doit pas être synthétisé vocalement comme connaissance.'};
   if (['VERIFIED','PARTIAL'].includes(segment.evidence_status) && !linked.length) return {verdict:'UNSUPPORTED',reason:'Le segment revendique un appui documentaire sans passage lié.'};
   if (sourceMode === 'none') return {verdict:'INFERENCE_EXPLICIT',reason:'Podcast sans source : le contenu reste une explication générale du modèle.'};
@@ -335,7 +365,7 @@ function normalizeAuditChapter(raw, chapter, sourceMap, sourceMode) {
     const cited = unique(candidate.source_ids, 12).filter(id => segment.source_ids.includes(id) && sourceMap.has(id));
     if (['SUPPORTED','PARTIAL'].includes(verdict) && !cited.length) verdict = segment.evidence_status === 'INFERENCE' ? 'INFERENCE_EXPLICIT' : 'UNSUPPORTED';
     return {
-      segment_id:segment.id, chapter_id:chapter.id, evidence_status:segment.evidence_status,
+      segment_id:segment.id, chapter_id:chapter.id, evidence_status:segment.evidence_status, segment_kind:inferredSegmentKind(segment),
       segment_sha256:segmentFingerprint(segment), verdict, source_ids:cited, reason:clean(deterministic?.reason || candidate.reason || 'Contrôle non justifié par le modèle auditeur.', 900)
     };
   });
@@ -381,8 +411,20 @@ async function auditPodcast({chat, chapters, sources, input, previousAudit=null,
     note:'Cet audit contrôle la cohérence du script avec les passages fournis; il ne transforme aucune source ni inférence en preuve validée.'
   };
 }
+function scientificAuthorizationAssessment(audit,chapters=[]) {
+  const segmentMap=new Map(chapters.flatMap(chapter=>chapter.segments||[]).map(segment=>[segment.id,segment]));
+  const blocking=Array.isArray(audit?.blocking_segments)?audit.blocking_segments:[];
+  const hard=blocking.filter(item=>{
+    const segment=segmentMap.get(item.segment_id)||{};const kind=inferredSegmentKind(segment);const value=clean(segment.text,7000);
+    const referenceLike=/(?:\bdoi\b|https?:\/\/|\bp\.?\s*\d{1,4}\b|[«”][^»”]{12,}[»”])/i.test(value);
+    return item.verdict==='CONTRADICTED'||unique(segment.source_ids,12).length>0||['claim','source_statement'].includes(kind)||referenceLike;
+  });
+  return {eligible:blocking.length>0&&hard.length===0,blocking_count:blocking.length,hard_blocking_count:hard.length,eligible_segment_ids:blocking.filter(item=>!hard.includes(item)).map(item=>item.segment_id),hard_blocking_segment_ids:hard.map(item=>item.segment_id),scope:'pedagogical_with_reservations',note:'Une autorisation permet uniquement la mise en voix de questions, transitions ou interprétations explicitement signalées. Elle ne valide aucune affirmation scientifique.'};
+}
+function validScientificAuthorization(metadata,audit) { return Boolean(metadata?.scientific_authorization?.mode==='pedagogical_with_reservations'&&metadata.scientific_authorization.audit_sha256===auditFingerprint(audit)); }
 function transcriptFor(metadata, chapters, sources) {
   const lines = [`# ${metadata.title}`, '', `- Date : ${metadata.created_at}`, `- Format : ${PODCAST_FORMATS[metadata.input.format]}`, `- Niveau : ${metadata.input.level}`, `- Durée cible : ${metadata.input.duration_minutes} minutes`, `- Statut scientifique : ${metadata.evidence_status}`, '', '> Les mentions SOURCE renvoient aux passages indexés. Les explications générales et mises en relation du modèle ne constituent pas une preuve.', ''];
+  if(metadata.scientific_authorization)lines.push('> Mise en voix autorisée avec réserves par Elyes le '+metadata.scientific_authorization.authorized_at+'. Cette décision n’est pas une validation scientifique. Motif : '+metadata.scientific_authorization.reason,'');
   for (const chapter of chapters) {
     lines.push(`## ${String(chapter.start_minute).padStart(2, '0')}:00 — ${chapter.title}`, '');
     for (const segment of chapter.segments) {
@@ -510,6 +552,8 @@ export function createPodcastManager({root = PODCAST_ROOT, chat, sourceResolver,
   for (const directory of fs.readdirSync(path.join(root, 'episodes'), {withFileTypes: true}).filter(entry => entry.isDirectory())) {
     const file = path.join(root, 'episodes', directory.name, 'metadata.json');
     const metadata = jsonRead(file);
+    const storedAudit=jsonRead(path.join(root,'episodes',directory.name,'audit.json'));
+    if(metadata&&storedAudit&&validScientificAuthorization(metadata,storedAudit)&&metadata.audit_status!=='AUTHORIZED_WITH_RESERVATIONS'){metadata.audit_status='AUTHORIZED_WITH_RESERVATIONS';metadata.updated_at=now();atomicJson(file,metadata);}
     if (metadata && ['analyzing','planning','scripting','auditing','audio','assembling'].includes(metadata.status)) {
       metadata.status = 'paused'; metadata.stage = 'interrupted'; metadata.message = 'Génération interrompue : reprise disponible.'; metadata.updated_at = now(); atomicJson(file, metadata);
     }
@@ -586,13 +630,16 @@ export function createPodcastManager({root = PODCAST_ROOT, chat, sourceResolver,
   }
   function get(id) {
     const directory = episodeDirectory(id, root); const metadata = readMetadata(id);
+    const chapters=jsonRead(path.join(directory, 'chapters.json'), []),audit=jsonRead(path.join(directory, 'audit.json'));
     return {
       ...episodeSummary(metadata),
       outline: jsonRead(path.join(directory, 'outline.json')),
-      chapters: jsonRead(path.join(directory, 'chapters.json'), []),
+      chapters,
       sources: jsonRead(path.join(directory, 'sources.json'), {sources:[]}).sources || [],
       source_review: jsonRead(path.join(directory, 'sources.json'), {sources:[],warnings:[],selected_coverage:[]}),
-      audit: jsonRead(path.join(directory, 'audit.json')),
+      audit,
+      authorization_assessment:audit?scientificAuthorizationAssessment(audit,chapters):null,
+      scientific_authorization:jsonRead(path.join(directory,'scientific-authorization.json'))||metadata.scientific_authorization||null,
       timeline: jsonRead(path.join(directory, 'timeline.json')),
       learning: jsonRead(path.join(directory, 'learning.json')),
       learning_progress: jsonRead(path.join(directory, 'learning-progress.json'), {version:1,attempts:[]}),
@@ -684,15 +731,16 @@ export function createPodcastManager({root = PODCAST_ROOT, chat, sourceResolver,
           audit = await auditPodcast({chat,chapters,sources,input,previousAudit:retryState.previous_audit||null,invalidatedSegmentIds:retryState.invalidated_segment_ids||[]}); atomicJson(path.join(directory,'audit.json'),audit);
           try { fs.unlinkSync(path.join(directory,'audit-retry.json')); } catch {}
         }
-        update(id,{audit_status:audit.status,audit_totals:audit.totals});
-        if (audit.status === 'PASSED' && !jsonRead(path.join(directory,'learning.json'))) {
+        const priorApproval=readMetadata(id),authorizationAlreadyValid=validScientificAuthorization(priorApproval,audit);
+        update(id,{audit_status:authorizationAlreadyValid?'AUTHORIZED_WITH_RESERVATIONS':audit.status,audit_totals:audit.totals});
+        const approval = readMetadata(id);const authorizedWithReservations=validScientificAuthorization(approval,audit);
+        if ((audit.status === 'PASSED' || authorizedWithReservations) && !jsonRead(path.join(directory,'learning.json'))) {
           update(id,{learning_status:'GENERATING',message:'Préparation du mode apprentissage doctoral.'});
           const learning = await learningPackFor({chat,metadata:{...readMetadata(id),title:outline.title,input},chapters,sources});
           atomicJson(path.join(directory,'learning.json'),learning);
           update(id,{learning_status:'READY',learning_question_count:learning.questions.length});
         }
-        const approval = readMetadata(id);
-        if (audit.status !== 'PASSED') {
+        if (audit.status !== 'PASSED' && !authorizedWithReservations) {
           update(id,{status:'review_blocked',stage:'review',progress:60,message:`Audio bloqué : ${audit.totals.blocking} segment(s) insuffisamment soutenu(s). Consultez l’audit.`});
         } else if (!approval.audio_approved) {
           update(id,{status:'awaiting_review',stage:'review',progress:60,message:'Plan, transcript, passages et audit prêts. Validez avant de créer l’audio.'});
@@ -702,10 +750,10 @@ export function createPodcastManager({root = PODCAST_ROOT, chat, sourceResolver,
           const voices = input.voices.length ? input.voices : providerConfig.voices.map(item => item.id).slice(0, input.speakers);
           if (!voices.length) throw new Error('aucune voix TTS disponible');
           const audioFiles = []; let audioIndex = 0;
-          const totalTextSegments = chapters.reduce((sum, chapter) => sum + chapter.segments.reduce((inner, segment) => inner + textChunks(segment.text).length, 0), 0);
+          const totalTextSegments = chapters.reduce((sum, chapter) => sum + chapter.segments.reduce((inner, segment) => inner + textChunks(audioTextForSpeech(segment.text,input)).length, 0), 0);
           for (const chapter of chapters) {
             for (const segment of chapter.segments) {
-              for (const chunk of textChunks(segment.text)) {
+              for (const chunk of textChunks(audioTextForSpeech(segment.text,input))) {
                 audioIndex += 1;
                 const fileName = `segment-${String(audioIndex).padStart(5, '0')}.mp3`;
                 const file = path.join(directory, 'audio', fileName); audioFiles.push(file);
@@ -760,10 +808,19 @@ export function createPodcastManager({root = PODCAST_ROOT, chat, sourceResolver,
   function approveAudio(id, input={}) {
     if (input.human_confirmation !== true) throw new Error('confirmation humaine obligatoire');
     if (jobs.has(id)) throw new Error('podcast encore en cours de préparation');
-    const metadata=readMetadata(id); const audit=jsonRead(path.join(episodeDirectory(id,root),'audit.json'));
-    if (metadata.status !== 'awaiting_review' || audit?.status !== 'PASSED') throw new Error('script non validable dans son état actuel');
+    const directory=episodeDirectory(id,root),metadata=readMetadata(id),audit=jsonRead(path.join(directory,'audit.json')),chapters=jsonRead(path.join(directory,'chapters.json'),[]);let authorization=null;
+    if(audit?.status==='PASSED'){
+      if(metadata.status!=='awaiting_review')throw new Error('script non validable dans son état actuel');
+    }else{
+      const assessment=scientificAuthorizationAssessment(audit,chapters);
+      if(metadata.status!=='review_blocked'||input.authorization_mode!=='pedagogical_with_reservations'||!assessment.eligible)throw new Error('les réserves contiennent une affirmation ou contradiction qui doit être corrigée');
+      const reason=clean(input.authorization_reason,1200);if(reason.length<20)throw new Error('un motif explicite d’au moins 20 caractères est obligatoire');
+      authorization={version:1,episode_id:id,mode:'pedagogical_with_reservations',authorized_by:'Elyes',authorized_at:now(),reason,audit_sha256:auditFingerprint(audit),blocking_count:assessment.blocking_count,eligible_segment_ids:assessment.eligible_segment_ids,hard_blocking_segment_ids:assessment.hard_blocking_segment_ids,evidence_status_unchanged:true,authorization_is_scientific_validation:false,model_consensus_is_evidence:false,note:assessment.note};
+      atomicJson(path.join(directory,'scientific-authorization.json'),authorization);
+    }
     if (metadata.estimate?.requires_confirmation && input.confirm_cost !== true) throw new Error('confirmation du coût TTS obligatoire');
-    update(id,{audio_approved:true,audio_approved_at:now(),status:'queued',stage:'audio_approved',message:'Validation enregistrée. Synthèse audio en attente.'});
+    const updated=update(id,{audio_approved:true,audio_approved_at:now(),scientific_authorization:authorization,audit_status:authorization?'AUTHORIZED_WITH_RESERVATIONS':'PASSED',status:'queued',stage:'audio_approved',message:authorization?'Autorisation enregistrée avec réserves. Synthèse audio en attente.':'Validation enregistrée. Synthèse audio en attente.'});
+    const sources=jsonRead(path.join(directory,'sources.json'),{sources:[]}).sources||[];atomicText(path.join(directory,'transcript.md'),transcriptFor(updated,chapters,sources));
     setImmediate(()=>generate(id)); return get(id);
   }
   function reviseDraft(id, input={}) {
@@ -804,6 +861,27 @@ export function createPodcastManager({root = PODCAST_ROOT, chat, sourceResolver,
     }
     update(id,{title:outline.title,status:'queued',stage:'review',progress:57,message:changedSegmentIds.length?'Modifications enregistrées. Nouvel audit des segments modifiés.':'Plan enregistré. Actualisation des éléments pédagogiques.',audio_approved:false,audio_approved_at:null,revision_count:Number(metadata.revision_count||0)+1,last_revision_path:revisionPath,audit_status:changedSegmentIds.length?'RETRYING':metadata.audit_status,learning_status:'GENERATING'});
     setImmediate(()=>generate(id));return {...get(id),revision_saved:true,reaudit_started:changedSegmentIds.length>0,changed_segment_ids:changedSegmentIds};
+  }
+  function regenerateAudio(id,input={}) {
+    if(input.human_confirmation!==true)throw new Error('confirmation humaine obligatoire');
+    if(jobs.has(id))throw new Error('podcast encore en cours de préparation');
+    const directory=episodeDirectory(id,root),metadata=readMetadata(id),audit=jsonRead(path.join(directory,'audit.json'));
+    if(metadata.status!=='completed')throw new Error('seul un épisode terminé peut être remis en voix');
+    if(!metadata.audio_approved)throw new Error('validation audio absente');
+    if(audit?.status!=='PASSED'&&!validScientificAuthorization(metadata,audit))throw new Error('audit scientifique ou autorisation avec réserves invalide');
+    const speakSourceIds=input.speak_source_ids===true;
+    const revisionName=`audio-${Date.now()}`;
+    const revisionDirectory=path.join(directory,'revisions',revisionName);
+    fs.mkdirSync(revisionDirectory,{recursive:true});
+    atomicJson(path.join(revisionDirectory,'metadata.json'),metadata);
+    for(const name of ['podcast.mp3','timeline.json','audio-concat.txt']){
+      const source=path.join(directory,name);if(fs.existsSync(source))fs.renameSync(source,path.join(revisionDirectory,name));
+    }
+    const audioDirectory=path.join(directory,'audio');
+    if(fs.existsSync(audioDirectory))fs.renameSync(audioDirectory,path.join(revisionDirectory,'audio'));
+    fs.mkdirSync(audioDirectory,{recursive:true});
+    const nextInput={...metadata.input,options:{...(metadata.input?.options||{}),speak_source_ids:speakSourceIds}};
+    return update(id,{input:nextInput,status:'queued',stage:'audio',progress:60,message:speakSourceIds?'Nouvelle synthèse avec repères RAG prononcés.':'Nouvelle synthèse sans repères RAG prononcés.',completed_audio_segments:0,completed_at:null,audio_bytes:null,audio_assembly:null,actual_duration_seconds:null,duration_ratio:null,duration_note:'',timeline_status:'REGENERATING',audio_regeneration_count:Number(metadata.audio_regeneration_count||0)+1,last_audio_backup:`revisions/${revisionName}`,previous_audio_preserved:true,audio_source_ids_spoken:speakSourceIds,internal_error:''});
   }
   async function evaluateLearning(id, input={}) {
     if (learningJobs.has(id)) throw new Error('une réponse est déjà en cours d’évaluation');
@@ -866,7 +944,7 @@ export function createPodcastManager({root = PODCAST_ROOT, chat, sourceResolver,
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error('fichier indisponible');
     return {...definition, file, size:fs.statSync(file).size};
   }
-  return {estimate, create, list, get, learningDashboard, start, retryAudit, approveAudio, reviseDraft, evaluateLearning, oralTurn, generate, remove, resolveFile};
+  return {estimate, create, list, get, learningDashboard, start, retryAudit, approveAudio, regenerateAudio, reviseDraft, evaluateLearning, oralTurn, generate, remove, resolveFile};
 }
 
-export const __test = {normalizedInput, autoDuration, resolveGenerationProfile, fallbackOutline, normalizeOutline, normalizeChapter, normalizeAuditChapter, normalizeAuditVerdict, auditPodcast, safeJsonFromModel, textChunks, transcriptFor, oralOptions, studyGuideFor, fallbackLearningPack, normalizeLearningPack, normalizeLearningFeedback, reviewSchedule, playbackTimeline, episodeDirectory, assembleAudio, probeAudioDuration};
+export const __test = {normalizedInput, autoDuration, resolveGenerationProfile, fallbackOutline, normalizeOutline, normalizeChapter, inferredSegmentKind, normalizeAuditChapter, normalizeAuditVerdict, auditPodcast, scientificAuthorizationAssessment, auditFingerprint, validScientificAuthorization, safeJsonFromModel, textChunks, audioTextForSpeech, transcriptFor, oralOptions, studyGuideFor, fallbackLearningPack, normalizeLearningPack, normalizeLearningFeedback, reviewSchedule, playbackTimeline, episodeDirectory, assembleAudio, probeAudioDuration};

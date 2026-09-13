@@ -71,7 +71,7 @@
       speakers:Number($('speakers').value), tts_provider:$('provider').value,
       voices:[...document.querySelectorAll('#voiceList input:checked')].map(input=>input.value),
       confirm_cost:$('confirmCost').checked,
-      options:{citations:$('citations').checked,chapters:$('chapters').checked,review_questions:$('reviewQuestions').checked,final_summary:$('finalSummary').checked,bibliography:$('bibliography').checked}
+      options:{citations:$('citations').checked,chapters:$('chapters').checked,review_questions:$('reviewQuestions').checked,final_summary:$('finalSummary').checked,bibliography:$('bibliography').checked,speak_source_ids:$('speakSourceIds').checked}
     };
   }
   let estimateTimer;
@@ -147,8 +147,21 @@
       const actions=node('div',{className:'review-actions'});actions.append(makeLink('Lire le transcript',fileUrl(episode.id,'transcript'),'button ghost'),makeLink('Voir les sources',fileUrl(episode.id,'sources'),'button ghost'),makeLink('Télécharger l’audit',fileUrl(episode.id,'audit'),'button ghost'));
       const edit=node('button',{className:'button ghost',text:'Corriger le plan et le transcript',attrs:{type:'button'}});edit.addEventListener('click',()=>openDraftEditor(episode));actions.append(edit);
       const retry=node('button',{className:'primary-action',text:'Relancer uniquement l’audit',attrs:{type:'button'}});retry.addEventListener('click',()=>retryAudit(episode.id));actions.append(retry);root.append(actions);
+      if(episode.authorization_assessment?.eligible){
+        const authorization=node('section',{className:'authorization-card'});
+        authorization.append(node('strong',{text:'Autoriser l’écoute pédagogique avec réserves'}),node('p',{className:'muted',text:'Disponible uniquement parce que les blocages concernent des questions, transitions ou interprétations explicites. Cette action ne valide scientifiquement aucun contenu.'}));
+        const reason=node('textarea',{attrs:{rows:'3',maxlength:'1200','aria-label':'Motif de l’autorisation'}});reason.value='Comprendre et travailler mon propre projet de recherche sous forme de leçon audio.';
+        const confirmLabel=node('label',{className:'authorization-confirm'}),confirmBox=node('input',{attrs:{type:'checkbox'}});confirmLabel.append(confirmBox,node('span',{text:'Je comprends que cette autorisation de mise en voix ne transforme ni le document ni le podcast en preuve scientifique.'}));
+        const authorize=node('button',{className:'authorization-action',text:'Autoriser avec réserves et générer l’audio',attrs:{type:'button'}});
+        authorize.addEventListener('click',()=>approveWithReservations(episode,reason,confirmBox,authorize));authorization.append(reason,confirmLabel,authorize);root.append(authorization);
+      }else if(episode.authorization_assessment?.hard_blocking_count){
+        root.append(node('p',{className:'hard-block-note',text:'Autorisation impossible : au moins une affirmation, une source citée ou une contradiction doit être corrigée avant l’audio.'}));
+      }
     }
-    if(episode.status==='completed') root.append(makeLink('Écouter le podcast',fileUrl(episode.id,'audio'),'button ghost'));
+    if(episode.status==='completed'){
+      root.append(makeLink('Écouter le podcast',fileUrl(episode.id,'audio'),'button ghost'));
+      if(episode.input?.options?.speak_source_ids!==false){const cleanAudio=node('button',{className:'button ghost',text:'Recréer l’audio sans repères RAG',attrs:{type:'button'}});cleanAudio.addEventListener('click',()=>regenerateEpisodeAudio(episode.id,false));root.append(cleanAudio);}
+    }
     if(episode.status==='failed'){root.append(node('p',{className:'episode-error',text:episode.last_error?.message||'La génération a été interrompue.'}));const retry=node('button',{className:'button ghost',text:'Reprendre au dernier segment',attrs:{type:'button'}});retry.addEventListener('click',()=>resumeEpisode(episode.id));root.append(retry);}
   }
   function makeLink(label,href,className='',download=false){const link=node('a',{className,text:label});const safe=safeHref(href);if(safe)link.href=safe;if(download)link.download='';return link;}
@@ -248,16 +261,27 @@
     renderLearningAnalytics(data);
   }
   async function loadLearningDashboard(){try{renderLearningDashboard(await request(apiPath('/podcasts/learning/dashboard?limit=8')));}catch(error){$('learningQueue').replaceChildren(node('p',{className:'episode-error',text:`Révisions indisponibles : ${error.message}`}));}}
-  async function loadEpisodes(){try{const data=await request(apiPath('/podcasts'));state.episodes=data.episodes||[];renderEpisodes(state.episodes);const active=state.episodes.find(item=>runningStatuses.has(item.status)||['awaiting_review','review_blocked','paused','failed'].includes(item.status));if(active&&!state.activeId){state.activeId=active.id;await refreshActive();if(runningStatuses.has(active.status))startPolling();}}catch(error){$('episodeList').replaceChildren(node('p',{className:'episode-error',text:error.message}));}}
+  async function loadEpisodes(){try{const data=await request(apiPath('/podcasts'));state.episodes=data.episodes||[];renderEpisodes(state.episodes);const requested=new URLSearchParams(location.search).get('episode'),active=state.episodes.find(item=>item.id===requested)||state.episodes.find(item=>runningStatuses.has(item.status)||['awaiting_review','review_blocked','paused','failed'].includes(item.status));if(active&&!state.activeId){state.activeId=active.id;await refreshActive();if(runningStatuses.has(active.status))startPolling();}}catch(error){$('episodeList').replaceChildren(node('p',{className:'episode-error',text:error.message}));}}
   async function refreshActive(){if(!state.activeId)return;try{const episode=await request(apiPath(`/podcasts?id=${encodeURIComponent(state.activeId)}`));renderProgress(episode);if(!runningStatuses.has(episode.status)){stopPolling();await loadEpisodes();}}catch(error){stopPolling();$('progressMessage').textContent=error.message;}}
   function stopPolling(){if(state.pollTimer){clearInterval(state.pollTimer);state.pollTimer=null;}}
   function startPolling(){stopPolling();refreshActive();state.pollTimer=setInterval(refreshActive,2000);}
   async function resumeEpisode(id){try{await request(apiPath('/podcasts/resume'),{method:'POST',body:JSON.stringify({id})});state.activeId=id;startPolling();$('formMessage').textContent='Reprise lancée au dernier segment conservé.';}catch(error){$('formMessage').textContent=error.message;}}
+  async function regenerateEpisodeAudio(id,speakSourceIds=false){
+    if(!confirm(speakSourceIds?'Recréer uniquement l’audio en prononçant les repères RAG ?':'Recréer uniquement l’audio sans prononcer les repères RAG ? L’ancien MP3 sera conservé dans l’historique de l’épisode.'))return;
+    try{await request(apiPath('/podcasts/regenerate-audio'),{method:'POST',body:JSON.stringify({id,human_confirmation:true,speak_source_ids:speakSourceIds})});state.activeId=id;$('formMessage').textContent='Nouvelle synthèse lancée. Le transcript, les sources et l’audit sont conservés.';startPolling();}catch(error){$('formMessage').textContent=error.message;}
+  }
   async function retryAudit(id){try{await request(apiPath('/podcasts/retry-audit'),{method:'POST',body:JSON.stringify({id})});state.activeId=id;startPolling();$('formMessage').textContent='Nouvel audit lancé segment par segment. Le script et les passages RAG sont conservés.';}catch(error){$('formMessage').textContent=error.message;}}
   async function approveEpisode(episode){
     const amount=episode.estimate?.tts?.amount;const paid=episode.estimate?.tts?.paid;const cost=paid?(amount===null?'coût fournisseur non chiffré':`coût estimé ≈ ${Number(amount).toLocaleString('fr-FR')} €`):'moteur local sans coût API';
     if(!confirm(`Le plan, les passages et l’audit ont été préparés. Confirmer la synthèse audio (${cost}) ?`))return;
     try{await request(apiPath('/podcasts/approve-audio'),{method:'POST',body:JSON.stringify({id:episode.id,human_confirmation:true,confirm_cost:true})});state.activeId=episode.id;startPolling();$('formMessage').textContent='Validation enregistrée. La synthèse audio démarre.';}catch(error){$('formMessage').textContent=error.message;}
+  }
+  async function approveWithReservations(episode,reason,confirmation,button){
+    const value=reason.value.trim();if(!confirmation.checked){$('formMessage').textContent='Confirmez que l’autorisation de mise en voix ne vaut pas validation scientifique.';return;}if(value.length<20){$('formMessage').textContent='Indiquez un motif clair d’au moins 20 caractères.';return;}
+    const amount=episode.estimate?.tts?.amount,paid=episode.estimate?.tts?.paid,cost=paid?(amount===null?'coût fournisseur non chiffré':'coût estimé ≈ '+Number(amount).toLocaleString('fr-FR')+' €'):'moteur local sans coût API';
+    if(!confirm('Autoriser ce podcast pédagogique malgré les réserves non factuelles ('+cost+') ?'))return;
+    button.disabled=true;
+    try{await request(apiPath('/podcasts/approve-audio'),{method:'POST',body:JSON.stringify({id:episode.id,human_confirmation:true,confirm_cost:true,authorization_mode:'pedagogical_with_reservations',authorization_reason:value})});state.activeId=episode.id;startPolling();$('formMessage').textContent='Autorisation tracée. L’audio démarre sans modifier le statut scientifique des sources.';}catch(error){$('formMessage').textContent=error.message;button.disabled=false;}
   }
   async function removeEpisode(id){if(!confirm('Supprimer cet épisode, son transcript et ses fichiers audio ?'))return;try{await request(apiPath(`/podcasts?id=${encodeURIComponent(id)}`),{method:'DELETE'});if(state.activeId===id){state.activeId=null;renderProgress(null);}await loadEpisodes();}catch(error){$('formMessage').textContent=error.message;}}
   async function loadConfig(){
