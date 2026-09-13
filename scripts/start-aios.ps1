@@ -117,6 +117,10 @@ if (Test-Path -LiteralPath $tailscaleExe) {
     & $tailscaleExe serve --bg --yes --set-path /affirmations http://127.0.0.1:8787/affirmations | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /validation-scientifique http://127.0.0.1:8787/validation-scientifique | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /validation-scientifique.js http://127.0.0.1:8787/validation-scientifique.js | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /synchronisation http://127.0.0.1:8787/synchronisation | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /synchronisation.js http://127.0.0.1:8787/synchronisation.js | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/mobile-sync http://127.0.0.1:8787/voice-api/mobile-sync | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/mobile-sync/catalog http://127.0.0.1:8787/voice-api/mobile-sync/catalog | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /voice-api/scientific-review-queue http://127.0.0.1:8787/voice-api/scientific-review-queue | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-links http://127.0.0.1:8787/voice-api/thesis-links | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /voice-api/learning http://127.0.0.1:8787/voice-api/learning | Out-Null

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check:all": "npm run check && npm run check:podcast && npm run check:memory && npm run check:claims && npm run check:validation",
+    "check:all": "npm run check && npm run check:podcast && npm run check:memory && npm run check:claims && npm run check:validation && npm run check:mobile-sync",
+    "check:mobile-sync": "node --check src/mobile-sync.mjs && node --check voice-console/synchronisation.js && node --check src/voice-console.mjs && node tests/mobile-sync-contract.mjs && node tests/mobile-sync-ui-contract.mjs",
     "check:validation": "node --check src/scientific-review-queue.mjs && node --check voice-console/validation-scientifique.js && node --check src/voice-console.mjs && node tests/scientific-review-queue-contract.mjs && node tests/scientific-review-queue-ui-contract.mjs",
     "check:claims": "node --check src/claim-registry.mjs && node --check src/claim-candidates.mjs && node --check src/thesis-links.mjs && node --check src/voice-console.mjs && node tests/claim-registry-contract.mjs && node tests/claim-candidates-contract.mjs && node tests/claim-registry-ui-contract.mjs",
     "check:memory": "node --check src/long-term-memory.mjs && node --check src/voice-console.mjs && node tests/conversation-memory-contract.mjs && node tests/voice-console-memory-contract.mjs && node tests/long-term-memory-contract.mjs && node tests/long-term-memory-ui-contract.mjs",

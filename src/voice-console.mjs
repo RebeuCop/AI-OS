@@ -31,6 +31,7 @@ import {createLongTermMemory} from './long-term-memory.mjs';
 import {archiveClaim, createClaim, getClaimDetail, getClaimRegistryState, restoreClaim, updateClaim} from './claim-registry.mjs';
 import {generateClaimCandidates} from './claim-candidates.mjs';
 import {buildScientificReviewQueue} from './scientific-review-queue.mjs';
+import {createMobileSyncManager} from './mobile-sync.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'voice-console');
@@ -134,6 +135,10 @@ const podcastManager = createPodcastManager({
   sourceResolver:input => resolvePodcastSources(input, {endpoint:OLLAMA}),
   ttsRegistry,
   libraryProvider:listLibrary
+});
+const mobileSyncManager = createMobileSyncManager({
+  libraryProvider:listLibrary,
+  podcastProvider:()=>podcastManager.list()
 });
 
 function conversationModelFor(project, image = false) {
@@ -503,6 +508,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'});
     return fs.createReadStream(path.join(PUBLIC, 'validation-scientifique.js')).pipe(res);
   }
+  if (req.method === 'GET' && url.pathname === '/synchronisation.js') {
+    res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'});
+    return fs.createReadStream(path.join(PUBLIC, 'synchronisation.js')).pipe(res);
+  }
   if (req.method === 'GET' && ['/podcasts','/podcast-lab','/podcasts.html'].includes(url.pathname)) {
     if (!trustedPodcastRequest(req)) return reply(res, 403, {error:'accès Podcast Lab réservé au PC local et aux identités Tailscale'});
     res.writeHead(200, podcastPageHeaders()); return fs.createReadStream(path.join(PUBLIC, 'podcasts.html')).pipe(res);
@@ -640,6 +649,25 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && (url.pathname === '/validation-scientifique' || url.pathname === '/validation-scientifique.html')) {
     res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store'}); return fs.createReadStream(path.join(PUBLIC,'validation-scientifique.html')).pipe(res);
+  }
+  if (req.method === 'GET' && (url.pathname === '/synchronisation' || url.pathname === '/synchronisation.html')) {
+    if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès de synchronisation réservé au PC local et aux identités Tailscale'});
+    res.writeHead(200,podcastPageHeaders()); return fs.createReadStream(path.join(PUBLIC,'synchronisation.html')).pipe(res);
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/mobile-sync/catalog' || url.pathname === '/voice-api/mobile-sync/catalog')) {
+    if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès refusé'});
+    try { return reply(res,200,mobileSyncManager.catalog({query:url.searchParams.get('query')||'',limit:url.searchParams.get('limit')||1000})); }
+    catch(error){return reply(res,500,{error:'catalogue de synchronisation indisponible ('+error.message+')'});}
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/mobile-sync' || url.pathname === '/voice-api/mobile-sync')) {
+    if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès refusé'});
+    try { return reply(res,200,mobileSyncManager.state()); }
+    catch(error){return reply(res,500,{error:'sélection hors ligne indisponible ('+error.message+')'});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/mobile-sync' || url.pathname === '/voice-api/mobile-sync')) {
+    if (!trustedPodcastRequest(req,{mutation:true})) return reply(res,403,{error:'accès refusé'});
+    try { return reply(res,200,mobileSyncManager.update(await readJson(req))); }
+    catch(error){return reply(res,400,{success:false,error:'sélection refusée ('+error.message+')'});}
   }
   if (req.method === 'GET' && (url.pathname === '/api/scientific-review-queue' || url.pathname === '/voice-api/scientific-review-queue')) {
     try { return reply(res,200,buildScientificReviewQueue({podcastProvider:()=>podcastManager.list()})); }
