@@ -29,6 +29,7 @@ import {resolvePodcastSources} from './podcast-sources.mjs';
 import {createConversationMemory} from './conversation-memory.mjs';
 import {createLongTermMemory} from './long-term-memory.mjs';
 import {archiveClaim, createClaim, getClaimDetail, getClaimRegistryState, restoreClaim, updateClaim} from './claim-registry.mjs';
+import {generateClaimCandidates} from './claim-candidates.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'voice-console');
@@ -106,6 +107,25 @@ async function podcastChat({system, user, maxTokens = 1800, purpose = 'generatio
   if (!response.ok) throw new Error(`moteur Podcast HTTP ${response.status}`);
   const body = await response.json();
   return String(body?.message?.content || '').trim();
+}
+
+async function claimCandidateChat({system,user,maxTokens=2200}) {
+  const response=await fetch(OLLAMA,{
+    method:'POST',
+    signal:AbortSignal.timeout(Number(process.env.AIOS_CLAIM_CANDIDATE_TIMEOUT_MS||180000)),
+    headers:{'content-type':'application/json'},
+    body:JSON.stringify({
+      model:process.env.AIOS_CLAIM_CANDIDATE_MODEL||'qwen3.5:9b-q8_0',
+      stream:false,think:false,format:'json',keep_alive:'5m',
+      options:{num_ctx:8192,num_predict:Math.max(600,Math.min(Number(maxTokens||2200),3000))},
+      messages:[{role:'system',content:system},{role:'user',content:user}]
+    })
+  });
+  if(!response.ok)throw new Error(`moteur local HTTP ${response.status}`);
+  const body=await response.json();
+  const content=String(body?.message?.content||'').trim();
+  if(!content)throw new Error('réponse vide du moteur local');
+  return content;
 }
 
 const podcastManager = createPodcastManager({
@@ -618,6 +638,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && (url.pathname === '/api/claims/detail' || url.pathname === '/voice-api/claims/detail')) {
     try { return reply(res,200,getClaimDetail(url.searchParams.get('id'))); }
     catch(error){return reply(res,404,{error:'affirmation introuvable ('+error.message+')'});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/claims/candidates' || url.pathname === '/voice-api/claims/candidates')) {
+    try { return reply(res,200,{success:true,...await generateClaimCandidates(await readJson(req),{chat:claimCandidateChat})}); }
+    catch(error){return reply(res,400,{success:false,error:'suggestions indisponibles ('+error.message+')'});}
   }
   if (req.method === 'POST' && (url.pathname === '/api/claims' || url.pathname === '/voice-api/claims')) {
     try { return reply(res,201,{success:true,claim:createClaim(await readJson(req))}); }

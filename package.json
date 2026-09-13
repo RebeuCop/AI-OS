@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "check:all": "npm run check && npm run check:podcast && npm run check:memory && npm run check:claims",
-    "check:claims": "node --check src/claim-registry.mjs && node --check src/thesis-links.mjs && node --check src/voice-console.mjs && node tests/claim-registry-contract.mjs && node tests/claim-registry-ui-contract.mjs",
+    "check:claims": "node --check src/claim-registry.mjs && node --check src/claim-candidates.mjs && node --check src/thesis-links.mjs && node --check src/voice-console.mjs && node tests/claim-registry-contract.mjs && node tests/claim-candidates-contract.mjs && node tests/claim-registry-ui-contract.mjs",
     "check:memory": "node --check src/long-term-memory.mjs && node --check src/voice-console.mjs && node tests/conversation-memory-contract.mjs && node tests/voice-console-memory-contract.mjs && node tests/long-term-memory-contract.mjs && node tests/long-term-memory-ui-contract.mjs",
     "start": "node src/gateway.mjs",
     "check:podcast": "node --check voice-console/podcasts.js && node --check src/tts-providers.mjs && node --check src/podcast-sources.mjs && node --check src/thesis-podcast.mjs && node --check src/document-reports.mjs && node --check src/provenance-rag.mjs && node --check scripts/fetch-elevenlabs-voices.mjs && node tests/library-rag-index-contract.mjs && node tests/provenance-rag-contract.mjs && node tests/podcast-sources-contract.mjs && node tests/thesis-podcast-contract.mjs && node tests/podcast-ui-contract.mjs && node tests/elevenlabs-config-contract.mjs",
