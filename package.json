@@ -17,7 +17,8 @@
     "check:doctoral-lab": "node --check src/doctoral-sandbox-agent.mjs && node --check voice-console/labo-doctoral.js && node --check src/voice-console.mjs && node tests/doctoral-sandbox-agent-contract.mjs && node tests/doctoral-sandbox-ui-contract.mjs && node tests/doctoral-long-project-contract.mjs && node tests/doctoral-coherence-contract.mjs && node tests/editorial-chain-contract.mjs && node tests/editorial-review-contract.mjs",
     "check:quality-center": "node --check src/quality-center.mjs && node --check voice-console/qualite.js && node --check src/voice-console.mjs && node tests/quality-center-contract.mjs",
     "check:model-council": "node --check src/doctoral-model-council.mjs && node --check voice-console/conseil-modeles.js && node --check src/voice-console.mjs && node tests/doctoral-model-council-contract.mjs",
-    "check:decisions": "node --check src/doctoral-decision-registry.mjs && node --check src/agent-worker.mjs && node --check src/voice-console.mjs && node tests/doctoral-decision-registry-contract.mjs"
+    "check:decisions": "node --check src/doctoral-decision-registry.mjs && node --check src/agent-worker.mjs && node --check src/voice-console.mjs && node tests/doctoral-decision-registry-contract.mjs",
+    "check:summary": "node scripts/check-runner.mjs"
   },
   "engines": {
     "node": ">=22"
