@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const html=fs.readFileSync(new URL('../voice-console/coherence-doctorale.html',import.meta.url),'utf8');
+const js=fs.readFileSync(new URL('../voice-console/coherence-doctorale.js',import.meta.url),'utf8');
+const server=fs.readFileSync(new URL('../src/voice-console.mjs',import.meta.url),'utf8');
+assert.match(html,/Matrice doctorale/);
+assert.match(html,/ne mesure ni la vérité/);
+assert.match(js,/doctoral-coherence/);
+assert.doesNotMatch(js,/innerHTML/);
+assert.match(server,/buildDoctoralCoherence/);
+console.log('doctoral-coherence-ui-contract: OK');

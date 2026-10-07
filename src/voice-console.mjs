@@ -32,6 +32,7 @@ import {archiveClaim, createClaim, getClaimDetail, getClaimRegistryState, restor
 import {generateClaimCandidates} from './claim-candidates.mjs';
 import {buildScientificReviewQueue} from './scientific-review-queue.mjs';
 import {createMobileSyncManager} from './mobile-sync.mjs';
+import {buildDoctoralCoherence} from './doctoral-coherence.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'voice-console');
@@ -512,6 +513,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'});
     return fs.createReadStream(path.join(PUBLIC, 'synchronisation.js')).pipe(res);
   }
+  if (req.method === 'GET' && url.pathname === '/coherence-doctorale.js') {
+    res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'});
+    return fs.createReadStream(path.join(PUBLIC, 'coherence-doctorale.js')).pipe(res);
+  }
   if (req.method === 'GET' && ['/podcasts','/podcast-lab','/podcasts.html'].includes(url.pathname)) {
     if (!trustedPodcastRequest(req)) return reply(res, 403, {error:'accès Podcast Lab réservé au PC local et aux identités Tailscale'});
     res.writeHead(200, podcastPageHeaders()); return fs.createReadStream(path.join(PUBLIC, 'podcasts.html')).pipe(res);
@@ -653,6 +658,21 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && (url.pathname === '/synchronisation' || url.pathname === '/synchronisation.html')) {
     if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès de synchronisation réservé au PC local et aux identités Tailscale'});
     res.writeHead(200,podcastPageHeaders()); return fs.createReadStream(path.join(PUBLIC,'synchronisation.html')).pipe(res);
+  }
+  if (req.method === 'GET' && (url.pathname === '/coherence-doctorale' || url.pathname === '/coherence-doctorale.html')) {
+    if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès doctoral réservé au PC local et aux identités Tailscale'});
+    res.writeHead(200,podcastPageHeaders()); return fs.createReadStream(path.join(PUBLIC,'coherence-doctorale.html')).pipe(res);
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-coherence' || url.pathname === '/voice-api/doctoral-coherence')) {
+    if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès refusé'});
+    try {
+      return reply(res,200,buildDoctoralCoherence({
+        linkProvider:getThesisLinkState,
+        claimProvider:getClaimRegistryState,
+        evidenceProvider:getEvidenceWorkshopState,
+        coverageProvider:getManuscriptCoverageState
+      }));
+    } catch(error) { return reply(res,500,{error:'matrice doctorale indisponible ('+error.message+')'}); }
   }
   if (req.method === 'GET' && (url.pathname === '/api/mobile-sync/catalog' || url.pathname === '/voice-api/mobile-sync/catalog')) {
     if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès refusé'});
