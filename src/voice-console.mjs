@@ -36,7 +36,7 @@ import {buildScientificReviewQueue} from './scientific-review-queue.mjs';
 import {createMobileSyncManager} from './mobile-sync.mjs';
 import {buildDoctoralCoherence} from './doctoral-coherence.mjs';
 import {createDoctoralDecision,listDoctoralDecisions,updateDoctoralDecision} from './doctoral-decision-registry.mjs';
-import {createZoteroReadingNote,listZoteroReadingNotes} from './zotero-reading-notes.mjs';
+import {createZoteroHttpHandler} from './zotero-http-routes.mjs';
 import {generateDoctoralWritingProposal,getDoctoralAnalysis,listDoctoralAnalyses,runDoctoralAnalysis} from './doctoral-analysis-workshop.mjs';
 import {getDoctoralSandboxRun,listDoctoralSandboxRuns,queueDoctoralSandboxRun,resolveDoctoralSandboxDocument,startDoctoralSandboxAutomation,stopDoctoralSandboxRun,updateDoctoralSandboxSettings} from './doctoral-sandbox-agent.mjs';
 import {getEditorialOutline,getEditorialReviewState,decideEditorialParagraph,insertEditorialParagraph,undoEditorialInsertion} from './editorial-review.mjs';
@@ -49,10 +49,6 @@ import {createThesisOutlineStudio} from './thesis-outline-studio.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'voice-console');
-const ZOTERO_STATUS_PATH = 'Z:\\AIOS\\07_MEMOIRE\\ZOTERO_SYNC\\status.json';
-const ZOTERO_ANNOTATIONS_PATH = 'Z:\\AIOS\\03_CORPUS\\00_A_CLASSER\\ZOTERO\\zotero-annotations.json';
-const ZOTERO_SYNC_SCRIPT = path.join(ROOT, 'scripts', 'sync-zotero.ps1');
-const ZOTERO_SYNC_REQUEST = 'Z:\\AIOS\\07_MEMOIRE\\ZOTERO_SYNC\\sync-request.json';
 const CONNECTOR_POLICY = path.join(ROOT, 'config', 'connectors.policy.json');
 const COGNITIVE_GRAPH_PAGE = path.join(ROOT, 'design', 'claude-proposals', 'propositions-accueil', 'reseau-3d-webgl-v2-avec-repli.html');
 const EXTERNAL_ACCESS_PAGE = 'Z:\\AIOS\\06_ASSISTANTS\\00_CORE\\AIOS_ACCES_EXTERNE.html';
@@ -271,6 +267,8 @@ function readJson(req) {
     req.on('error', reject);
   });
 }
+const handleZoteroHttpRoute = createZoteroHttpHandler({reply, readJson});
+
 function readBinary(req, maxBytes = 12 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
@@ -1293,31 +1291,7 @@ const server = http.createServer(async (req, res) => {
     try { return reply(res, 200, listLibrary()); }
     catch (error) { return reply(res, 500, {error: `bibliothèque indisponible (${error.message})`}); }
   }
-  if (req.method === 'GET' && (url.pathname === '/api/zotero/status' || url.pathname === '/voice-api/zotero/status')) {
-    try {
-      const status=fs.existsSync(ZOTERO_STATUS_PATH)?JSON.parse(fs.readFileSync(ZOTERO_STATUS_PATH,'utf8').replace(/^\uFEFF/,'')):{success:false,error:'Aucune synchronisation enregistrée.'};
-      const annotations=fs.existsSync(ZOTERO_ANNOTATIONS_PATH)?JSON.parse(fs.readFileSync(ZOTERO_ANNOTATIONS_PATH,'utf8').replace(/^\uFEFF/,'')):{annotations:[]};
-      return reply(res,200,{...status,sync_pending:fs.existsSync(ZOTERO_SYNC_REQUEST),annotation_count:Array.isArray(annotations.annotations)?annotations.annotations.length:0});
-    } catch(error){return reply(res,500,{success:false,error:`État Zotero indisponible (${error.message})`});}
-  }
-  if (req.method === 'GET' && (url.pathname === '/api/zotero/annotations' || url.pathname === '/voice-api/zotero/annotations')) {
-    try {
-      const manifest=fs.existsSync(ZOTERO_ANNOTATIONS_PATH)?JSON.parse(fs.readFileSync(ZOTERO_ANNOTATIONS_PATH,'utf8').replace(/^\uFEFF/,'')):{version:1,documents:[],annotations:[]};
-      return reply(res,200,{success:true,generated_at:manifest.generated_at||null,documents:Array.isArray(manifest.documents)?manifest.documents.map(item=>({...item,path:undefined,library_id:item.path?libraryIdForPath(item.path):''})):[],annotations:Array.isArray(manifest.annotations)?manifest.annotations:[]});
-    } catch(error){return reply(res,500,{success:false,error:`Annotations Zotero indisponibles (${error.message})`});}
-  }
-  if (req.method === 'GET' && (url.pathname === '/api/zotero/reading-notes' || url.pathname === '/voice-api/zotero/reading-notes')) {
-    try{return reply(res,200,{success:true,...listZoteroReadingNotes()});}catch(error){return reply(res,500,{success:false,error:error.message});}
-  }
-  if (req.method === 'POST' && (url.pathname === '/api/zotero/reading-note' || url.pathname === '/voice-api/zotero/reading-note')) {
-    try{return reply(res,201,createZoteroReadingNote(await readJson(req)));}catch(error){return reply(res,400,{success:false,error:error.message});}
-  }
-  if (req.method === 'POST' && (url.pathname === '/api/zotero/sync' || url.pathname === '/voice-api/zotero/sync')) {
-    try {
-      fs.mkdirSync(path.dirname(ZOTERO_SYNC_REQUEST),{recursive:true});fs.writeFileSync(ZOTERO_SYNC_REQUEST,JSON.stringify({requested_at:new Date().toISOString(),source:'bibliotheque'},null,2),'utf8');
-      return reply(res,202,{success:true,started:true,message:'Synchronisation Zotero demandée à la session utilisateur.'});
-    } catch(error){return reply(res,500,{success:false,error:`Synchronisation impossible (${error.message})`});}
-  }
+  if (await handleZoteroHttpRoute({req, res, url})) return;
   if (req.method === 'GET' && (url.pathname === '/api/library/rag-status' || url.pathname === '/voice-api/library/rag-status')) {
     try { return reply(res, 200, getLibraryRagStatus()); }
     catch (error) { return reply(res, 500, {error:`index RAG indisponible (${error.message})`}); }
