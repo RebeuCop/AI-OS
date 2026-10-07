@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createLongProject,__test} from '../src/doctoral-long-project.mjs';
+
+assert.equal(__test.validate({objective:'Construire un chapitre doctoral long et solidement documenté',target_words:30000}).target_words,30000);
+assert.equal(__test.validate({objective:'Construire un chapitre doctoral long et solidement documenté',target_words:200000}).target_words,100000);
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'aios-long-'));
+const project=await createLongProject({objective:'Construire une démonstration longue sur les transformations du travail enseignant',target_words:30000},{root,chat:async()=>JSON.stringify({title:'Projet test',central_question:'Question',progression:'Progression',sections:Array.from({length:7},(_,i)=>({title:`Section ${i+1}`,function:'Fonction distincte',key_questions:['Question']}))})});
+assert.equal(project.status,'PLANNED');
+assert.equal(project.sections.length,7);
+assert.equal(project.sections.reduce((n,x)=>n+x.target_words,0),30000);
+assert.ok(project.sections.every(section=>section.subsections.length>=2));
+assert.ok(project.sections.flatMap(section=>section.subsections).every(unit=>unit.target_words<=1500));
+const outline=__test.interactiveOutline(project);
+assert.equal(outline.nodes.length,7);
+assert.equal(outline.nodes[0].number,'I');
+assert.equal(project.policy.canonical_thesis_write,false);
+assert.ok(fs.existsSync(path.join(root,`${project.id}.json`)));
+fs.rmSync(root,{recursive:true,force:true});
+console.log('doctoral-long-project-contract: OK');

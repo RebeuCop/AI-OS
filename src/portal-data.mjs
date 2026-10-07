@@ -15,7 +15,7 @@ export const LIBRARY_ROOTS = {
 const REPORT_QUEUE_ROOT = 'Z:\\AIOS\\03_CORPUS\\02_FILE_ANALYSE';
 const REFERENCE_REGISTRY = process.env.AIOS_LIBRARY_REFERENCE_REGISTRY || 'Z:\\AIOS\\03_CORPUS\\05_REFERENCES_A_ACQUERIR.json';
 const EVIDENCE_STATUSES = new Set(['VERIFIED','PARTIAL','INFERENCE','UNVERIFIED','CONTRADICTED']);
-const ACCESS_STATUSES = new Set(['university_required','metadata_only','open_access']);
+const ACCESS_STATUSES = new Set(['university_required','metadata_only','open_access','local_copy']);
 
 const ARCHIVE_ROOTS = [
   {channel: 'AIOS Live', path: 'Z:\\AIOS\\07_MEMOIRE\\CONVERSATIONS\\VOICE_CONSOLE'},
@@ -77,11 +77,14 @@ export function upsertLibraryReferences(items, {origin='manual'} = {}) {
       id: referenceId(raw), title, authors: cleanList(raw.authors, 30), year: cleanText(raw.year, 8),
       published_at: cleanText(raw.published_at, 40), container_title: cleanText(raw.container_title || raw.journal || raw.publisher, 500),
       doi: normalizeDoi(raw.doi), url: safeExternalUrl(raw.url), platform: cleanText(raw.platform, 300),
+      pdf_url: safeExternalUrl(raw.pdf_url || raw.full_text_url || raw.open_access_url), license: cleanText(raw.license, 200),
       source_type: cleanText(raw.source_type, 120) || 'academic_reference', access_status: accessStatus,
       evidence_status: evidenceStatus === 'VERIFIED' ? 'PARTIAL' : evidenceStatus,
       public_summary: cleanText(raw.public_summary || raw.summary, 5000), thesis_interest: cleanText(raw.thesis_interest, 4000),
       linked_hypotheses: cleanList(raw.linked_hypotheses, 4).filter(value => /^H[1-4]$/i.test(value)).map(value => value.toUpperCase()),
       linked_concepts: cleanList(raw.linked_concepts || raw.tags, 20), priority: ['high','medium','low'].includes(raw.priority) ? raw.priority : 'medium',
+      local_path: cleanText(raw.local_path || raw.path, 1800), library_id: cleanText(raw.library_id, 1800),
+      download_status: cleanText(raw.download_status, 100), download_note: cleanText(raw.download_note, 1200),
       origin: cleanText(origin, 120), first_seen_at: now, updated_at: now
     };
     const index = registry.references.findIndex(reference => reference.id === item.id);
@@ -96,15 +99,18 @@ export function upsertLibraryReferences(items, {origin='manual'} = {}) {
 }
 
 function virtualReferenceFiles() {
-  return readReferenceRegistry().references.map(reference => ({
+  return readReferenceRegistry().references
+    .filter(reference => !(reference.local_path && fs.existsSync(reference.local_path)))
+    .map(reference => ({
     id: Buffer.from(JSON.stringify({root:'references', relative:reference.id}), 'utf8').toString('base64url'),
     reference_id: reference.id, name: reference.title, section: reference.access_status === 'university_required' ? 'university_access' : 'reading',
     storage_section: 'references', section_label: reference.access_status === 'university_required' ? CLASSIFICATION_SECTIONS.university_access : CLASSIFICATION_SECTIONS.reading,
     collections: reference.access_status === 'university_required' ? ['reading','university_access'] : ['reading'],
     relative_path: [reference.container_title, reference.year].filter(Boolean).join(' · '), extension:'', size:0,
-    modified_at: reference.updated_at || reference.first_seen_at, status:reference.evidence_status || 'UNVERIFIED', source_identity_status:reference.doi ? 'PARTIAL' : 'UNVERIFIED',
+    modified_at: reference.updated_at || reference.first_seen_at, deposited_at: reference.first_seen_at || reference.updated_at, status:reference.evidence_status || 'UNVERIFIED', source_identity_status:reference.doi ? 'PARTIAL' : 'UNVERIFIED',
     report_status:'', report_processing:'REFERENCE_ONLY', usefulness_percent:null, document_role:'source', report_id:'', virtual_reference:true,
     access_status:reference.access_status, external_url:reference.url || (reference.doi ? `https://doi.org/${reference.doi}` : ''), doi:reference.doi,
+    pdf_url:reference.pdf_url, license:reference.license, download_status:reference.download_status, download_note:reference.download_note,
     authors:reference.authors, year:reference.year, platform:reference.platform, public_summary:reference.public_summary,
     thesis_interest:reference.thesis_interest, linked_hypotheses:reference.linked_hypotheses, linked_concepts:reference.linked_concepts, priority:reference.priority
   }));
@@ -190,6 +196,7 @@ function walkFiles(rootKey, definition, limit, output, relative = '') {
     const collections = [];
     if (role !== 'analysis_report') collections.push('fulltext');
     if (role === 'working_document') collections.push('working');
+    if (metadata.source_origin === 'weekly_watch' || metadata.automatic_acquisition === true || cleanList(metadata.collections,20).includes('reading')) collections.push('reading');
     if (metadata.report_processing === 'COMPLETE') collections.push('analyzed');
     output.push({
       id: encodeId(rootKey, childRelative),
@@ -201,17 +208,32 @@ function walkFiles(rootKey, definition, limit, output, relative = '') {
       extension,
       size: stat.size,
       modified_at: stat.mtime.toISOString(),
+      deposited_at: metadata.received_at || metadata.acquired_at || metadata.first_seen_at || stat.mtime.toISOString(),
       status: metadata.status || definition.status,
       source_identity_status: metadata.source_identity_status || '',
       report_status: metadata.report_status || (rootKey === 'reports' ? 'PARTIAL' : ''),
       report_processing: metadata.report_processing || '',
+      verification_level: metadata.verification_level || 'UNVERIFIED',
       rag_index_status: metadata.rag_index_status || '',
       rag_indexed_at: metadata.rag_indexed_at || '',
       rag_chunk_count: Number(metadata.rag_chunk_count || 0),
       collections,
       usefulness_percent: Number.isFinite(Number(metadata.usefulness_percent)) ? Number(metadata.usefulness_percent) : null,
       document_role: role,
-      report_id: reportIdFromPath(reportJson)
+      document_type: cleanText(metadata.document_type,120) || (role === 'working_document' ? 'document_de_travail' : 'document_academique'),
+      report_id: reportIdFromPath(reportJson),
+      access_status: metadata.access_status || null,
+      external_url: safeExternalUrl(metadata.original_url || metadata.url),
+      pdf_url: safeExternalUrl(metadata.pdf_url),
+      doi: normalizeDoi(metadata.doi),
+      authors: cleanList(metadata.authors,30),
+      year: cleanText(metadata.year,8),
+      priority: ['high','medium','low'].includes(metadata.priority) ? metadata.priority : null,
+      public_summary: cleanText(metadata.public_summary,5000),
+      thesis_interest: cleanText(metadata.thesis_interest,4000),
+      linked_hypotheses: cleanList(metadata.linked_hypotheses,4).filter(value => /^H[1-4]$/i.test(value)).map(value => value.toUpperCase()),
+      linked_concepts: cleanList(metadata.linked_concepts,20),
+      automatic_acquisition: metadata.automatic_acquisition === true
     });
   }
 }
@@ -219,6 +241,18 @@ function walkFiles(rootKey, definition, limit, output, relative = '') {
 export function listLibrary({limit = 1500, roots = LIBRARY_ROOTS} = {}) {
   const files = [];
   for (const [rootKey, definition] of Object.entries(roots)) walkFiles(rootKey, definition, limit, files);
+  for (const reference of readReferenceRegistry().references) {
+    if (!reference.local_path || !fs.existsSync(reference.local_path)) continue;
+    const id=libraryIdForPath(reference.local_path,roots),file=files.find(item=>item.id===id);
+    if (!file) continue;
+    file.reference_id=reference.id;file.source_identity_status=reference.evidence_status||file.source_identity_status;
+    file.access_status=reference.access_status||file.access_status;file.external_url=reference.url||file.external_url;
+    file.pdf_url=reference.pdf_url||file.pdf_url;file.doi=reference.doi||file.doi;file.authors=reference.authors||file.authors;
+    file.year=reference.year||file.year;file.priority=reference.priority||file.priority;file.public_summary=reference.public_summary||file.public_summary;
+    file.thesis_interest=reference.thesis_interest||file.thesis_interest;file.linked_hypotheses=reference.linked_hypotheses||file.linked_hypotheses;
+    file.linked_concepts=reference.linked_concepts||file.linked_concepts;file.automatic_acquisition=true;
+    file.collections=[...new Set([...(file.collections||[]),'reading'])];
+  }
   files.push(...virtualReferenceFiles());
   files.splice(0, files.length, ...applyLibraryClassifications(files));
   files.sort((a,b) => b.modified_at.localeCompare(a.modified_at));
@@ -274,7 +308,7 @@ export function storeLibraryUpload({bytes, filename, project, confirmation, docu
   }
   fs.writeFileSync(target, bytes, {flag: 'wx'});
   const metadata = {
-    received_at: new Date().toISOString(), original_name: cleanName, stored_name: storedName,
+    received_at: new Date().toISOString(), original_name: cleanName, stored_name: storedName, source_path: target,
     project: brain, size: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
     status: 'UNVERIFIED', qualification: 'A_CLASSER', source_type: 'user_upload',
     confidentiality_confirmation: 'public_or_nonsensitive',
@@ -285,6 +319,30 @@ export function storeLibraryUpload({bytes, filename, project, confirmation, docu
   };
   fs.writeFileSync(`${target}.meta.json`, JSON.stringify(metadata, null, 2), 'utf8');
   return metadata;
+}
+
+function findDocumentByHash(digest) {
+  for (const root of [LIBRARY_ROOTS.intake.path, REPORT_QUEUE_ROOT]) {
+    const stack=fs.existsSync(root)?[root]:[];
+    while(stack.length){const current=stack.pop();for(const entry of fs.readdirSync(current,{withFileTypes:true})){const full=path.join(current,entry.name);if(entry.isDirectory()){if(!SKIP_DIRECTORIES.has(entry.name.toLowerCase()))stack.push(full);continue}if(!entry.isFile()||!entry.name.endsWith('.meta.json'))continue;try{const metadata=JSON.parse(fs.readFileSync(full,'utf8'));if(String(metadata.sha256||'').toLowerCase()!==digest)continue;const source=path.resolve(metadata.source_path||full.slice(0,-10));if(fs.existsSync(source))return {source,metadata}}catch{}}}
+  }
+  return null;
+}
+
+export function attachLibraryReferenceUpload({referenceId,bytes,filename,confirmation}) {
+  if(confirmation!=='public-or-nonsensitive')throw new Error('confirmation de confidentialité absente');
+  const registry=readReferenceRegistry();const reference=registry.references.find(item=>item.id===String(referenceId||''));
+  if(!reference)throw new Error('référence universitaire introuvable');
+  if(reference.local_path&&fs.existsSync(reference.local_path))return {attached:true,deduplicated:true,already_linked:true,reference,document:{source_path:reference.local_path}};
+  if(!Buffer.isBuffer(bytes)||!bytes.length)throw new Error('fichier vide');
+  const digest=crypto.createHash('sha256').update(bytes).digest('hex');
+  const existing=findDocumentByHash(digest);
+  const document=existing?existing.metadata:storeLibraryUpload({bytes,filename,project:'these',confirmation,documentRole:'source'});
+  const sourcePath=existing?.source||document.source_path;
+  if(!sourcePath||!fs.existsSync(sourcePath))throw new Error('fichier local non retrouvé après dépôt');
+  const now=new Date().toISOString();reference.local_path=sourcePath;reference.library_id=libraryIdForPath(sourcePath);reference.access_status='local_copy';reference.download_status=existing?'deduplicated_existing_file':'provided_by_researcher';reference.download_note=existing?'Fichier identique déjà présent : référence rattachée sans seconde copie.':'Texte intégral obtenu légalement par Elyes et rattaché à la référence existante.';reference.updated_at=now;
+  const metaPath=sourcePath+'.meta.json';try{const metadata=JSON.parse(fs.readFileSync(metaPath,'utf8'));Object.assign(metadata,{reference_id:reference.id,doi:reference.doi||metadata.doi||'',authors:reference.authors||metadata.authors||[],year:reference.year||metadata.year||'',original_url:reference.url||metadata.original_url||'',access_status:'local_copy',expected_title:reference.title,source_origin:'university_reference_attachment'});fs.writeFileSync(metaPath,JSON.stringify(metadata,null,2)+'\n','utf8');Object.assign(document,metadata)}catch{}
+  writeReferenceRegistry(registry);return {attached:true,deduplicated:Boolean(existing),already_linked:false,reference,document};
 }
 
 function readJsonLines(file, maxBytes = 2 * 1024 * 1024) {

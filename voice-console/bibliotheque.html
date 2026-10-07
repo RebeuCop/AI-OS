@@ -11,13 +11,14 @@ main{max-width:1280px;margin:auto;padding:26px 18px 70px}nav{display:flex;gap:8p
 .hero{margin:28px 0}.eyebrow{color:var(--cyan);letter-spacing:.18em;font-size:.72rem}h1{font-size:clamp(2rem,6vw,4.3rem);font-weight:500;margin:.15rem 0}.hero p{color:var(--muted);max-width:850px;line-height:1.55}
 .legend{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}.legend article{border:1px solid var(--line);background:#071522;border-radius:12px;padding:12px}.legend strong{display:block;color:var(--cyan);font-size:.85rem}.legend span{color:var(--muted);font-size:.76rem;line-height:1.45}.analysis-progress{border:1px solid var(--line);background:#071522;border-radius:12px;padding:13px;margin:12px 0;color:var(--muted);font-size:.86rem}.progress-track{height:7px;background:#03101a;border-radius:99px;overflow:hidden;margin-top:9px}.progress-fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .4s}
 .upload{border:1px solid #2d738e;background:linear-gradient(145deg,#0d2233,#07121d);border-radius:16px;padding:18px;display:grid;gap:13px}.drop{border:1px dashed #3f91ad;border-radius:13px;padding:25px;text-align:center;color:var(--muted)}.drop.drag{background:#12344a;border-color:var(--cyan)}
-.upload-row,.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.upload-row select,.toolbar select,.toolbar input{background:#06111b;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.toolbar{margin:22px 0}.toolbar input{flex:1;min-width:230px}.privacy{color:var(--muted);font-size:.83rem}.privacy input{accent-color:var(--cyan)}.status{min-height:1.4em;color:var(--green)}
+.upload-row,.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.upload-row select,.toolbar select,.toolbar input{background:#06111b;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.toolbar{margin:22px 0}.toolbar input{flex:1;min-width:230px}.sort-label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.8rem;white-space:nowrap}.privacy{color:var(--muted);font-size:.83rem}.privacy input{accent-color:var(--cyan)}.status{min-height:1.4em;color:var(--green)}
 .sections{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px}.section-pill{border:1px solid var(--line);border-radius:99px;padding:6px 10px;color:var(--muted);font-size:.77rem;cursor:pointer}.section-pill:hover{color:var(--cyan);border-color:#3f91ad}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.doc{border:1px solid var(--line);background:#091724dd;border-radius:13px;padding:14px;min-height:190px;display:flex;flex-direction:column}.doc h3{font-size:.98rem;margin:8px 0;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:.77rem;line-height:1.5;white-space:pre-line}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.doc{border:1px solid var(--line);border-left:5px solid var(--line);background:#091724dd;border-radius:13px;padding:14px;min-height:190px;display:flex;flex-direction:column}.doc.priority-high{border-left-color:#ff7f7f;background:linear-gradient(135deg,#21131bdd,#091724dd 45%)}.doc.priority-medium{border-left-color:#ffd17a}.doc.priority-low{border-left-color:#58dcff}.doc.role-working_document{box-shadow:inset 0 0 0 1px #a56cff33}.doc.role-source{box-shadow:inset 0 0 0 1px #58dcff18}.doc h3{font-size:.98rem;margin:8px 0;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:.77rem;line-height:1.5;white-space:pre-line}
 .badges{display:flex;gap:5px;flex-wrap:wrap}.badge{border:1px solid #7c6634;color:var(--amber);border-radius:99px;padding:2px 7px;font-size:.68rem}.badge.verified{border-color:#347959;color:var(--green)}.badge.inference{border-color:#356782;color:var(--cyan)}.badge.error{border-color:#844;color:var(--red)}
-.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:auto;padding-top:13px}.actions a{color:var(--cyan);text-decoration:none;font-size:.82rem}.empty{text-align:center;color:var(--muted);padding:45px;grid-column:1/-1}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:auto;padding-top:13px;align-items:center}.actions a{color:var(--cyan);text-decoration:none;font-size:.82rem}.reference-upload{position:relative;overflow:hidden;cursor:pointer;font-size:.78rem}.reference-upload input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.reference-status{flex-basis:100%;color:var(--muted);font-size:.75rem;line-height:1.35}.empty{text-align:center;color:var(--muted);padding:45px;grid-column:1/-1}
+.zotero-panel{border:1px solid #5266a8;background:linear-gradient(135deg,#101c38,#071522);border-radius:15px;padding:16px;margin:14px 0;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center}.zotero-panel h2{margin:0 0 6px;font-size:1.05rem}.zotero-stats{color:var(--muted);font-size:.84rem;line-height:1.6}.zotero-ok{color:var(--green)}.zotero-error{color:var(--red)}
 @media(max-width:900px){.grid,.legend{grid-template-columns:1fr 1fr}}@media(max-width:620px){.grid,.legend{grid-template-columns:1fr}}
-.classification-box{margin-top:10px;padding:9px;border:1px solid #28546b;border-radius:9px;background:#06111b;display:grid;gap:7px}.classification-box select,.classification-box input{width:100%;background:#040d15;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px}.classification-box small{color:var(--muted);line-height:1.35}.classification-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.classification-box button{justify-self:start}@media(max-width:500px){.classification-row{grid-template-columns:1fr}}
+.classification-box{margin-top:10px;}.classification-box summary{cursor:pointer;color:var(--cyan);font-size:.8rem}.classification-box[open]{padding:9px;}.classification-box:not([open]){padding:8px 10px}.classification-box{padding:9px;border:1px solid #28546b;border-radius:9px;background:#06111b;display:grid;gap:7px}.classification-box select,.classification-box input{width:100%;background:#040d15;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px}.classification-box small{color:var(--muted);line-height:1.35}.classification-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}.classification-box button{justify-self:start}@media(max-width:500px){.classification-row{grid-template-columns:1fr}}
 </style>
 <style id="aios-universe-back-style">.aios-universe-back{position:fixed;left:14px;bottom:14px;z-index:2147483647;display:inline-flex;align-items:center;gap:7px;padding:9px 13px;border:1px solid #58dcff88;border-radius:999px;background:#061522e8;color:#eafaff!important;text-decoration:none!important;font:600 13px/1.2 Inter,Segoe UI,system-ui,sans-serif;box-shadow:0 0 22px #1ca9d544;backdrop-filter:blur(10px)}.aios-universe-back:hover{background:#0d3046;border-color:#72e4ff;transform:translateY(-1px)}@media(max-width:560px){.aios-universe-back{left:9px;bottom:9px;padding:8px 11px;font-size:12px}}</style><style id="aiosGlobalDockStyle">.aios-global-dock{position:fixed;z-index:9999;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:5px;padding:7px;border:1px solid #63e5ff40;border-radius:999px;background:#050913eF;box-shadow:0 18px 55px #000a;backdrop-filter:blur(16px);max-width:calc(100vw - 20px);overflow:auto}.aios-global-dock a{white-space:nowrap;text-decoration:none;color:#b8cede!important;border:1px solid #ffffff16;border-radius:999px;padding:8px 10px;font:700 12px Inter,Segoe UI,sans-serif;background:#0a1725}.aios-global-dock a:hover{color:#05101a!important;background:#63e5ff}@media(max-width:680px){.aios-global-dock{left:8px;right:8px;transform:none;justify-content:flex-start}.aios-global-dock a{padding:8px 9px}}</style><link rel="stylesheet" href="/aios-design-system.css">
 </head>
@@ -32,6 +33,7 @@ main{max-width:1280px;margin:auto;padding:26px 18px 70px}nav{display:flex;gap:8p
 <article><strong>ACCÈS UNIVERSITAIRE</strong><span>Référence pertinente repérée, mais texte intégral non consulté. À récupérer légalement avec votre futur accès.</span></article>
 </section>
 <section class="analysis-progress" id="analysisStatus">Calcul de la progression…</section>
+<section class="zotero-panel"><div><h2>Zotero · Doctorat Fr / AI OS</h2><div class="zotero-stats" id="zoteroStatus">Lecture de l’état de synchronisation…</div><div class="actions"><a href="/zotero">Ouvrir le centre de lecture BOOX/Zotero</a></div></div><button class="button" id="zoteroSync">Synchroniser maintenant</button></section>
 <section class="upload">
 <div class="drop" id="drop"><strong>Déposer des documents</strong><br><span>PDF, Word, Excel, PowerPoint, texte, EPUB ou HTML · 50 Mo maximum</span><br><input type="file" id="files" multiple accept=".pdf,.doc,.docx,.txt,.md,.csv,.xls,.xlsx,.ppt,.pptx,.epub,.odt,.ods,.odp,.html,.htm"></div>
 <div class="upload-row">
@@ -41,7 +43,7 @@ main{max-width:1280px;margin:auto;padding:26px 18px 70px}nav{display:flex;gap:8p
 <button class="button" id="upload">Téléverser et analyser</button>
 </div><div class="status" id="uploadStatus"></div>
 </section>
-<section class="toolbar"><input id="search" type="search" placeholder="Rechercher un titre, un dossier ou un rapport"><select id="section"><option value="all">Toutes les collections</option></select><button class="button" id="refresh">Actualiser</button></section>
+<section class="toolbar"><input id="search" type="search" placeholder="Rechercher un titre, un dossier ou un rapport"><select id="section"><option value="all">Toutes les collections</option></select><label class="sort-label">Trier par <select id="sort"><option value="utility_desc">Utilité — plus forte</option><option value="utility_asc">Utilité — plus faible</option><option value="deposit_desc">Versement — plus récent</option><option value="deposit_asc">Versement — plus ancien</option><option value="name_asc">Titre — A à Z</option></select></label><button class="button" id="refresh">Actualiser</button></section>
 <div class="sections" id="sections"></div>
 <section class="grid" id="grid"><div class="empty">Chargement de la bibliothèque…</div></section>
 </main>
@@ -49,10 +51,13 @@ main{max-width:1280px;margin:auto;padding:26px 18px 70px}nav{display:flex;gap:8p
 const grid=document.querySelector('#grid');
 const search=document.querySelector('#search');
 const section=document.querySelector('#section');
+const sort=document.querySelector('#sort');
 const fileInput=document.querySelector('#files');
 const drop=document.querySelector('#drop');
 const uploadStatus=document.querySelector('#uploadStatus');
 const analysisStatus=document.querySelector('#analysisStatus');
+const zoteroStatus=document.querySelector('#zoteroStatus');
+const zoteroSync=document.querySelector('#zoteroSync');
 let library={files:[],sections:[]};
 function size(bytes){if(bytes<1024)return bytes+' o';if(bytes<1048576)return(bytes/1024).toFixed(1)+' Ko';return(bytes/1048576).toFixed(1)+' Mo'}
 function badge(text,kind){const item=document.createElement('span');item.className='badge '+(kind||'');item.textContent=text;return item}
@@ -60,40 +65,55 @@ function render(){
   const q=search.value.trim().toLowerCase(),selected=section.value;
   const files=library.files.filter(function(file){
     return (selected==='all'||file.section===selected||(file.collections||[]).includes(selected))&&(!q||(file.name+' '+file.relative_path+' '+file.section_label+' '+(file.doi||'')+' '+(file.authors||[]).join(' ')+' '+(file.linked_concepts||[]).join(' ')).toLowerCase().includes(q));
+  }).sort(function(a,b){
+    const mode=sort.value,ua=Number.isFinite(Number(a.usefulness_percent))?Number(a.usefulness_percent):null,ub=Number.isFinite(Number(b.usefulness_percent))?Number(b.usefulness_percent):null;
+    if(mode==='utility_desc'||mode==='utility_asc'){if(ua===null&&ub===null)return String(a.name).localeCompare(String(b.name),'fr');if(ua===null)return 1;if(ub===null)return -1;return mode==='utility_desc'?ub-ua:ua-ub}
+    const da=Date.parse(a.deposited_at||a.modified_at||0)||0,db=Date.parse(b.deposited_at||b.modified_at||0)||0;
+    if(mode==='deposit_desc')return db-da;if(mode==='deposit_asc')return da-db;return String(a.name).localeCompare(String(b.name),'fr',{sensitivity:'base'})
   });
   grid.replaceChildren();
   if(!files.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Aucun document ne correspond à ce filtre.';grid.append(empty);return}
   files.forEach(function(file){
-    const card=document.createElement('article');card.className='doc';
+    const card=document.createElement('article');card.className='doc priority-'+(file.priority||'medium')+' role-'+(file.document_role||'source');
     const badges=document.createElement('div');badges.className='badges';
     badges.append(badge(file.status,file.status==='VERIFIED'?'verified':''));
+    if(file.verification_level)badges.append(badge(file.verification_level,file.verification_level==='VERIFIED_HUMAN'||file.verification_level==='VERIFIED_ROBOT'?'verified':''));
     if(file.source_identity_status)badges.append(badge('SOURCE '+file.source_identity_status,file.source_identity_status==='VERIFIED'?'verified':''));
     if(file.report_processing&&file.report_processing!=='COMPLETE')badges.append(badge('RAPPORT '+file.report_processing,file.report_processing==='ERROR'?'error':'inference'));
     if(file.access_status==='university_required')badges.append(badge('ACCÈS UNIVERSITAIRE','error'));
-    if(file.priority)badges.append(badge('PRIORITÉ '+file.priority.toUpperCase(),'inference'));
+    if(file.access_status==='local_copy')badges.append(badge('TEXTE INTÉGRAL LOCAL','verified'));
+    const typeLabels={document_de_travail:'DOCUMENT DE TRAVAIL',article_scientifique:'ARTICLE SCIENTIFIQUE',rapport_institutionnel:'RAPPORT INSTITUTIONNEL',ouvrage:'OUVRAGE',these_ou_memoire:'THÈSE / MÉMOIRE',document_academique:'DOCUMENT ACADÉMIQUE'};badges.append(badge(typeLabels[file.document_type]||(file.document_role==='working_document'?'DOCUMENT DE TRAVAIL':'SOURCE À ANALYSER'),file.document_role==='working_document'?'':'verified'));if(file.priority)badges.append(badge('PRIORITÉ '+file.priority.toUpperCase(),file.priority==='high'?'error':file.priority==='low'?'inference':''));if(file.classification_source==='robot')badges.append(badge('CLASSÉ PAR LE ROBOT','inference'));
     if(file.usefulness_percent!=null)badges.append(badge('UTILITÉ '+file.usefulness_percent+' %','inference'));
     const title=document.createElement('h3');title.textContent=file.name;
     const meta=document.createElement('div');meta.className='meta';
-    meta.textContent=file.section_label+(file.virtual_reference?' · Référence sans fichier':' · '+size(file.size))+'\n'+new Date(file.modified_at).toLocaleString('fr-FR')+'\n'+file.relative_path+(file.doi?'\nDOI : '+file.doi:'')+(file.linked_hypotheses?.length?'\nHypothèses : '+file.linked_hypotheses.join(', ')+' — INFERENCE':'')+(file.thesis_interest?'\nIntérêt : '+file.thesis_interest:'');
+    meta.textContent=file.section_label+(file.virtual_reference?' · Référence sans fichier':' · '+size(file.size))+'\nVersé le '+new Date(file.deposited_at||file.modified_at).toLocaleString('fr-FR')+'\n'+file.relative_path+(file.doi?'\nDOI : '+file.doi:'')+(file.linked_hypotheses?.length?'\nHypothèses : '+file.linked_hypotheses.join(', ')+' — INFERENCE':'')+(file.thesis_interest?'\nIntérêt : '+file.thesis_interest:'');
     const actions=document.createElement('div');actions.className='actions';
     if(file.virtual_reference){
       if(file.external_url){const external=document.createElement('a');external.href=file.external_url;external.target='_blank';external.rel='noopener';external.textContent='Accéder à la référence';actions.append(external)}
+      const attach=document.createElement('label');attach.className='button reference-upload';attach.textContent='Ajouter le fichier obtenu';const picker=document.createElement('input');picker.type='file';picker.accept='.pdf,.doc,.docx,.epub,.odt,.txt,.md';picker.setAttribute('aria-label','Choisir le fichier pour '+file.name);attach.append(picker);const localStatus=document.createElement('small');localStatus.className='reference-status';picker.onchange=async function(){const selected=picker.files[0];if(!selected)return;if(!document.querySelector('#privacy').checked){if(!confirm('Confirmez-vous que ce fichier ne contient aucune donnée de participant, consentement ou donnée d’élève identifiable ?')){picker.value='';return}document.querySelector('#privacy').checked=true}picker.disabled=true;localStatus.textContent='Rattachement et contrôle des doublons…';try{const response=await fetch('/voice-api/library/reference-upload',{method:'POST',headers:{'content-type':'application/octet-stream','x-file-name':encodeURIComponent(selected.name),'x-reference-id':file.reference_id,'x-confidentiality-confirmation':'public-or-nonsensitive'},body:selected});const body=await response.json();if(!response.ok)throw new Error(body.error);uploadStatus.textContent=body.message;localStatus.textContent=body.message;await load()}catch(error){localStatus.textContent=error.message;uploadStatus.textContent=error.message;picker.disabled=false;picker.value=''}};actions.append(attach,localStatus)
     }else{
       const view=document.createElement('a');view.href='/voice-api/library/view?id='+encodeURIComponent(file.id);view.target='_blank';view.textContent='Ouvrir';
       const download=document.createElement('a');download.href='/voice-api/library/file?id='+encodeURIComponent(file.id);download.textContent='Télécharger';actions.append(view,download);
+      if(file.external_url){const external=document.createElement('a');external.href=file.external_url;external.target='_blank';external.rel='noopener';external.textContent='Voir la source en ligne';actions.append(external)}
     }
-    if(file.report_id){const report=document.createElement('a');report.href='/rapport?id='+encodeURIComponent(file.report_id);report.textContent='Voir le rapport';actions.append(report)}
+    if(file.report_id){const report=document.createElement('a');report.className='button';report.href='/rapport?id='+encodeURIComponent(file.report_id);report.textContent='Rapport complet';actions.append(report)}
+    if(!file.virtual_reference&&file.document_role!=='analysis_report'){
+      const analyze=document.createElement('button');analyze.className='button';analyze.textContent=file.report_processing==='RUNNING'?'Analyse en cours…':file.report_processing==='QUEUED'?'Analyse en attente…':file.report_id?'Réanalyser le document':'Analyser le document';analyze.disabled=file.report_processing==='RUNNING'||file.report_processing==='QUEUED';
+      const analysisMessage=document.createElement('small');analysisMessage.className='reference-status';
+      analyze.onclick=async function(){analyze.disabled=true;analysisMessage.textContent='Demande transmise à l’agent analyseur…';try{const response=await fetch('/voice-api/library/analyze',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:file.id})});const body=await response.json();if(!response.ok)throw new Error(body.error);analysisMessage.textContent=body.message;analyze.textContent=body.request&&body.request.running?'Analyse en cours…':'Analyse en attente…';setTimeout(load,1800)}catch(error){analysisMessage.textContent=error.message;analyze.disabled=false}};actions.append(analyze,analysisMessage);
+    }
     if(file.storage_section==='intake'&&!file.virtual_reference){
-      const box=document.createElement('div');box.className='classification-box';
+      const box=document.createElement('details');box.className='classification-box';const summary=document.createElement('summary');summary.textContent='Modifier le classement proposé par le robot';box.append(summary);
       const destination=document.createElement('select');
-      [['intake','À classer'],['theory','Cadre théorique'],['methods','Méthodologie'],['thesis_corpus','Corpus doctoral'],['working','Document de travail'],['pilotage','Pilotage doctoral'],['manuscript','Rédaction et manuscrit']].forEach(function(pair){destination.add(new Option(pair[1],pair[0]))});
+      [['intake','À classer'],['reading','À lire'],['theory','Cadre théorique'],['methods','Méthodologie'],['thesis_corpus','Corpus doctoral'],['working','Document de travail'],['pilotage','Pilotage doctoral'],['manuscript','Rédaction et manuscrit']].forEach(function(pair){destination.add(new Option(pair[1],pair[0]))});
       destination.value=file.classification?.section||file.suggested_section||'thesis_corpus';
       const role=document.createElement('select');role.add(new Option('Source / article / ouvrage','source'));role.add(new Option('Document de travail','working_document'));role.value=file.classification?.document_role||file.document_role||'source';
+      const priority=document.createElement('select');priority.add(new Option('Priorité haute','high'));priority.add(new Option('Priorité moyenne','medium'));priority.add(new Option('Priorité basse','low'));priority.value=file.classification?.priority||file.priority||'medium';
       const tags=document.createElement('input');tags.placeholder='Étiquettes séparées par des virgules';tags.value=(file.tags||[]).join(', ');
-      const hint=document.createElement('small');hint.textContent='Proposition AIOS : '+file.suggestion_reason+' Le fichier original ne sera pas déplacé.';
-      const classify=document.createElement('button');classify.className='button';classify.textContent=file.classification?'Modifier le classement':'Classer ce document';
-      classify.onclick=async function(){classify.disabled=true;try{const response=await fetch('/voice-api/library/classify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:file.id,section:destination.value,document_role:role.value,tags:tags.value.split(',').map(function(v){return v.trim()}).filter(Boolean),human_confirmation:true})});const body=await response.json();if(!response.ok)throw new Error(body.error);await load()}catch(error){hint.textContent=error.message;classify.disabled=false}};
-      const row=document.createElement('div');row.className='classification-row';row.append(destination,role);box.append(row,tags,hint,classify);card.append(box);
+      const hint=document.createElement('small');hint.textContent='Analyse robot : '+file.suggestion_reason+' Vous gardez le dernier mot après lecture. Le fichier original ne sera pas déplacé.';
+      const classify=document.createElement('button');classify.className='button';classify.textContent='Enregistrer ma correction';
+      classify.onclick=async function(){classify.disabled=true;try{const response=await fetch('/voice-api/library/classify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:file.id,section:destination.value,document_role:role.value,priority:priority.value,tags:tags.value.split(',').map(function(v){return v.trim()}).filter(Boolean),human_confirmation:true})});const body=await response.json();if(!response.ok)throw new Error(body.error);await load()}catch(error){hint.textContent=error.message;classify.disabled=false}};
+      const row=document.createElement('div');row.className='classification-row';row.append(destination,role,priority);box.append(row,tags,hint,classify);card.append(box);
     }
     card.append(badges,title,meta,actions);grid.append(card);
   });
@@ -117,6 +137,15 @@ async function load(){
     });render();
   }catch(error){grid.replaceChildren();const empty=document.createElement('div');empty.className='empty';empty.textContent=error.message;grid.append(empty)}
 }
+async function loadZotero(){
+  try{const response=await fetch('/voice-api/zotero/status');const body=await response.json();if(!response.ok)throw new Error(body.error);
+    const when=body.completed_at?new Date(body.completed_at).toLocaleString('fr-FR'):'jamais';
+    const assets=body.assets||{},observed=body.observed||{},exported=body.exported||{};
+    zoteroStatus.className='zotero-stats '+(body.success?'zotero-ok':'zotero-error');
+    zoteroStatus.textContent=body.success?((body.sync_pending?'Synchronisation demandée · elle sera traitée par ta session Windows\n':'Opérationnel · dernière synchronisation '+when+'\n')+(observed.collection_items||0)+' références · '+(assets.attachments||0)+' PDF · '+(body.annotation_count||0)+' annotation(s)\nDernier passage : '+(exported.created||0)+' créée(s), '+(exported.attached||0)+' rattachée(s), '+(exported.unchanged||0)+' inchangée(s)'):(body.error||'Synchronisation indisponible');
+  }catch(error){zoteroStatus.className='zotero-stats zotero-error';zoteroStatus.textContent=error.message}
+}
+zoteroSync.onclick=async function(){zoteroSync.disabled=true;zoteroStatus.textContent='Synchronisation Zotero en cours…';try{const response=await fetch('/voice-api/zotero/sync',{method:'POST'});const body=await response.json();if(!response.ok)throw new Error(body.error);setTimeout(async function(){await loadZotero();await load();zoteroSync.disabled=false},10000)}catch(error){zoteroStatus.textContent=error.message;zoteroSync.disabled=false}};
 async function upload(){
   const files=Array.from(fileInput.files);
   if(!files.length){uploadStatus.textContent='Sélectionnez au moins un fichier.';return}
@@ -139,8 +168,8 @@ async function upload(){
 ['dragenter','dragover'].forEach(function(event){drop.addEventListener(event,function(e){e.preventDefault();drop.classList.add('drag')})});
 ['dragleave','drop'].forEach(function(event){drop.addEventListener(event,function(e){e.preventDefault();drop.classList.remove('drag')})});
 drop.addEventListener('drop',function(event){fileInput.files=event.dataTransfer.files});
-search.oninput=render;section.onchange=render;document.querySelector('#refresh').onclick=load;document.querySelector('#upload').onclick=upload;
-load();setInterval(function(){if(library.files.some(function(file){return file.report_processing==='QUEUED'||file.report_processing==='RUNNING'}))load()},30000);
+search.oninput=render;section.onchange=render;sort.onchange=render;document.querySelector('#refresh').onclick=load;document.querySelector('#upload').onclick=upload;
+load();loadZotero();setInterval(function(){loadZotero();if(library.files.some(function(file){return file.report_processing==='QUEUED'||file.report_processing==='RUNNING'}))load()},30000);
 </script>
 <script>
 

@@ -1,5 +1,6 @@
 import process from 'node:process';
 import {loadAuthorStyleProfile} from './author-style.mjs';
+import {doctoralDecisionContext} from './doctoral-decision-registry.mjs';
 
 const ROLE_RULES = {
   academic_research: 'Propose des pistes analytiques. Sépare SOURCE FOURNIE, INFERENCE, HYPOTHESE et A VERIFIER. Sans passage fourni, aucune affirmation ne peut être VERIFIED.',
@@ -41,7 +42,9 @@ async function main() {
     const styleContext = authorStyle
       ? `\n\nProfil historique de voix de l auteur, non probatoire :\n${authorStyle}\n\nLe brouillon actuel et les consignes explicites de l auteur priment sur ce profil. Utilise le profil comme guide de voix, jamais comme source de contenu.`
       : '';
-    const messages = [{role: 'system', content: `Tu es un processus spécialiste AIOS. ${ROLE_RULES[role] || ROLE_RULES.academic_research}\nRéponds en français. N’invente ni source, ni page, ni DOI, ni citation.${styleContext}`}, {role: 'user', content: String(input.prompt || '').slice(0, 16000)}];
+    const decisionAware=new Set(['academic_research','methodology','academic_writing','thesis_review','thesis_director','doctoral_learning']).has(role);
+    const decisionContext=decisionAware?doctoralDecisionContext():'';
+    const messages = [{role: 'system', content: `Tu es un processus spécialiste AIOS. ${ROLE_RULES[role] || ROLE_RULES.academic_research}\nRéponds en français. N’invente ni source, ni page, ni DOI, ni citation.${styleContext}${decisionContext?'\n\n'+decisionContext:''}`}, {role: 'user', content: String(input.prompt || '').slice(0, 16000)}];
     if (Array.isArray(input.reports) && input.reports.length) {
       messages[1].content += `\n\nRapports des spécialistes :\n${input.reports.map(report => `[${report.role}] ${report.content}`).join('\n\n')}`;
     }

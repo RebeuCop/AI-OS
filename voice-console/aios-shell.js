@@ -12,11 +12,13 @@
     {label:'Aujourd’hui et semaine', href:'/planning-hebdomadaire'},
     {label:'Pilotage doctoral', href:'/pilotage'},
     {label:'Bibliothèque et rapports', href:'/bibliotheque'},
+    {label:'AIOS Drive', href:'https://rebeucop-pc.taila12652.ts.net:8443/'},
     {label:'Atelier de preuves', href:'/atelier-preuves'},
     {label:'Réseau cognitif vivant', href:'/aios-3d'},
     {label:'Apprentissage doctoral', href:'/apprentissage'},
     {label:'Thesis Podcast', href:'/podcasts'},
     {label:'Manuscrit de thèse', href:'/manuscrit'},
+    {label:'Plan de thèse', href:'/plan-these'},
     {label:'Mémoire et archives', href:'/archives'}
   ];
 

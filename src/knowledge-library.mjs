@@ -17,23 +17,23 @@ const INDEX_DEFINITIONS = [
 const HYPOTHESES = {
   h1: {
     node: 'hypothesis:h1',
-    label: 'H1 · Schèmes professionnels et prompts',
-    terms: ['practice', 'usage', 'use ', 'feedback', 'competence', 'literacy', 'training', 'teacher education', 'domestication', 'instrument', 'skill', 'reflection']
+    label: 'H1 · Écart au script et détournements d’usage',
+    terms: ['script', 'affordance', 'appropriation', 'usage', 'use ', 'misuse', 'domestication', 'non-use', 'refusal', 'assistant', 'substitute']
   },
   h2: {
     node: 'hypothesis:h2',
-    label: 'H2 · Tensions, dépendance et surcharge',
-    terms: ['risk', 'challenge', 'dependency', 'precarious', 'workload', 'division of labor', 'hallucination', 'misinformation', 'deskilling', 'peril', 'automation']
+    label: 'H2 · Régulations privées et absence de norme partagée',
+    terms: ['regulation', 'rule', 'norm', 'policy', 'guidance', 'institution', 'collective', 'team', 'coordination', 'school council']
   },
   h3: {
     node: 'hypothesis:h3',
-    label: 'H3 · Identité et dilemmes éthiques',
-    terms: ['ethic', 'trust', 'authority', 'professionalism', 'professional identity', 'truth', 'care', 'epistemic', 'alignment', 'responsibility', 'transparency']
+    label: 'H3 · Différenciation sociale de l’appropriation',
+    terms: ['inequal', 'socioeconomic', 'family', 'parent', 'cultural capital', 'homework', 'school support', 'parental mediation', 'digital divide', 'social class']
   },
   h4: {
     node: 'hypothesis:h4',
-    label: 'H4 · Appropriations différenciées',
-    terms: ['diversity', 'divide', 'indigenous', 'perspective', 'inequal', 'access', 'pre-service', 'difference', 'inclusion', 'socioeconomic', 'data diversity']
+    label: 'H4 · Frontière école-famille et légitimité éducative',
+    terms: ['school-family', 'school family', 'coeducation', 'educational legitimacy', 'boundary', 'educational role', 'parent-teacher', 'homework', 'family-school relationship']
   }
 };
 
@@ -44,6 +44,12 @@ const CONCEPT_DICTIONARY = [
   {id:'concept:ai-literacy',label:'Littératie IA',terms:['ai literacy','artificial intelligence literacy','digital competenc']},
   {id:'concept:dependency',label:'Dépendance à l’IA',terms:['dependency','dependence','deskilling']},
   {id:'concept:domestication',label:'Domestication et appropriation',terms:['domestication','appropriation','adoption']},
+  {id:'concept:script',label:'Script technique et détournement',terms:['technical script','scripted use','script','misuse']},
+  {id:'concept:affordance',label:'Affordance relationnelle',terms:['affordance','affordances']},
+  {id:'concept:digital-socialization',label:'Socialisation numérique',terms:['digital socialization','digital socialisation','youth digital practice']},
+  {id:'concept:parental-mediation',label:'Médiation parentale',terms:['parental mediation','family mediation','parental guidance']},
+  {id:'concept:school-family',label:'Relations école-familles',terms:['school-family','family-school','parent-teacher','coeducation']},
+  {id:'concept:educational-legitimacy',label:'Légitimité éducative',terms:['educational legitimacy','educational role','division of educational labor']},
   {id:'concept:feedback',label:'Feedback automatisé',terms:['automated feedback','digital feedback','feedback']},
   {id:'concept:digital-divide',label:'Fractures et inégalités numériques',terms:['digital divide','inequal','access gap']},
   {id:'concept:ethics-care',label:'Éthique, care et responsabilité',terms:['ethics of care','ethic','responsibility']},

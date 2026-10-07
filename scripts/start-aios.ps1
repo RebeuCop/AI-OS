@@ -105,6 +105,17 @@ $tailscaleExe = 'C:\Program Files\Tailscale\tailscale.exe'
 if (Test-Path -LiteralPath $tailscaleExe) {
   try {
     & $tailscaleExe serve --bg --yes --set-path /manuscrit http://127.0.0.1:8787/manuscrit | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /plan-these http://127.0.0.1:8787/plan-these | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /laboratoire-modeles http://127.0.0.1:8787/laboratoire-modeles | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /laboratoire-modeles.js http://127.0.0.1:8787/laboratoire-modeles.js | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /plan-these.css http://127.0.0.1:8787/plan-these.css | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /plan-these.js http://127.0.0.1:8787/plan-these.js | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /atelier-reel http://127.0.0.1:8787/atelier-reel | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale http://127.0.0.1:8787/analyse-doctorale | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale.css http://127.0.0.1:8787/analyse-doctorale.css | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale.js http://127.0.0.1:8787/analyse-doctorale.js | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-outline http://127.0.0.1:8787/voice-api/thesis-outline | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-outline/content http://127.0.0.1:8787/voice-api/thesis-outline/content | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /controle http://127.0.0.1:8787/controle | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /aios-design-system.css http://127.0.0.1:8787/aios-design-system.css | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /aios-shell.js http://127.0.0.1:8787/aios-shell.js | Out-Null
@@ -124,6 +135,12 @@ if (Test-Path -LiteralPath $tailscaleExe) {
     & $tailscaleExe serve --bg --yes --set-path /coherence-doctorale http://127.0.0.1:8787/coherence-doctorale | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /coherence-doctorale.js http://127.0.0.1:8787/coherence-doctorale.js | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-coherence http://127.0.0.1:8787/voice-api/doctoral-coherence | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-long-project http://127.0.0.1:8787/voice-api/doctoral-long-project | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-long-project/run http://127.0.0.1:8787/voice-api/doctoral-long-project/run | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-long-project/document http://127.0.0.1:8787/voice-api/doctoral-long-project/document | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-manuscript-coherence http://127.0.0.1:8787/voice-api/doctoral-manuscript-coherence | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-manuscript-coherence/run http://127.0.0.1:8787/voice-api/doctoral-manuscript-coherence/run | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-manuscript-coherence/document http://127.0.0.1:8787/voice-api/doctoral-manuscript-coherence/document | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /voice-api/scientific-review-queue http://127.0.0.1:8787/voice-api/scientific-review-queue | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-links http://127.0.0.1:8787/voice-api/thesis-links | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /voice-api/learning http://127.0.0.1:8787/voice-api/learning | Out-Null
@@ -135,8 +152,9 @@ if (Test-Path -LiteralPath $tailscaleExe) {
   }
 }
 
-$warmModel = Join-Path $root 'scripts\warm-conversation-model.ps1'
-Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$warmModel`"" -WindowStyle Hidden
+# Sécurité GPU : les modèles sont chargés à la demande. Le préchauffage permanent
+# est désactivé après des VIDEO_TDR_FAILURE 0x116 sous charge soutenue.
+"$(Get-Date -Format s) Préchauffage Ollama désactivé ; chargement à la demande" | Add-Content -LiteralPath $autoLog -Encoding UTF8
 
 "$(Get-Date -Format s) Jarvis reste en lancement manuel depuis le tableau de bord AIOS" | Add-Content -LiteralPath $autoLog -Encoding UTF8
 

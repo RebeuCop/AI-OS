@@ -44,28 +44,30 @@ WORK = re.compile(
     re.I,
 )
 TERMS = (
-    "intelligence artificielle", "ia générative", "enseignant", "professionnalité",
-    "pratique", "usage", "appropriation", "instrument", "méthodologie",
-    "entretien", "questionnaire", "observation", "épistémologie", "sociologie",
-    "résistance", "confiance", "autonomie", "identité professionnelle",
+    "intelligence artificielle", "ia générative", "école primaire", "enseignant",
+    "parent", "famille", "élève", "enfant", "pratique", "usage", "détournement",
+    "refus", "non-usage", "appropriation", "domestication", "script", "affordance",
+    "socialisation numérique", "inégalité", "capital culturel", "rapport à l'école",
+    "coéducation", "légitimité éducative", "méthodologie", "longitudinal", "entretien",
+    "questionnaire", "observation", "épistémologie", "sociologie",
 )
 
 HYPOTHESIS_TERMS = {
     "H1": {
-        "label": "Schèmes professionnels, prompts et activité instrumentée",
-        "terms": ("scheme", "prompt", "instrument", "appropriation", "usage", "pratique", "competence", "litteratie", "feedback"),
+        "label": "Écart au script et détournements d'usage",
+        "terms": ("script", "affordance", "appropriation", "usage", "detournement", "domestication", "assistant", "substitut", "non-usage", "refus"),
     },
     "H2": {
-        "label": "Tensions du travail, dépendance et surcharge",
-        "terms": ("tension", "surcharge", "workload", "dependance", "deskilling", "risque", "contrainte", "division du travail", "automatisation"),
+        "label": "Régulations privées et absence de norme partagée",
+        "terms": ("regulation", "regle", "norme", "prescription", "institution", "collectif", "equipe", "conseil d'ecole", "coordination", "genre professionnel"),
     },
     "H3": {
-        "label": "Identité professionnelle et dilemmes éthiques",
-        "terms": ("identite professionnelle", "ethique", "responsabilite", "autorite", "confiance", "transparence", "auteur", "jugement professionnel"),
+        "label": "Différenciation sociale de l'appropriation",
+        "terms": ("inegal", "socioeconom", "famille", "parent", "capital culturel", "rapport a l'ecole", "devoir", "accompagnement scolaire", "mediation parentale", "configuration familiale"),
     },
     "H4": {
-        "label": "Appropriations différenciées et trajectoires",
-        "terms": ("inegal", "diversite", "acces", "formation", "trajectoire", "anciennete", "resistance", "non-usage", "fracture numerique"),
+        "label": "Frontière école-famille et légitimité éducative",
+        "terms": ("ecole-famille", "ecole famille", "coeducation", "legitimite", "frontiere", "role educatif", "division du travail educatif", "attente", "enseignant parent", "responsabilite educative"),
     },
 }
 
@@ -152,6 +154,21 @@ def role(path, metadata, pages):
     return "working_document" if WORK.search(norm(sample)) else "source"
 
 
+def precise_document_type(path, pages, identity, document_role):
+    if document_role == "working_document":
+        return "document_de_travail"
+    text = norm(path.stem + " " + " ".join(item.get("text", "")[:1600] for item in pages[:3]))
+    if re.search(r"\b(these|memoire de master|dissertation)\b", text):
+        return "these_ou_memoire"
+    if re.search(r"\b(rapport|inspection generale|ministere|unesco|ocde)\b", text):
+        return "rapport_institutionnel"
+    if path.suffix.lower() == ".epub" or len(pages) >= 150:
+        return "ouvrage"
+    if identity.get("doi") or re.search(r"\b(article|revue|journal|volume|numero)\b", text):
+        return "article_scientifique"
+    return "document_academique"
+
+
 def crossref(pages, source_path=None):
     found = ""
     for page in pages[:8]:
@@ -210,6 +227,39 @@ def crossref(pages, source_path=None):
         }
 
 
+URL = re.compile(r"https?://[^\s<>\"']+", re.I)
+PAREN_AUTHOR_YEAR = re.compile(r"\(([A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’.-]+(?:\s+(?:et|&|and)\s+[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’.-]+)?(?:\s+et\s+al\.)?)\s*,\s*((?:19|20)\d{2}[a-z]?)\)")
+NARRATIVE_AUTHOR_YEAR = re.compile(r"\b([A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’.-]{2,}(?:\s+et\s+al\.)?)\s*\(((?:19|20)\d{2}[a-z]?)\)")
+
+
+def linked_references(pages):
+    items, seen = [], set()
+    for page in pages:
+        text = page.get("text", "")
+        matches = []
+        for match in DOI.finditer(text):
+            doi = match.group(0).rstrip(".,;:)]}")
+            matches.append((match.start(), match.end(), "doi", doi, "https://doi.org/" + doi))
+        for match in URL.finditer(text):
+            url = match.group(0).rstrip(".,;:)]}")
+            matches.append((match.start(), match.end(), "url", url, url))
+        for pattern in (PAREN_AUTHOR_YEAR, NARRATIVE_AUTHOR_YEAR):
+            for match in pattern.finditer(text):
+                label = (match.group(1) + ", " + match.group(2)).strip()
+                matches.append((match.start(), match.end(), "author_year", label, ""))
+        for start, end, kind, value, target in matches:
+            key = (kind, norm(value))
+            if key in seen:
+                continue
+            seen.add(key)
+            left, right = max(0, start - 170), min(len(text), end + 230)
+            passage = re.sub(r"\s+", " ", text[left:right]).strip()
+            items.append({"id":"reference-" + str(len(items)+1), "type":kind, "value":value, "url":target, "page":page.get("page"), "passage":passage, "status":"DETECTED_EXACT", "interpretation_status":"UNVERIFIED"})
+            if len(items) >= 80:
+                return items
+    return items
+
+
 def page_selection(pages):
     if len(pages) <= 14:
         return pages
@@ -248,7 +298,8 @@ def analyze(path, pages, identity):
     payload = json.dumps({
         "model": MODEL, "stream": False, "format": "json",
         "think": False,
-        "options": {"temperature": 0.1, "num_predict": 3200},
+        "keep_alive": 0,
+        "options": {"temperature": 0.1, "num_predict": 2600, "num_ctx": 8192},
         "messages": [
             {"role": "system", "content": "Analyse documentaire rigoureuse. Le consensus de modèles n'est jamais une preuve."},
             {"role": "user", "content": prompt},
@@ -316,7 +367,9 @@ def passages(candidates, pages):
                 "id": "passage-" + str(len(output) + 1), "page": page,
                 "quote": quote[:1100], "category": candidate.get("category") or "context",
                 "relevance": str(candidate.get("relevance") or "Pertinence à examiner.")[:700],
-                "passage_status": "VERIFIED", "relevance_status": "INFERENCE",
+                "passage_status": "VERIFIED", "verification_level": "VERIFIED_ROBOT",
+                "paragraph": max(1, norm(source).find(norm(quote)) // 900 + 1) if quote and source else None,
+                "paragraph_locator_type": "automatic_text_block", "relevance_status": "INFERENCE",
             })
     if output:
         return output[:8]
@@ -483,6 +536,15 @@ def main(meta_argument):
     if not source.is_file():
         raise RuntimeError("source absente")
     lock = Path(str(meta_path) + ".report.lock")
+    # Récupération limitée au verrou orphelin de ce document après 20 minutes.
+    if lock.exists():
+        try:
+            age_seconds = dt.datetime.now().timestamp() - lock.stat().st_mtime
+            if age_seconds > 20 * 60:
+                lock.unlink()
+                write_log("STALE_LOCK_RECOVERED " + source.name)
+        except OSError:
+            pass
     try:
         descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         os.close(descriptor)
@@ -493,7 +555,10 @@ def main(meta_argument):
     meta_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
     try:
         page_data, embedded = extract(source)
-        digest = metadata.get("sha256") or file_hash(source)
+        # Recalculer systématiquement l'empreinte du fichier courant. Une valeur
+        # conservée dans la métadonnée décrit une version antérieure et ne doit
+        # jamais devenir la preuve de la version effectivement analysée.
+        digest = file_hash(source)
         document_role = role(source, metadata, page_data)
         identity = crossref(page_data, source)
         if document_role == "working_document":
@@ -505,12 +570,14 @@ def main(meta_argument):
                 "referenced_doi": identity.get("doi", ""),
                 "referenced_metadata": identity.get("metadata", {}),
             }
+        document_kind = precise_document_type(source, page_data, identity, document_role)
         analysis = analyze(source, page_data, identity)
         deterministic = deterministic_analysis(page_data)
         for field in ("summary", "usefulness_percent", "utility_reasons", "methodology", "concepts", "thesis_uses", "limitations"):
             if not analysis.get(field):
                 analysis[field] = deterministic[field]
         exact = passages(analysis.get("passages"), page_data)
+        internal_references = linked_references(page_data)
         hypothesis_links, problematic_link = infer_thesis_links(analysis, page_data)
         try:
             score = max(0, min(100, int(round(float(analysis.get("usefulness_percent", 0))))))
@@ -527,6 +594,19 @@ def main(meta_argument):
         folder = REPORTS / metadata.get("project", "personnel") / str(now.year)
         folder.mkdir(parents=True, exist_ok=True)
         json_path, md_path = folder / (report_id + ".json"), folder / (report_id + ".md")
+        preserved_human = None
+        if json_path.exists():
+            try:
+                previous = json.loads(json_path.read_text(encoding="utf-8"))
+                previous_human = previous.get("human_verification") or {}
+                if (previous.get("source") or {}).get("sha256") == digest and previous_human.get("status") == "VERIFIED_HUMAN":
+                    old_passages = {item.get("id"): item for item in previous.get("evidence_passages") or []}
+                    approved = [old_passages[item] for item in previous_human.get("confirmed_passage_ids") or [] if item in old_passages]
+                    confirmed = [item.get("id") for item in exact if any(old.get("page") == item.get("page") and norm(old.get("quote")) == norm(item.get("quote")) for old in approved)]
+                    if confirmed:
+                        preserved_human = {**previous_human, "confirmed_passage_ids": confirmed, "preserved_during_reanalysis": True}
+            except Exception as error:
+                write_log("HUMAN_VERIFICATION_PRESERVE_SKIPPED " + source.name + ": " + str(error))
         missing = [str(item) for item in analysis.get("limitations", [])]
         if identity["check"] != "verified":
             missing.append("Identité bibliographique ou DOI non vérifié automatiquement.")
@@ -534,12 +614,12 @@ def main(meta_argument):
             missing.append("Aucun passage exact pertinent sélectionné.")
         missing.append("Validation humaine requise avant réutilisation dans le manuscrit.")
         report = {
-            "schema_version": "3.0", "report_id": report_id,
+            "schema_version": "4.0", "report_id": report_id,
             "generated_at": now.isoformat(timespec="seconds"), "status": report_status,
             "status_explanation": "PARTIAL : source et passages contrôlés, mais interprétations et mobilisation doctorale à valider." if report_status == "PARTIAL" else "UNVERIFIED : extraction insuffisante.",
             "source": {"name": source.name, "path": str(source), "sha256": digest,
                        "source_type": metadata.get("source_type", "user_upload"),
-                       "document_role": document_role,
+                       "document_role": document_role, "document_type": document_kind,
                        "pages": len(page_data) if source.suffix.lower() == ".pdf" else None,
                        "embedded_metadata": embedded},
             "source_identity": {"status": identity_status, "doi": identity["doi"],
@@ -556,18 +636,26 @@ def main(meta_argument):
                                  "thesis_uses": [str(x) for x in analysis.get("thesis_uses", [])][:10],
                                  "hypothesis_links": hypothesis_links,
                                  "problematic_link": problematic_link},
-            "evidence_passages": exact, "model_consensus_used_as_evidence": False,
+            "evidence_passages": exact, "internal_references": internal_references, "model_consensus_used_as_evidence": False,
+            "verification_level": "VERIFIED_HUMAN" if preserved_human else ("VERIFIED_ROBOT" if extracted and exact else "UNVERIFIED"),
+            "robot_verification": {"status": "VERIFIED_ROBOT" if extracted and exact else "UNVERIFIED", "verified_at": now.isoformat(timespec="seconds"), "scope": "empreinte du fichier, extraction textuelle et correspondance exacte des passages uniquement", "checks": {"sha256": True, "text_extracted": extracted, "exact_passages": len(exact), "pages_available": len(page_data)}},
+            "human_verification": preserved_human or {"status": "AWAITING_HUMAN", "confirmed_passage_ids": []},
             "human_validation_required": True,
             "missing_information": list(dict.fromkeys(missing)),
         }
         report = apply_bilingual_content(report, logger=write_log)
+        # Restaurer les champs de preuve non linguistiques après traduction.
+        report["verification_level"] = "VERIFIED_HUMAN" if preserved_human else ("VERIFIED_ROBOT" if extracted and exact else "UNVERIFIED")
+        report["robot_verification"] = {"status": report["verification_level"], "verified_at": now.isoformat(timespec="seconds"), "scope": "empreinte du fichier, extraction textuelle et correspondance exacte des passages uniquement", "checks": {"sha256": True, "text_extracted": extracted, "exact_passages": len(exact), "pages_available": len(page_data)}}
+        report.setdefault("human_verification", {"status": "AWAITING_HUMAN", "confirmed_passage_ids": []})
         json_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
         md_path.write_text(markdown_bilingual(report), encoding="utf-8")
-        metadata.update({"sha256": digest, "document_role": document_role,
+        metadata.update({"sha256": digest, "document_role": document_role, "document_type": document_kind,
                          "status": "UNVERIFIED" if document_role == "working_document" else report_status,
                          "source_identity_status": identity_status, "report_status": report_status,
                          "report_processing": "COMPLETE", "report_id": report_id,
-                         "report_schema_version": "3.0",
+                         "report_schema_version": "4.0",
+                         "verification_level": report["verification_level"],
                          "report_json": str(json_path), "report_markdown": str(md_path),
                          "usefulness_percent": score, "processed_at": now.isoformat(timespec="seconds")})
         meta_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -578,6 +666,7 @@ def main(meta_argument):
     except Exception as error:
         metadata = json.loads(meta_path.read_text(encoding="utf-8"))
         metadata.update({"report_processing": "ERROR", "report_status": "UNVERIFIED",
+                         "report_next_retry_at": (dt.datetime.now().astimezone() + dt.timedelta(hours=24)).isoformat(timespec="seconds"),
                          "report_error": str(error)[:700],
                          "processed_at": dt.datetime.now().astimezone().isoformat(timespec="seconds")})
         meta_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")

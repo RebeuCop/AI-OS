@@ -16,4 +16,13 @@ assert.equal(result.report_contexts[0].status,'INFERENCE','le résumé du rappor
 assert.equal(__test.selectPassages(passages,'métier enseignant',5).length,5);
 const capped=__test.capSelectedSources([{library_id:'a',passage:'a1'},{library_id:'a',passage:'a2'},{library_id:'b',passage:'b1'}],[{id:'a'},{id:'b'}],2);
 assert.deepEqual(capped.map(source=>source.library_id),['a','b'],'chaque document sélectionné doit rester représenté après plafonnement');
+const enriched=await resolvePodcastSources({source_mode:'selected',selected_source_ids:['library-1'],topic:'Analyser le projet de recherche'}, {
+  libraryProvider:()=>({files:[item]}),fileResolver:()=>({fullPath:'C:\\safe\\Projet_recherche.pdf'}),
+  libraryIdResolver:()=>item.id,
+  passageRetriever:async()=>({method:'local-test',results:[{source_path:'C:\\safe\\Projet_recherche.pdf',chunk_id:'rag-1',document_id:'doc',locator:{type:'page',page:1,fragment:1},passage:'Passage RAG initial sur la problématique.',passage_sha256:'rag-hash',document_sha256:'document-hash',status:'PARTIAL'}],warnings:[]}),
+  extractor:async()=>({document_sha256:'document-hash',passages}),
+  reportLoader:()=>({summary:{text:'Résumé.'},thesis_relevance:{}})
+});
+assert.ok(enriched.sources.length>1,'un document déjà représenté par le RAG doit aussi recevoir une couverture locale complémentaire');
+assert.ok(enriched.warnings.some(value=>value.includes('complémentaire')),'la couverture locale complémentaire doit être signalée');
 console.log('Podcast sources contract: OK (extraction locale, couverture et statut du rapport).');

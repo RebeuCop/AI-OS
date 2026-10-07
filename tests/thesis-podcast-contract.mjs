@@ -32,7 +32,7 @@ async function generated(overrides={}){const root=makeRoot();const voices=regist
 try {
   const simple=await generated();
   assert.equal(simple.result.status,'completed','test 1: le podcast simple doit être terminé');
-  for(const name of ['podcast.mp3','transcript.md','outline.json','metadata.json','sources.json','audit.json','timeline.json','guide-revision.md','learning.json'])assert.ok(fs.existsSync(path.join(simple.root,'episodes',simple.result.id,name)),`test 1: ${name} absent`);
+  for(const name of ['podcast.mp3','transcript.md','outline.json','metadata.json','sources.json','audit.json','quality.json','timeline.json','guide-revision.md','learning.json'])assert.ok(fs.existsSync(path.join(simple.root,'episodes',simple.result.id,name)),`test 1: ${name} absent`);
   assert.equal(simple.result.input.speakers,1);assert.equal(simple.result.estimate.duration_minutes,10,'la durée estimée sauvegardée doit conserver la sélection');
   assert.equal(simple.result.input.resolved_generation_profile,'equilibre','un podcast doctoral court doit conserver une qualité équilibrée');
   const simpleDirectory=path.join(simple.root,'episodes',simple.result.id);const originalTranscript=fs.readFileSync(path.join(simpleDirectory,'transcript.md'),'utf8');
@@ -94,6 +94,24 @@ try {
   const authorizedCompleted=await authorizationManager.generate(authorizationEpisode.id);assert.equal(authorizedCompleted.status,'completed','une autorisation éligible doit permettre la synthèse sans effacer les réserves');assert.equal(authorizedCompleted.audit_status,'AUTHORIZED_WITH_RESERVATIONS','la trace des réserves doit survivre à la génération audio');
   const timeline=__test.playbackTimeline([{id:'c1',title:'Cadre',segments:[{id:'s1',speaker:'A',text:'Texte un',source_ids:['RAG-1'],evidence_status:'PARTIAL'}]},{id:'c2',title:'Analyse',segments:[{id:'s2',speaker:'B',text:'Texte plus long pour analyse',source_ids:['RAG-2'],evidence_status:'INFERENCE'}]}],90,120);assert.equal(timeline.duration_seconds,90);assert.equal(timeline.chapters.at(-1).end_seconds,90);assert.equal(timeline.timings_are_estimates,true);assert.deepEqual(timeline.chapters[0].source_ids,['RAG-1']);
   assert.equal(__test.autoDuration(__test.normalizedInput(input({duration:'AUTO',format:'critique'}))),30,'AUTO doit adapter la durée au format critique');
+  const richSources=Array.from({length:12},(_,index)=>({...source(`RAG-${index+1}`),locator:{page:index+1},passage:Array(30).fill(`notion${index} analyse terrain`).join(' ')}));
+  const autoInput=__test.normalizedInput(input({duration:'AUTO',source_mode:'selected',selected_source_ids:['doc-1']}));
+  assert.equal(__test.autoDurationFromSources(autoInput,{sources:richSources}),20,'AUTO doit proposer 20 minutes lorsque plusieurs pages substantielles sont réellement couvertes');
+  assert.equal(__test.strictQualityApplies(richSources,autoInput),true,'un document substantiel doit activer le contrôle strict');
+  const qualityOutline={chapters:[{id:'chapter-01',duration_minutes:2},{id:'chapter-02',duration_minutes:2}]};
+  const firstText=Array(310).fill('concept professionnalité activité schème appropriation').join(' ');
+  const secondText=Array(310).fill('méthodologie entretien échantillon terrain analyse').join(' ');
+  const qualityChapters=[{id:'chapter-01',segments:[{text:firstText}]},{id:'chapter-02',segments:[{text:secondText}]}];
+  assert.equal(__test.scriptQualityReport(qualityChapters,qualityOutline,{...autoInput,duration_minutes:4},richSources).status,'PASSED','un script développé et progressif doit passer');
+  const repeatedChapters=[qualityChapters[0],{id:'chapter-02',segments:[{text:`Bienvenue. ${firstText}`}]}];
+  assert.equal(__test.scriptQualityReport(repeatedChapters,qualityOutline,{...autoInput,duration_minutes:4},richSources).status,'BLOCKED','une reprise du même contenu et une seconde introduction doivent bloquer l audio');
+  const duplicateSegmentText=Array(85).fill('terrain entretien méthode échantillon analyse thématique').join(' ');
+  const internallyRepeated=[{id:'chapter-01',segments:[{text:duplicateSegmentText},{text:duplicateSegmentText}]},{id:'chapter-02',segments:[{text:secondText}]}];
+  assert.equal(__test.scriptQualityReport(internallyRepeated,qualityOutline,{...autoInput,duration_minutes:4},richSources).status,'BLOCKED','deux segments internes presque identiques doivent bloquer l audio');
+  const unverifiedSegment={id:'chapter-01-segment-001',text:'Le projet décrit un échantillon diversifié.',source_ids:['RAG-1'],evidence_status:'UNVERIFIED'};
+  const unverifiedAudit=__test.normalizeAuditChapter({segments:[{segment_id:unverifiedSegment.id,verdict:'SUPPORTED',source_ids:['RAG-1'],reason:'Le passage décrit bien cet élément.'}]},{id:'chapter-01',segments:[unverifiedSegment]},new Map([['RAG-1',{...source('RAG-1'),status:'UNVERIFIED'}]]),'selected');
+  assert.equal(unverifiedAudit[0].verdict,'PARTIAL','la fidélité à un document de travail doit être distinguée de sa validation scientifique');
+  assert.match(unverifiedAudit[0].reason,/aucune validation scientifique/);
   assert.equal(__test.normalizedInput(input({duration:10,level:'decouverte',generation_profile:'auto'})).resolved_generation_profile,'rapide');assert.equal(__test.normalizedInput(input({duration:20,level:'doctoral',generation_profile:'auto'})).resolved_generation_profile,'equilibre');assert.equal(__test.normalizedInput(input({duration:30,format:'seminaire',generation_profile:'auto'})).resolved_generation_profile,'doctoral');assert.equal(__test.normalizedInput(input({generation_profile:'rapide'})).resolved_generation_profile,'rapide','un choix manuel doit être respecté');
   assert.equal(__test.fallbackOutline(__test.normalizedInput(input({options:{chapters:false}}))).chapters.length,1,'désactiver le chapitrage doit produire un chapitre unique');assert.match(__test.oralOptions(__test.normalizedInput(input({options:{review_questions:true}})),false),/question courte/);
   assert.ok(Array.isArray(__test.safeJsonFromModel('```json\n[{"verdict":"PARTIAL"}]\n```')),'le JSON d’audit sous forme de tableau doit être accepté');

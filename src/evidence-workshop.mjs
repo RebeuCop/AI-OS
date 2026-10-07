@@ -6,10 +6,10 @@ import {libraryIdForPath, listLibrary} from './portal-data.mjs';
 
 export const EVIDENCE_WORKSHOP_FILE = process.env.AIOS_EVIDENCE_WORKSHOP_FILE || 'Z:\\AIOS\\07_MEMOIRE\\PILOTAGE_DOCTORAL\\evidence-workshop.json';
 export const EVIDENCE_BUCKETS = {
-  H1:'H1 · Schèmes professionnels, prompts et activité instrumentée',
-  H2:'H2 · Tensions du travail, dépendance et surcharge',
-  H3:'H3 · Identité professionnelle et dilemmes éthiques',
-  H4:'H4 · Appropriations différenciées et trajectoires',
+  H1:'H1 · Écart au script et détournements d’usage',
+  H2:'H2 · Régulations privées et absence de norme partagée',
+  H3:'H3 · Différenciation sociale de l’appropriation',
+  H4:'H4 · Frontière école-famille et légitimité éducative',
   methodology:'Méthodologie',
   problematic:'Problématique'
 };

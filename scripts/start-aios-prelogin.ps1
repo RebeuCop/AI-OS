@@ -20,6 +20,18 @@ try {
       }
     }
   }
+  # La RTX 3090 a subi deux VIDEO_TDR_FAILURE 0x116 sous génération locale.
+  # Le plafond est réversible et revient à la valeur du pilote si cette commande
+  # est retirée. Ne jamais modifier les délais TDR du registre pour masquer le défaut.
+  $nvidiaSmi = Join-Path $env:WINDIR 'System32\nvidia-smi.exe'
+  if (-not (Test-Path -LiteralPath $nvidiaSmi)) { $nvidiaSmi = 'nvidia-smi.exe' }
+  try {
+    & $nvidiaSmi -pl 300 2>&1 | Add-Content -LiteralPath $log -Encoding UTF8
+    "$(Get-Date -Format o) plafond GPU AIOS : 300 W" | Add-Content -LiteralPath $log -Encoding UTF8
+  }
+  catch {
+    "$(Get-Date -Format o) ANOMALY plafond GPU non applique : $($_.Exception.Message)" | Add-Content -LiteralPath $log -Encoding UTF8
+  }
   & (Join-Path $root 'scripts\start-aios.ps1') -Headless
   "$(Get-Date -Format o) noyau preconnexion lance ; maintien de la tache active" | Add-Content -LiteralPath $log -Encoding UTF8
   # Conserver la session de traitement ouverte. Sinon Windows peut fermer les

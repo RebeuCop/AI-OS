@@ -6,6 +6,8 @@ const ROOT = process.env.AIOS_PILOTAGE_ROOT || 'Z:\\AIOS\\07_MEMOIRE\\PILOTAGE_D
 const ARTICLES = path.join(ROOT, 'articles.json');
 const TASKS = path.join(ROOT, 'tasks.json');
 const ARTICLE_STATUSES = new Set(['a_lire','en_cours','lu','retenu','ecarte']);
+const ACCESS_STATUSES = new Set(['open_access','metadata_only','university_required']);
+const PRIORITIES = new Set(['high','medium','low']);
 const TASK_STATUSES = new Set(['a_faire','en_cours','termine','archive']);
 const PHASES = new Set(['lecture','cadre_theorique','methodologie','terrain','analyse','redaction','administratif','autre']);
 
@@ -37,6 +39,7 @@ function keyOf(value) {
   if (url) return `url:${url.toLowerCase()}`;
   return `title:${text(value.title, 500).toLowerCase().replace(/\s+/g, ' ')}`;
 }
+export function articleKeyFor(value) { return keyOf(value || {}); }
 function id(prefix, key) { return `${prefix}-${crypto.createHash('sha256').update(key).digest('hex').slice(0, 14)}`; }
 
 function cleanArticle(input, source = 'manual') {
@@ -46,21 +49,28 @@ function cleanArticle(input, source = 'manual') {
   if (!title && !doi && !url) throw new Error('titre, DOI ou URL obligatoire');
   const key = keyOf({title, doi, url});
   const status = ARTICLE_STATUSES.has(input.reading_status) ? input.reading_status : 'a_lire';
+  const accessStatus = ACCESS_STATUSES.has(input.access_status) ? input.access_status : (input.paywalled || input.access_required ? 'university_required' : 'metadata_only');
+  const articlePriority = PRIORITIES.has(input.priority) ? input.priority : 'medium';
+  const pdfUrl = normalizeUrl(input.pdf_url || input.full_text_url || input.open_access_url);
+  const yearValue = text(input.year, 8);
   return {
     id: id('article', key), key, title: title || doi || url,
     authors: Array.isArray(input.authors) ? input.authors.map(v => text(v, 180)).filter(Boolean).slice(0, 20) : [],
-    year: Number.isInteger(Number(input.year)) ? Number(input.year) : null,
+    year: /^\d{4}$/.test(yearValue) ? Number(yearValue) : null,
     published_at: text(input.published_at, 30) || null,
     doi: doi || null, url: url || null,
     source_type: text(input.source_type, 80) || 'article_candidate',
     source_origin: text(input.source_origin, 120) || source,
     evidence_status: ['VERIFIED','PARTIAL','INFERENCE','UNVERIFIED','CONTRADICTED'].includes(input.evidence_status) ? input.evidence_status : 'UNVERIFIED',
     thesis_interest: text(input.thesis_interest, 1500),
-    summary: text(input.summary, 2500),
+    summary: text(input.public_summary || input.summary, 2500),
     tags: Array.isArray(input.tags) ? [...new Set(input.tags.map(v => text(v, 80)).filter(Boolean))].slice(0, 20) : [],
+    linked_hypotheses: Array.isArray(input.linked_hypotheses) ? [...new Set(input.linked_hypotheses.map(v => text(v,10).toUpperCase()).filter(v => /^H[1-4]$/.test(v)))].slice(0,4) : [],
+    linked_concepts: Array.isArray(input.linked_concepts) ? [...new Set(input.linked_concepts.map(v => text(v,100)).filter(Boolean))].slice(0,20) : [],
+    priority: articlePriority, access_status: accessStatus, pdf_url: pdfUrl || null, license: text(input.license,200) || null,
     reading_status: status,
     personal_notes: text(input.personal_notes, 6000),
-    full_text: {downloaded: false, path: null, note: 'Métadonnées et lien uniquement. Texte intégral non téléchargé automatiquement.'},
+    full_text: {downloaded: false, path: null, library_id: null, status: accessStatus, note: accessStatus === 'university_required' ? 'Accès universitaire requis ; aucun contournement automatique.' : 'Métadonnées enregistrées ; PDF libre recherché par la veille.'},
     added_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     read_at: status === 'lu' ? new Date().toISOString() : null,
     human_validation_required: true
@@ -68,7 +78,12 @@ function cleanArticle(input, source = 'manual') {
 }
 
 export function getPilotageState() {
-  const articles = readArray(ARTICLES).sort((a,b) => String(b.added_at).localeCompare(String(a.added_at)));
+  const priorityRank = {high:0,medium:1,low:2};
+  const readingRank = {en_cours:0,a_lire:1,retenu:2,lu:3,ecarte:4};
+  const articles = readArray(ARTICLES).sort((a,b) =>
+    (readingRank[a.reading_status] ?? 9) - (readingRank[b.reading_status] ?? 9) ||
+    (priorityRank[a.priority] ?? 1) - (priorityRank[b.priority] ?? 1) ||
+    String(b.added_at).localeCompare(String(a.added_at)));
   const tasks = readArray(TASKS).sort((a,b) => String(a.due_at || '9999').localeCompare(String(b.due_at || '9999')));
   return {
     articles, tasks,
@@ -79,7 +94,7 @@ export function getPilotageState() {
       tasks_open: tasks.filter(t => ['a_faire','en_cours'].includes(t.status)).length
     },
     calendar: {provider: 'Google Calendar', account: 'benkhalifa.elyes.doctorat@gmail.com', calendar_id: 'benkhalifa.elyes.doctorat@gmail.com', connected_via: 'Codex connector', automatic_write: false, confirmation_required: true},
-    policy: {metadata_only_for_watch: true, automatic_fulltext_download: false, human_validation_required: true}
+    policy: {metadata_for_every_relevant_watch_item: true, automatic_fulltext_download: 'open_access_direct_pdf_only', paywall_bypass: false, human_validation_required: true}
   };
 }
 
@@ -87,14 +102,60 @@ export function addArticles(input, source = 'manual') {
   const incoming = Array.isArray(input) ? input : [input];
   if (!incoming.length || incoming.length > 100) throw new Error('liste d articles invalide');
   const articles = readArray(ARTICLES); const byKey = new Map(articles.map(a => [a.key, a]));
-  let added = 0, duplicates = 0;
+  let added = 0, duplicates = 0, updated = 0;
   for (const raw of incoming) {
     const candidate = cleanArticle(raw, source);
-    if (byKey.has(candidate.key)) { duplicates++; continue; }
+    if (byKey.has(candidate.key)) {
+      const current = byKey.get(candidate.key); const index = articles.findIndex(article => article.id === current.id);
+      const priorityRank = {high:0,medium:1,low:2};
+      const accessRank = {open_access:0,university_required:1,metadata_only:2};
+      articles[index] = {
+        ...current,
+        title: candidate.title || current.title, authors: candidate.authors.length ? candidate.authors : current.authors,
+        year: candidate.year || current.year, published_at: candidate.published_at || current.published_at,
+        doi: candidate.doi || current.doi, url: candidate.url || current.url, source_type: candidate.source_type || current.source_type,
+        evidence_status: candidate.evidence_status === 'UNVERIFIED' ? current.evidence_status : candidate.evidence_status,
+        thesis_interest: candidate.thesis_interest || current.thesis_interest, summary: candidate.summary || current.summary,
+        tags: [...new Set([...(current.tags || []),...candidate.tags])].slice(0,20),
+        linked_hypotheses: candidate.linked_hypotheses.length ? candidate.linked_hypotheses : (current.linked_hypotheses || []),
+        linked_concepts: candidate.linked_concepts.length ? candidate.linked_concepts : (current.linked_concepts || []),
+        priority: (priorityRank[candidate.priority] ?? 1) < (priorityRank[current.priority] ?? 1) ? candidate.priority : (current.priority || candidate.priority),
+        access_status: (accessRank[candidate.access_status] ?? 2) < (accessRank[current.access_status] ?? 2) ? candidate.access_status : (current.access_status || candidate.access_status),
+        pdf_url: candidate.pdf_url || current.pdf_url, license: candidate.license || current.license,
+        updated_at: new Date().toISOString()
+      };
+      byKey.set(candidate.key,articles[index]); duplicates++; updated++; continue;
+    }
     articles.push(candidate); byKey.set(candidate.key, candidate); added++;
   }
   atomicWrite(ARTICLES, articles);
-  return {success: true, added, duplicates, total: articles.length};
+  return {success: true, added, updated, duplicates, total: articles.length};
+}
+
+export function applyArticleAcquisitions(input) {
+  const results=Array.isArray(input) ? input : []; const articles=readArray(ARTICLES); let updated=0;
+  const byKey=new Map(articles.map((article,index)=>[article.key,index]));
+  for (const result of results) {
+    const index=byKey.get(text(result.key,120)); if (index === undefined) continue;
+    const current=articles[index];
+    articles[index]={
+      ...current,
+      access_status: ACCESS_STATUSES.has(result.access_status) ? result.access_status : current.access_status,
+      pdf_url: normalizeUrl(result.pdf_url) || current.pdf_url,
+      priority: PRIORITIES.has(result.priority) ? result.priority : current.priority,
+      full_text:{
+        downloaded:result.downloaded === true,
+        path:result.downloaded ? text(result.path,1800) : null,
+        library_id:result.downloaded ? text(result.library_id,1800) : null,
+        status:text(result.download_status,80) || current.full_text?.status || 'metadata_only',
+        sha256:text(result.sha256,100) || null,
+        note:text(result.download_note,1200) || current.full_text?.note || ''
+      },
+      updated_at:new Date().toISOString()
+    };
+    updated += 1;
+  }
+  atomicWrite(ARTICLES,articles); return {success:true,updated,total:articles.length};
 }
 
 export function updateArticle(input) {

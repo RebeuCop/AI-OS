@@ -9,6 +9,7 @@ const SERVICE_SPECS=[
   {id:'portal',label:'Portail AIOS',group:'core',required:true,current:true},
   {id:'ollama',label:'Ollama · modèles locaux',group:'core',required:true,url:'http://127.0.0.1:11434/api/tags'},
   {id:'open_webui',label:'Open WebUI',group:'core',required:true,url:'http://127.0.0.1:3000/health'},
+  {id:'aios-drive',label:'AIOS Drive privé',group:'access',required:false,url:'https://rebeucop-pc.taila12652.ts.net:8443/'},
   {id:'tailscale',label:'Accès privé Tailscale',group:'access',required:true,url:PRIVATE_BASE+'/univers'},
   {id:'tts',label:'Synthèse vocale locale',group:'voice',required:false,expected:true,url:'http://127.0.0.1:5050/health'},
   {id:'jarvis',label:'Jarvis optionnel',group:'voice',required:false,expected:false,url:'http://127.0.0.1:8770/'},

@@ -102,7 +102,10 @@ function Repair-Service([string]$ServiceId) {
     'ollama' {
       $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
       if (-not (Test-Path -LiteralPath $ollamaExe)) { throw 'Exécutable Ollama local absent.' }
-      Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden | Out-Null
+      $env:OLLAMA_MAX_LOADED_MODELS = '1'
+  $env:OLLAMA_NUM_PARALLEL = '1'
+  $env:OLLAMA_KEEP_ALIVE = '2m'
+  Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden | Out-Null
       return $true
     }
     'open_webui' {

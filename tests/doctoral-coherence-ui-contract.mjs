@@ -5,7 +5,11 @@ const js=fs.readFileSync(new URL('../voice-console/coherence-doctorale.js',impor
 const server=fs.readFileSync(new URL('../src/voice-console.mjs',import.meta.url),'utf8');
 assert.match(html,/Matrice doctorale/);
 assert.match(html,/ne mesure ni la vérité/);
+assert.match(html,/Directeur de cohérence longitudinale/);
+assert.match(html,/Registre des concepts/);
 assert.match(js,/doctoral-coherence/);
+assert.match(js,/renderLongitudinal/);
 assert.doesNotMatch(js,/innerHTML/);
 assert.match(server,/buildDoctoralCoherence/);
+assert.doesNotMatch(server,/startCoherenceAutomation\(/);
 console.log('doctoral-coherence-ui-contract: OK');

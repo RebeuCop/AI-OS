@@ -10,8 +10,11 @@ const workerPath=fs.existsSync(path.join(root,'scripts','document-report-worker.
 const workerSource=fs.readFileSync(workerPath,'utf8');
 const reportPage=fs.readFileSync(new URL('../voice-console/rapport.html',import.meta.url),'utf8');
 const readerPage=fs.readFileSync(new URL('../voice-console/lecteur-document.html',import.meta.url),'utf8');
-assert.match(watcherSource,/report_schema_version !== '3\.0'/);
+assert.match(watcherSource,/report_schema_version !== '4\.0'/);
 assert.match(workerSource,/infer_thesis_links/);
+assert.match(workerSource,/VERIFIED_ROBOT/);
+assert.match(watcherSource,/STABILITY_FIRST/);
+assert.match(reportPage,/VERIFIED_HUMAN/);
 assert.match(workerSource,/"hypothesis_links": hypothesis_links/);
 assert.match(reportPage,/lecteur-document\?report=/);
 assert.match(readerPage,/Le lecteur ouvre la page du PDF/);

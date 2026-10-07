@@ -58,8 +58,15 @@ def atomic_json(path: Path, value):
 
 
 def update_metadata(meta_path: Path, metadata: dict, values: dict):
-    metadata.update(values)
-    atomic_json(meta_path, metadata)
+    # Le rapport documentaire et l'indexeur RAG peuvent terminer presque en
+    # même temps. Toujours repartir de la version la plus récente sur disque
+    # et ne fusionner que les champs produits par l'indexeur, afin de ne pas
+    # restaurer une ancienne empreinte ou un ancien report_id.
+    latest = read_json(meta_path, {})
+    if "rag_embedding_warning" in metadata:
+        latest["rag_embedding_warning"] = metadata["rag_embedding_warning"]
+    latest.update(values)
+    atomic_json(meta_path, latest)
 
 
 def normalized_path(value) -> str:

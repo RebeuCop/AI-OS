@@ -12,6 +12,11 @@ const LIVE_RAG_MANIFEST = 'Z:\\AIOS\\07_MEMOIRE\\RAG\\live-library-index.manifes
 const RUNNING = new Set();
 const RAG_RUNNING = new Set();
 const MAX_CONCURRENCY = 1;
+const HEAVY_COOLDOWN_MS = Math.max(30_000, Number(process.env.AIOS_DOCUMENT_COOLDOWN_MS || 120_000));
+const AUTO_REPORT_INTERVAL_MS = Math.max(180_000, Number(process.env.AIOS_DOCUMENT_REPORT_INTERVAL_MS || 300_000));
+const AUTO_RAG_INTERVAL_MS = Math.max(240_000, Number(process.env.AIOS_DOCUMENT_RAG_INTERVAL_MS || 420_000));
+let heavyJob = null;
+let heavyCooldownUntil = 0;
 let timer = null;
 let ragTimer = null;
 
@@ -38,21 +43,30 @@ function isDue(metaPath) {
       const started = new Date(metadata.processing_started_at || metadata.received_at || 0).getTime();
       return Date.now() - started > 20 * 60 * 1000;
     }
+    if (metadata.report_processing === 'ERROR' && new Date(metadata.report_next_retry_at || 0).getTime() > Date.now()) return false;
     if (metadata.report_processing !== 'COMPLETE') return true;
-    if (metadata.report_schema_version !== '3.0') return true;
+    if (metadata.report_schema_version !== '4.0') return true;
     return fs.statSync(source).mtimeMs > new Date(metadata.processed_at || 0).getTime();
   } catch {
     return false;
   }
 }
 
+function heavyAvailable(kind) { return !heavyJob && Date.now() >= heavyCooldownUntil; }
+function releaseHeavy(kind, metaPath) {
+  if (heavyJob?.kind === kind && heavyJob?.metaPath === metaPath) heavyJob = null;
+  heavyCooldownUntil = Date.now() + HEAVY_COOLDOWN_MS;
+}
+
 function launch(metaPath) {
-  if (RUNNING.has(metaPath) || RUNNING.size >= MAX_CONCURRENCY) return false;
+  if (RUNNING.has(metaPath) || RUNNING.size >= MAX_CONCURRENCY || !heavyAvailable('report')) return false;
   RUNNING.add(metaPath);
+  heavyJob = {kind:'report', metaPath, startedAt:new Date().toISOString()};
   const child = spawn(PYTHON, [WORKER, metaPath], {windowsHide:true, stdio:'ignore'});
   const release = () => {
     RUNNING.delete(metaPath);
-    setTimeout(() => queuePendingReports({limit:MAX_CONCURRENCY}), 700).unref();
+    releaseHeavy('report', metaPath);
+    // La minuterie périodique lance le prochain document après refroidissement.
   };
   child.once('error', release);
   child.once('close', code => { release(); if (code === 0) setTimeout(() => queuePendingRagIndexes({limit:1}), 500).unref(); });
@@ -73,11 +87,37 @@ function ragDue(metaPath) {
 }
 
 function launchRag(metaPath) {
-  if (RAG_RUNNING.has(metaPath) || RAG_RUNNING.size >= MAX_CONCURRENCY) return false;
+  if (RAG_RUNNING.has(metaPath) || RAG_RUNNING.size >= MAX_CONCURRENCY || !heavyAvailable('rag')) return false;
   RAG_RUNNING.add(metaPath);
+  heavyJob = {kind:'rag', metaPath, startedAt:new Date().toISOString()};
   const child = spawn(PYTHON, [RAG_WORKER, metaPath], {windowsHide:true, stdio:'ignore'});
-  const release = () => { RAG_RUNNING.delete(metaPath); setTimeout(() => queuePendingRagIndexes({limit:1}), 700).unref(); };
+  const release = () => { RAG_RUNNING.delete(metaPath); releaseHeavy('rag', metaPath); /* reprise par la minuterie périodique */ };
   child.once('error', release); child.once('close', release); return true;
+}
+
+export function requestDocumentReport(sourcePath) {
+  const source = path.resolve(String(sourcePath || ''));
+  if (!fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error('document introuvable');
+  const metadataFiles = [...walkMetadata(INTAKE_ROOT), ...walkMetadata(REPORT_QUEUE_ROOT)];
+  let metaPath = metadataFiles.find(candidate => {
+    try { return sourceFor(candidate, JSON.parse(fs.readFileSync(candidate, 'utf8'))) === source; }
+    catch { return false; }
+  });
+  if (!metaPath) {
+    fs.mkdirSync(REPORT_QUEUE_ROOT, {recursive:true});
+    const digest = (awaitHash => awaitHash)(path.basename(source).replace(/[^A-Za-z0-9._-]+/g, '-'));
+    metaPath = path.join(REPORT_QUEUE_ROOT, 'manual-' + digest.slice(0, 80) + '-' + Buffer.from(source).toString('base64url').slice(0, 18) + '.meta.json');
+    fs.writeFileSync(metaPath, JSON.stringify({source_path:source, received_at:new Date().toISOString(), project:'these', source_type:'library_document', document_role:'source', status:'UNVERIFIED'}, null, 2), 'utf8');
+  }
+  const metadata = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  if (metadata.report_processing === 'RUNNING') return {queued:false, running:true, metaPath};
+  metadata.report_processing = 'QUEUED';
+  metadata.report_requested_at = new Date().toISOString();
+  metadata.report_request_source = 'library_button';
+  delete metadata.report_error; delete metadata.report_next_retry_at; delete metadata.processing_started_at;
+  const temporary = metaPath + '.' + process.pid + '.tmp';
+  fs.writeFileSync(temporary, JSON.stringify(metadata, null, 2) + '\n', 'utf8'); fs.renameSync(temporary, metaPath);
+  return {queued:true, running:false, metaPath};
 }
 
 export function queuePendingReports({limit=MAX_CONCURRENCY} = {}) {
@@ -114,16 +154,17 @@ export function getLibraryRagStatus() {
     complete:values.filter(item => item.rag_index_status === 'COMPLETE').length,
     skipped:values.filter(item => item.rag_index_status === 'SKIPPED').length,
     errors:values.filter(item => item.rag_index_status === 'ERROR').length,
-    manifest
+    manifest,
+    scheduler:{mode:'STABILITY_FIRST', heavy_job:heavyJob, cooldown_seconds:Math.max(0,Math.ceil((heavyCooldownUntil-Date.now())/1000)), report_interval_seconds:Math.round(AUTO_REPORT_INTERVAL_MS/1000), rag_interval_seconds:Math.round(AUTO_RAG_INTERVAL_MS/1000)}
   };
 }
 
 export function startDocumentReportWatcher() {
   if (timer) return timer;
-  setTimeout(() => queuePendingReports(), 1200).unref();
-  setTimeout(() => queuePendingRagIndexes(), 3500).unref();
-  timer = setInterval(() => queuePendingReports(), 60 * 1000);
-  ragTimer = setInterval(() => queuePendingRagIndexes(), 20 * 1000);
+  setTimeout(() => queuePendingReports({limit:1}), 30_000).unref();
+  setTimeout(() => queuePendingRagIndexes({limit:1}), 150_000).unref();
+  timer = setInterval(() => queuePendingReports({limit:1}), AUTO_REPORT_INTERVAL_MS);
+  ragTimer = setInterval(() => queuePendingRagIndexes({limit:1}), AUTO_RAG_INTERVAL_MS);
   timer.unref();
   ragTimer.unref();
   return timer;
@@ -155,4 +196,25 @@ export function getDocumentReport(id, root=REPORT_ROOT) {
   const file = safeReportPath(id, root);
   if (!fs.existsSync(file)) throw new Error('rapport introuvable');
   return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+
+export function setHumanDocumentVerification(id, input={}) {
+  if (input.human_confirmation !== true) throw new Error('confirmation humaine explicite requise');
+  const file = safeReportPath(id);
+  if (!fs.existsSync(file)) throw new Error('rapport introuvable');
+  const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (report.robot_verification?.status !== 'VERIFIED_ROBOT') throw new Error('la vérification robot doit être complète avant validation humaine');
+  const available = new Set((report.evidence_passages || []).map(item => item.id));
+  const confirmed = [...new Set((Array.isArray(input.confirmed_passage_ids) ? input.confirmed_passage_ids : []).map(String))].filter(value => available.has(value));
+  if (!confirmed.length) throw new Error('confirmez au moins un passage après lecture');
+  report.human_verification = {status:'VERIFIED_HUMAN', verified_at:new Date().toISOString(), verified_by:'Elyes Ben Khalifa', confirmed_passage_ids:confirmed, note:String(input.note || '').trim().slice(0,1200)};
+  report.verification_level = 'VERIFIED_HUMAN';
+  const temporary = file + '.' + process.pid + '.tmp';
+  fs.writeFileSync(temporary, JSON.stringify(report,null,2)+'\n','utf8'); fs.renameSync(temporary,file);
+  const source = path.resolve(report.source?.path || '');
+  for (const candidate of [source + '.meta.json', ...walkMetadata(REPORT_QUEUE_ROOT)]) {
+    try { const value=JSON.parse(fs.readFileSync(candidate,'utf8')); if(path.resolve(value.source_path || candidate.slice(0,-10))!==source) continue; value.verification_level='VERIFIED_HUMAN'; value.human_verified_at=report.human_verification.verified_at; fs.writeFileSync(candidate,JSON.stringify(value,null,2)+'\n','utf8'); break; } catch {}
+  }
+  return report;
 }

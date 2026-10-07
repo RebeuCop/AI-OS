@@ -7,10 +7,11 @@ import { resolveAgentContext } from './agent-router.mjs';
 import { AGENT_CATALOG } from './agent-catalog.mjs';
 import { orchestrateThesisTask } from './director-orchestrator.mjs';
 import { describeKnowledgeLibraryItem, extendKnowledgeLibrary, getKnowledgeLibraryItem } from './knowledge-library.mjs';
-import {libraryIdForPath, listArchives, listLibrary, resolveLibraryFile, storeLibraryUpload, upsertLibraryReferences} from './portal-data.mjs';
+import {attachLibraryReferenceUpload, libraryIdForPath, listArchives, listLibrary, resolveLibraryFile, storeLibraryUpload, upsertLibraryReferences} from './portal-data.mjs';
 import {classifyLibraryDocument} from './library-classification.mjs';
-import {getDocumentReport, getLibraryRagStatus, queuePendingRagIndexes, queuePendingReports, startDocumentReportWatcher} from './document-reports.mjs';
-import {addArticles, createTask, getPilotageState, updateArticle, updateTask} from './doctoral-pilotage.mjs';
+import {getDocumentReport, getLibraryRagStatus, queuePendingRagIndexes, queuePendingReports, requestDocumentReport, setHumanDocumentVerification, startDocumentReportWatcher} from './document-reports.mjs';
+import {addArticles, applyArticleAcquisitions, articleKeyFor, createTask, getPilotageState, updateArticle, updateTask} from './doctoral-pilotage.mjs';
+import {acquireWatchDocuments} from './watch-acquisition.mjs';
 import {rewriteText} from './writing-studio.mjs';
 import {getManuscriptState, getManuscriptChapter, saveManuscriptChapter, renderManuscript, resolveManuscriptOutput} from './manuscript-studio.mjs';
 import {getLearningState, upsertLearningConcept, recordLearningReview} from './doctoral-learning.mjs';
@@ -23,6 +24,7 @@ import {approveWeeklyReview, generateWeeklyReview, getWeeklyReviewState, saveWee
 import {getDoctoralReminderState, updateDoctoralReminderSettings} from './doctoral-telegram-reminders.mjs';
 import {getDoctoralCalendarState, markDoctoralCalendarEvent, prepareDoctoralCalendar, resolveDoctoralCalendarExport} from './doctoral-calendar.mjs';
 import {buildControlCenterState} from './system-control-center.mjs';
+import {buildQualityCenterState} from './quality-center.mjs';
 import {createTtsRegistry} from './tts-providers.mjs';
 import {createPodcastManager, PODCAST_DURATIONS, PODCAST_FORMATS, PODCAST_GENERATION_PROFILES, PODCAST_LEVELS} from './thesis-podcast.mjs';
 import {resolvePodcastSources} from './podcast-sources.mjs';
@@ -33,9 +35,24 @@ import {generateClaimCandidates} from './claim-candidates.mjs';
 import {buildScientificReviewQueue} from './scientific-review-queue.mjs';
 import {createMobileSyncManager} from './mobile-sync.mjs';
 import {buildDoctoralCoherence} from './doctoral-coherence.mjs';
+import {createDoctoralDecision,listDoctoralDecisions,updateDoctoralDecision} from './doctoral-decision-registry.mjs';
+import {createZoteroReadingNote,listZoteroReadingNotes} from './zotero-reading-notes.mjs';
+import {generateDoctoralWritingProposal,getDoctoralAnalysis,listDoctoralAnalyses,runDoctoralAnalysis} from './doctoral-analysis-workshop.mjs';
+import {getDoctoralSandboxRun,listDoctoralSandboxRuns,queueDoctoralSandboxRun,resolveDoctoralSandboxDocument,startDoctoralSandboxAutomation,stopDoctoralSandboxRun,updateDoctoralSandboxSettings} from './doctoral-sandbox-agent.mjs';
+import {getEditorialOutline,getEditorialReviewState,decideEditorialParagraph,insertEditorialParagraph,undoEditorialInsertion} from './editorial-review.mjs';
+import {addLongProjectContribution,createLongProject,getLongProject,getLongProjectOutline,listLongProjects,replanLongProject,resumeLongProject,resolveLongProjectDocument,startLongProjectAutomation} from './doctoral-long-project.mjs';
+import {getCoherenceReport,listCoherenceReports,resolveCoherenceReport,runCoherenceAudit} from './doctoral-manuscript-coherence.mjs';
+import {listModelBenchmarks,runModelBenchmark} from './model-lab.mjs';
+import {createRobustnessLab} from './detector-robustness-lab.mjs';
+import {getDoctoralModelCouncil,listDoctoralModelCouncils,queueDoctoralModelCouncil,resolveDoctoralModelCouncilDocument} from './doctoral-model-council.mjs';
+import {createThesisOutlineStudio} from './thesis-outline-studio.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'voice-console');
+const ZOTERO_STATUS_PATH = 'Z:\\AIOS\\07_MEMOIRE\\ZOTERO_SYNC\\status.json';
+const ZOTERO_ANNOTATIONS_PATH = 'Z:\\AIOS\\03_CORPUS\\00_A_CLASSER\\ZOTERO\\zotero-annotations.json';
+const ZOTERO_SYNC_SCRIPT = path.join(ROOT, 'scripts', 'sync-zotero.ps1');
+const ZOTERO_SYNC_REQUEST = 'Z:\\AIOS\\07_MEMOIRE\\ZOTERO_SYNC\\sync-request.json';
 const CONNECTOR_POLICY = path.join(ROOT, 'config', 'connectors.policy.json');
 const COGNITIVE_GRAPH_PAGE = path.join(ROOT, 'design', 'claude-proposals', 'propositions-accueil', 'reseau-3d-webgl-v2-avec-repli.html');
 const EXTERNAL_ACCESS_PAGE = 'Z:\\AIOS\\06_ASSISTANTS\\00_CORE\\AIOS_ACCES_EXTERNE.html';
@@ -131,6 +148,36 @@ async function claimCandidateChat({system,user,maxTokens=2200}) {
   return content;
 }
 
+async function modelLabChat({model,system,user}) {
+  const started=Date.now();
+  const response=await fetch(OLLAMA,{method:'POST',signal:AbortSignal.timeout(Number(process.env.AIOS_MODEL_LAB_TIMEOUT_MS||300000)),headers:{'content-type':'application/json'},body:JSON.stringify({model,stream:false,think:false,keep_alive:'0',options:{num_ctx:8192,num_predict:1400,temperature:.2},messages:[{role:'system',content:system},{role:'user',content:user}]})});
+  if(!response.ok)throw new Error(`Ollama HTTP ${response.status}`);const body=await response.json();const content=String(body?.message?.content||'').trim();if(!content)throw new Error('réponse vide');return content;
+}
+async function doctoralAnalysisChat({system,user,maxTokens=3200,purpose='synthesis',signal}) {
+  const model=purpose==='synthesis'
+    ? (process.env.AIOS_DOCTORAL_SYNTHESIS_MODEL||'gemma3:12b-it-q4_K_M')
+    : purpose==='critique'
+      ? (process.env.AIOS_DOCTORAL_CRITIQUE_MODEL||'gemma3:12b-it-q4_K_M')
+      : purpose==='writing'
+        ? (process.env.AIOS_DOCTORAL_WRITING_MODEL||'gemma3:12b-it-q4_K_M')
+        : (process.env.AIOS_DOCTORAL_ANALYSIS_MODEL||'gemma3:12b-it-q4_K_M');
+  let lastError=null;
+  for(let attempt=0;attempt<3;attempt++){
+    const retry=attempt>0,activeModel=attempt===2?(process.env.AIOS_DOCTORAL_FALLBACK_MODEL||'qwen3.5:9b-q4_K_M'):model,tokenBudget=retry?Math.max(700,Math.min(Number(maxTokens||2400),1800)):Math.max(700,Math.min(Number(maxTokens||2400),3000));
+    const retryInstruction=retry?'\n\nIMPORTANT : la tentative précédente a produit une répétition. Réponds une seule fois, sans recopier une phrase, ferme correctement le JSON et limite chaque paragraphe à une idée. '+(attempt===2?'Tu es le modèle de secours chargé de poursuivre fidèlement sans changer le sujet ni inventer de source.':''):'';
+    const response=await fetch(OLLAMA,{
+      method:'POST',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(Number(process.env.AIOS_DOCTORAL_ANALYSIS_TIMEOUT_MS||300000))]):AbortSignal.timeout(Number(process.env.AIOS_DOCTORAL_ANALYSIS_TIMEOUT_MS||300000)),
+      headers:{'content-type':'application/json'},
+      body:JSON.stringify({model:activeModel,stream:false,think:false,format:'json',keep_alive:'2m',options:{num_ctx:purpose==='writing'?6144:8192,num_predict:tokenBudget,num_gpu:-1,temperature:retry?.12:.25,repeat_penalty:retry?1.25:1.1,repeat_last_n:512},messages:[{role:'system',content:system+retryInstruction},{role:'user',content:user}]})
+    });
+    if(response.ok){const body=await response.json();const content=String(body?.message?.content||'').trim();if(content)return content;lastError=new Error('réponse doctorale vide');continue}
+    const detail=String(await response.text()).trim().slice(0,1200);lastError=new Error(`moteur doctoral HTTP ${response.status}${detail?`: ${detail}`:''}`);
+    if(!(response.status>=500&&/repeat|prediction aborted|runner/i.test(detail)))throw lastError;
+  }
+  throw lastError||new Error('moteur doctoral indisponible');
+}
+const thesisOutlineStudio = createThesisOutlineStudio({storagePath:'Z:\\AIOS\\05_PRODUCTIONS\\Manuscrit\\plan-interactif.json'});
+const robustnessLab = createRobustnessLab();
 const podcastManager = createPodcastManager({
   chat:podcastChat,
   sourceResolver:input => resolvePodcastSources(input, {endpoint:OLLAMA}),
@@ -162,50 +209,9 @@ const personaRules = {
   personnel: 'Tu aides à réfléchir, organiser et décider ; évite les injonctions et garde la conversation utile.'
 };
 
-const NODE_INSIGHTS = {
-  'author:rabardel': {
-    status: 'PARTIAL',
-    summary: 'Dans le cadre de travail AIOS, Rabardel sert à penser le passage d’un artefact à un instrument effectivement intégré à l’activité. La genèse instrumentale permet de regarder conjointement ce que l’outil fait aux schèmes du sujet (instrumentation) et ce que le sujet fait de l’outil (instrumentalisation).',
-    thesis_link: 'Pour la thèse, ce repère soutient H1 sur les schèmes professionnels et les prompts : l’enjeu n’est pas seulement d’observer si l’enseignant utilise une IA, mais comment il transforme la boucle de travail et comment cette boucle transforme ses manières d’agir.',
-    caution: 'Synthèse AIOS fondée sur des documents de travail locaux. La référence primaire est identifiée, mais aucun passage de l’ouvrage original de 1995 n’est actuellement indexé : ce résumé ne vaut donc pas validation bibliographique complète.',
-    sources: [
-      {
-        type: 'Référence primaire identifiée',
-        citation: 'Rabardel, P. (1995). Les hommes et les technologies : approche cognitive des instruments contemporains. Armand Colin.',
-        locator: 'Référence bibliographique présente dans le protocole et l’introduction de travail',
-        passage: 'Ouvrage original non indexé dans le RAG scientifique : page et passage à contrôler avant citation.',
-        status: 'PARTIAL'
-      },
-      {
-        type: 'Carte de connaissances AIOS',
-        citation: 'THESE_KNOWLEDGE_MAP.md — Cadre théorique, cœur de la théorie de l’activité',
-        locator: 'Cadre théorique — Cœur',
-        passage: 'Rabardel : genèse instrumentale, instrumentation et instrumentalisation.',
-        status: 'INFERENCE'
-      },
-      {
-        type: 'Fiche d’appropriation secondaire',
-        citation: 'Rezat (2021), fiche 12 — feedback automatisé au prisme de Rabardel et Vergnaud',
-        locator: 'fiches_appropriation_lot5.md — Fiche 12',
-        passage: 'La fiche relie artefact, instrument, schèmes d’utilisation et feedback automatisé ; les pages 1433 et 1440-1441 y sont signalées, mais doivent être revérifiées dans l’article original.',
-        status: 'PARTIAL'
-      },
-      {
-        type: 'Protocole de recherche',
-        citation: 'protocole_enquete_questionnaire.md — objectif analytique du module consacré à l’activité instrumentée',
-        locator: 'Objectif analytique du protocole',
-        passage: 'Mise à l’épreuve de H1 et observation des deux versants de la genèse instrumentale.',
-        status: 'INFERENCE'
-      }
-    ],
-    questions: [
-      'Quels schèmes professionnels préexistent à l’usage de l’IA ?',
-      'Que transforme l’enseignant dans l’outil ou dans sa manière de le solliciter ?',
-      'Que transforme l’outil dans les règles d’action, les contrôles et les anticipations ?',
-      'Un résultat utilisable correspond-il réellement à une compréhension ou à une maîtrise accrue ?'
-    ]
-  }
-};
+// Les synthèses de nœuds V4 sont produites à partir du graphe actif et du RAG.
+// Aucun auteur ne reçoit ici une interprétation statique non reliée à une source contrôlée.
+const NODE_INSIGHTS = {};
 
 const RELATION_LABELS = {
   core: 'structure le réseau',
@@ -292,39 +298,47 @@ function buildUniverseGraph() {
     {id:'service:webui',label:'Open WebUI',group:'technical',kind:'service',active:true,url:'https://rebeucop-pc.taila12652.ts.net/'},
     {id:'service:jarvis',label:'Jarvis vocal',group:'technical',kind:'service',active:true,url:'/brain/these'},
     {id:'service:telegram',label:'Bots Telegram',group:'technical',kind:'service',active:true},
-    {id:'concept:work',label:'Travail enseignant',group:'these',kind:'concept',active:true},
-    {id:'concept:professionalism',label:'Professionnalité',group:'these',kind:'concept',active:true},
-    {id:'concept:practices',label:'Pratiques et usages',group:'these',kind:'concept',active:true},
-    {id:'concept:fears',label:'Peurs et résistances',group:'these',kind:'concept',active:true},
-    {id:'concept:genai',label:'IA générative',group:'these',kind:'concept',active:true},
-    {id:'question:central',label:'Que devient le métier outillé par l IA ?',group:'these',kind:'question',active:true,description:'Question centrale déclarée dans la carte de connaissances ; formulation encore susceptible d évoluer.'},
-    {id:'axis:realwork',label:'Travail réel',group:'these',kind:'axis',active:true,description:'Gestes, routines, schèmes et vérification.'},
-    {id:'axis:identity',label:'Identité et frontières du métier',group:'these',kind:'axis',active:true,description:'Responsabilité, délégation et légitimité professionnelles.'},
-    {id:'axis:ethics',label:'Éthique ordinaire',group:'these',kind:'axis',active:true,description:'Données, transparence et arbitrages concrets.'},
-    {id:'hypothesis:h1',label:'H1 · Schème professionnel et prompt',group:'these',kind:'hypothesis',hypothesis:'h1',active:true,description:'Hypothèse de travail : décrire comment un schème professionnel préexistant peut soutenir l activité outillée.'},
-    {id:'hypothesis:h2',label:'H2 · Tensions et surcharge',group:'these',kind:'hypothesis',hypothesis:'h2',active:true,description:'Hypothèse de travail : l appropriation peut révéler des tensions du métier et des réponses privées à des problèmes collectifs.'},
-    {id:'hypothesis:h3',label:'H3 · Identité et dilemmes',group:'these',kind:'hypothesis',hypothesis:'h3',active:true,description:'Hypothèse de travail : perturbations identitaires et dilemmes éthiques ordinaires à mettre à l épreuve.'},
-    {id:'hypothesis:h4',label:'H4 · Dispositions différenciées',group:'these',kind:'hypothesis',hypothesis:'h4',active:true,description:'Hypothèse de travail non essentialisante sur les différences d appropriation.'},
-    {id:'theory:activity',label:'Cœur · Théorie de l activité',group:'these',kind:'theory',active:true},
-    {id:'theory:uses',label:'Méso · Sociologie des usages',group:'these',kind:'theory',active:true},
-    {id:'theory:satellites',label:'Satellites théoriques',group:'these',kind:'theory',active:true},
-    {id:'author:mauss',label:'Mauss',group:'these',kind:'author',active:true},
-    {id:'author:vergnaud',label:'Vergnaud · schèmes',group:'these',kind:'author',active:true},
-    {id:'author:rabardel',label:'Rabardel · genèse instrumentale',group:'these',kind:'author',active:true},
-    {id:'author:clot',label:'Clot · métier empêché',group:'these',kind:'author',active:true},
-    {id:'author:abbott',label:'Abbott · juridiction',group:'these',kind:'author',active:true},
-    {id:'author:dubar',label:'Dubar · identité',group:'these',kind:'author',active:true},
-    {id:'author:lourau',label:'Lourau · institution',group:'these',kind:'author',active:true},
-    {id:'concept:artifact-instrument',label:'Artefact → instrument',group:'these',kind:'concept',active:true,description:'Passage d’un objet technique disponible à un instrument inscrit dans une activité et des schèmes d’utilisation.'},
-    {id:'concept:instrumentation',label:'Instrumentation',group:'these',kind:'concept',active:true,description:'Versant de la genèse instrumentale qui interroge les effets de l’artefact sur l’activité et les schèmes du sujet.'},
-    {id:'concept:instrumentalization',label:'Instrumentalisation',group:'these',kind:'concept',active:true,description:'Versant de la genèse instrumentale qui interroge la manière dont le sujet attribue des fonctions, détourne ou transforme l’artefact.'},
-    {id:'data:activity-episodes',label:'Données prévues · épisodes d’activité',group:'these',kind:'data',active:false,description:'Matériau qualitatif prévu par le protocole ; aucune donnée de participant n’est exposée dans ce réseau.'},
+    {id:'concept:primary-school',label:'École primaire · espace social',group:'these',kind:'concept',active:true},
+    {id:'concept:genai',label:'IA générative non prescrite',group:'these',kind:'concept',active:true},
+    {id:'actor:teachers',label:'Enseignants',group:'these',kind:'actor',active:true},
+    {id:'actor:parents',label:'Parents et familles',group:'these',kind:'actor',active:true},
+    {id:'actor:pupils',label:'Élèves',group:'these',kind:'actor',active:true},
+    {id:'concept:social-differentiation',label:'Différenciation sociale',group:'these',kind:'concept',active:true},
+    {id:'concept:school-family',label:'Frontière école-famille',group:'these',kind:'concept',active:true},
+    {id:'question:central',label:'Que devient l’école primaire avec l’IA générative ?',group:'these',kind:'question',active:true,description:'Question active V4 : usages, détournements et refus simultanés chez les enseignants, les familles et les élèves.'},
+    {id:'axis:uses',label:'Usages et innovation',group:'these',kind:'axis',active:true,description:'Scripts, affordances, détournements, domestication et non-usages.'},
+    {id:'axis:socialization',label:'Socialisation numérique',group:'these',kind:'axis',active:true,description:'Pratiques enfantines, médiations familiales et apprentissages.'},
+    {id:'axis:inequalities',label:'Familles et inégalités scolaires',group:'these',kind:'axis',active:true,description:'Configurations familiales, rapport à l’école et accompagnement.'},
+    {id:'axis:legitimacy',label:'Légitimités éducatives',group:'these',kind:'axis',active:true,description:'Répartition implicite des rôles entre école, familles et enfants.'},
+    {id:'hypothesis:h1',label:'H1 · Écart au script',group:'these',kind:'hypothesis',hypothesis:'h1',active:true,description:'Les usages effectifs s’écartent du scénario inscrit par les concepteurs.'},
+    {id:'hypothesis:h2',label:'H2 · Régulations privées',group:'these',kind:'hypothesis',hypothesis:'h2',active:true,description:'Chaque catégorie élabore des règles sans norme partagée ni coordination stabilisée.'},
+    {id:'hypothesis:h3',label:'H3 · Différenciation sociale',group:'these',kind:'hypothesis',hypothesis:'h3',active:true,description:'Hypothèse centrale : l’appropriation familiale se différencie au-delà du seul équipement.'},
+    {id:'hypothesis:h4',label:'H4 · Frontière école-famille',group:'these',kind:'hypothesis',hypothesis:'h4',active:true,description:'L’IA rend discutables les légitimités éducatives respectives.'},
+    {id:'theory:uses',label:'Cœur · Sociologie des usages',group:'these',kind:'theory',active:true},
+    {id:'theory:childhood',label:'Socialisation numérique et enfance',group:'these',kind:'theory',active:true},
+    {id:'theory:families',label:'Familles, école et inégalités',group:'these',kind:'theory',active:true},
+    {id:'theory:work-secondary',label:'Travail enseignant · apport secondaire',group:'these',kind:'theory',active:true},
+    {id:'author:akrich',label:'Akrich · script',group:'these',kind:'author',active:true},
+    {id:'author:hutchby',label:'Hutchby · affordances',group:'these',kind:'author',active:true},
+    {id:'author:jaureguiberry-proulx',label:'Jauréguiberry & Proulx · usages',group:'these',kind:'author',active:true},
+    {id:'author:silverstone-haddon',label:'Silverstone & Haddon · domestication',group:'these',kind:'author',active:true},
+    {id:'author:wyatt',label:'Wyatt · non-usages',group:'these',kind:'author',active:true},
+    {id:'author:cordier',label:'Cordier · socialisation numérique',group:'these',kind:'author',active:true},
+    {id:'author:boyd',label:'boyd · pratiques juvéniles',group:'these',kind:'author',active:true},
+    {id:'author:kakpo',label:'Kakpo · devoirs et familles',group:'these',kind:'author',active:true},
+    {id:'author:lahire',label:'Lahire · configurations familiales',group:'these',kind:'author',active:true},
+    {id:'author:clot',label:'Clot · genre professionnel',group:'these',kind:'author',active:true},
+    {id:'data:teacher-interviews',label:'Données prévues · entretiens enseignants',group:'these',kind:'data',active:false},
+    {id:'data:parent-interviews',label:'Données prévues · entretiens parents',group:'these',kind:'data',active:false},
+    {id:'data:pupil-groups',label:'Données prévues · groupes élèves',group:'these',kind:'data',active:false},
     {id:'method:qualitative',label:'Approche qualitative compréhensive',group:'these',kind:'method',active:true},
-    {id:'method:interviews',label:'Entretiens par épisodes concrets',group:'these',kind:'method',active:true},
-    {id:'method:nonuse',label:'Non-usages',group:'these',kind:'method',active:true},
-    {id:'method:logs',label:'Logs rétrospectifs optionnels',group:'these',kind:'method',active:true,description:'Appui rétrospectif uniquement, après anonymisation ; jamais corpus autonome.'},
-    {id:'method:questionnaire',label:'Questionnaire de cadrage',group:'these',kind:'method',active:true,description:'Descriptif et auto-sélectionné ; aucune inférence sur la population.'},
-    {id:'method:coding',label:'Codage progressif',group:'these',kind:'method',active:true},
+    {id:'method:multisite',label:'Étude multi-sites contrastés',group:'these',kind:'method',active:true},
+    {id:'method:longitudinal',label:'Longitudinal T1–T3',group:'these',kind:'method',active:true},
+    {id:'method:teacher-interviews',label:'Entretiens enseignants',group:'these',kind:'method',active:true},
+    {id:'method:parent-interviews',label:'Entretiens parents',group:'these',kind:'method',active:true},
+    {id:'method:pupil-groups',label:'Entretiens collectifs élèves',group:'these',kind:'method',active:true},
+    {id:'method:questionnaire',label:'Questionnaire enseignant complémentaire',group:'these',kind:'method',active:true,description:'Descriptif ; aucune inférence de représentativité.'},
+    {id:'method:coding',label:'Analyse thématique et trajectoires',group:'these',kind:'method',active:true},
     {id:'method:reflexive',label:'Journal réflexif',group:'these',kind:'method',active:true},
     {id:'posture:practitioner',label:'Praticien-chercheur',group:'these',kind:'posture',active:true}
   ];
@@ -332,26 +346,28 @@ function buildUniverseGraph() {
     ['director','brain:these'],['director','brain:teaching'],['director','brain:personal'],['director','brain:english'],
     ['director','service:webui'],['director','service:jarvis'],['director','service:telegram'],['brain:these','evidence'],
     ['evidence','rag:work'],['evidence','rag:verified'],['brain:teaching','teetsh'],
-    ['brain:these','concept:work'],['concept:work','concept:professionalism'],['concept:work','concept:practices'],
-    ['concept:practices','concept:fears'],['concept:genai','concept:practices'],['concept:genai','concept:professionalism'],
-    ['brain:these','question:central'],['question:central','axis:realwork'],['question:central','axis:identity'],['question:central','axis:ethics'],
-    ['axis:realwork','hypothesis:h1'],['axis:realwork','hypothesis:h2'],['axis:identity','hypothesis:h3'],['axis:identity','hypothesis:h4'],['axis:ethics','hypothesis:h3'],
-    ['axis:realwork','theory:activity'],['concept:practices','theory:uses'],['concept:professionalism','theory:satellites'],
-    ['theory:activity','author:mauss'],['theory:activity','author:vergnaud'],['theory:activity','author:rabardel'],['theory:activity','author:clot'],
-    ['theory:satellites','author:abbott'],['theory:satellites','author:dubar'],['theory:satellites','author:lourau'],
-    ['brain:these','method:qualitative'],['method:qualitative','method:interviews'],['method:interviews','method:nonuse'],['method:interviews','method:logs'],
+    ['brain:these','concept:primary-school'],['concept:primary-school','concept:genai'],
+    ['concept:primary-school','actor:teachers'],['concept:primary-school','actor:parents'],['concept:primary-school','actor:pupils'],
+    ['concept:primary-school','concept:social-differentiation'],['concept:primary-school','concept:school-family'],
+    ['brain:these','question:central'],['question:central','axis:uses'],['question:central','axis:socialization'],['question:central','axis:inequalities'],['question:central','axis:legitimacy'],
+    ['axis:uses','hypothesis:h1'],['axis:uses','hypothesis:h2'],['axis:inequalities','hypothesis:h3'],['axis:legitimacy','hypothesis:h4'],
+    ['axis:uses','theory:uses'],['axis:socialization','theory:childhood'],['axis:inequalities','theory:families'],['actor:teachers','theory:work-secondary'],
+    ['theory:uses','author:akrich'],['theory:uses','author:hutchby'],['theory:uses','author:jaureguiberry-proulx'],['theory:uses','author:silverstone-haddon'],['theory:uses','author:wyatt'],
+    ['theory:childhood','author:cordier'],['theory:childhood','author:boyd'],['theory:families','author:kakpo'],['theory:families','author:lahire'],['theory:work-secondary','author:clot'],
+    ['brain:these','method:qualitative'],['method:qualitative','method:multisite'],['method:multisite','method:longitudinal'],
+    ['method:qualitative','method:teacher-interviews'],['method:qualitative','method:parent-interviews'],['method:qualitative','method:pupil-groups'],
+    ['method:teacher-interviews','data:teacher-interviews'],['method:parent-interviews','data:parent-interviews'],['method:pupil-groups','data:pupil-groups'],
     ['method:qualitative','method:questionnaire'],['method:qualitative','method:coding'],['method:coding','method:reflexive'],['method:qualitative','posture:practitioner']
   ].map(([source,target])=>({source,target,type:'core'}));
   edges.push(
-    {source:'author:rabardel',target:'concept:artifact-instrument',type:'conceptualise'},
-    {source:'author:rabardel',target:'concept:instrumentation',type:'conceptualise'},
-    {source:'author:rabardel',target:'concept:instrumentalization',type:'conceptualise'},
-    {source:'author:rabardel',target:'hypothesis:h1',type:'supports'},
-    {source:'author:rabardel',target:'author:vergnaud',type:'combines'},
-    {source:'author:rabardel',target:'method:interviews',type:'informs'},
-    {source:'author:rabardel',target:'data:activity-episodes',type:'informs'},
-    {source:'method:interviews',target:'data:activity-episodes',type:'operationalise'},
-    {source:'concept:genai',target:'concept:artifact-instrument',type:'operationalise'}
+    {source:'author:akrich',target:'hypothesis:h1',type:'supports'},
+    {source:'author:hutchby',target:'hypothesis:h1',type:'supports'},
+    {source:'author:wyatt',target:'hypothesis:h1',type:'supports'},
+    {source:'author:clot',target:'hypothesis:h2',type:'supports'},
+    {source:'author:kakpo',target:'hypothesis:h3',type:'supports'},
+    {source:'author:lahire',target:'hypothesis:h3',type:'supports'},
+    {source:'concept:school-family',target:'hypothesis:h4',type:'supports'},
+    {source:'concept:genai',target:'axis:uses',type:'operationalise'}
   );
   const brainByDomain = {research:'brain:these',monitoring:'brain:these',teaching:'brain:teaching',personal:'brain:personal',home:'brain:personal',english:'brain:english',communication:'brain:english',technical:'director'};
   const agentDirectory = 'Z:\\AIOS\\06_ASSISTANTS\\02_AGENTS';
@@ -516,6 +532,28 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/coherence-doctorale.js') {
     res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'});
     return fs.createReadStream(path.join(PUBLIC, 'coherence-doctorale.js')).pipe(res);
+  }  if (req.method === 'GET' && url.pathname === '/analyse-doctorale.css') {
+    res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
+    return fs.createReadStream(path.join(PUBLIC, 'analyse-doctorale.css')).pipe(res);
+  }
+  if (req.method === 'GET' && url.pathname === '/analyse-doctorale.js') {
+    res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
+    return fs.createReadStream(path.join(PUBLIC, 'analyse-doctorale.js')).pipe(res);
+  }
+  if (req.method === 'GET' && url.pathname === '/laboratoire-modeles.js') { res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'laboratoire-modeles.js')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/robustesse-detecteurs.js') { res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); return fs.createReadStream(path.join(PUBLIC, 'robustesse-detecteurs.js')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/robustesse-detecteurs.css') { res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); return fs.createReadStream(path.join(PUBLIC, 'robustesse-detecteurs.css')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/plan-these.css') { res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'plan-these.css')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/plan-these.js') { res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'plan-these.js')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/validation-editoriale.css') { res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); return fs.createReadStream(path.join(PUBLIC, 'validation-editoriale.css')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/validation-editoriale.js') { res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); return fs.createReadStream(path.join(PUBLIC, 'validation-editoriale.js')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/labo-doctoral.css') {
+    res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
+    return fs.createReadStream(path.join(PUBLIC, 'labo-doctoral.css')).pipe(res);
+  }
+  if (req.method === 'GET' && url.pathname === '/labo-doctoral.js') {
+    res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
+    return fs.createReadStream(path.join(PUBLIC, 'labo-doctoral.js')).pipe(res);
   }
   if (req.method === 'GET' && ['/podcasts','/podcast-lab','/podcasts.html'].includes(url.pathname)) {
     if (!trustedPodcastRequest(req)) return reply(res, 403, {error:'accès Podcast Lab réservé au PC local et aux identités Tailscale'});
@@ -558,6 +596,11 @@ const server = http.createServer(async (req, res) => {
     if (!trustedPodcastRequest(req,{mutation:true})) return reply(res, 403, {error:'accès refusé'});
     try { const input=await readJson(req); return reply(res, 202, {success:true,episode:podcastManager.retryAudit(input.id,input)}); }
     catch (error) { return reply(res, 400, {success:false,error:`nouvel audit impossible (${error.message})`}); }
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/podcasts/retry-script' || url.pathname === '/voice-api/podcasts/retry-script')) {
+    if (!trustedPodcastRequest(req,{mutation:true})) return reply(res, 403, {error:'accès refusé'});
+    try { const input=await readJson(req); return reply(res, 202, {success:true,episode:podcastManager.retryScript(input.id)}); }
+    catch (error) { return reply(res, 400, {success:false,error:`réécriture impossible (${error.message})`}); }
   }
   if (req.method === 'POST' && (url.pathname === '/api/podcasts/approve-audio' || url.pathname === '/voice-api/podcasts/approve-audio')) {
     if (!trustedPodcastRequest(req,{mutation:true})) return reply(res, 403, {error:'accès refusé'});
@@ -659,6 +702,10 @@ const server = http.createServer(async (req, res) => {
     if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès de synchronisation réservé au PC local et aux identités Tailscale'});
     res.writeHead(200,podcastPageHeaders()); return fs.createReadStream(path.join(PUBLIC,'synchronisation.html')).pipe(res);
   }
+  if (req.method === 'GET' && (url.pathname === '/decisions-doctorales' || url.pathname === '/decisions-doctorales.html')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès privé requis'});res.writeHead(200,podcastPageHeaders());return fs.createReadStream(path.join(PUBLIC,'decisions-doctorales.html')).pipe(res); }
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-decisions' || url.pathname === '/voice-api/doctoral-decisions')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,listDoctoralDecisions({status:url.searchParams.get('status')||'',kind:url.searchParams.get('kind')||'',includeAudit:url.searchParams.get('audit')==='1'}))}catch(error){return reply(res,500,{error:'registre indisponible ('+error.message+')'})} }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-decisions' || url.pathname === '/voice-api/doctoral-decisions')) { if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,201,{success:true,decision:createDoctoralDecision(await readJson(req))})}catch(error){return reply(res,400,{error:'décision refusée ('+error.message+')'})} }
+  if (req.method === 'PATCH' && (url.pathname === '/api/doctoral-decisions' || url.pathname === '/voice-api/doctoral-decisions')) { if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,{success:true,decision:updateDoctoralDecision(await readJson(req))})}catch(error){return reply(res,400,{error:'mise à jour refusée ('+error.message+')'})} }
   if (req.method === 'GET' && (url.pathname === '/coherence-doctorale' || url.pathname === '/coherence-doctorale.html')) {
     if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès doctoral réservé au PC local et aux identités Tailscale'});
     res.writeHead(200,podcastPageHeaders()); return fs.createReadStream(path.join(PUBLIC,'coherence-doctorale.html')).pipe(res);
@@ -670,11 +717,108 @@ const server = http.createServer(async (req, res) => {
         linkProvider:getThesisLinkState,
         claimProvider:getClaimRegistryState,
         evidenceProvider:getEvidenceWorkshopState,
-        coverageProvider:getManuscriptCoverageState
+        coverageProvider:getManuscriptCoverageState,
+        manuscriptProvider:getManuscriptState,
+        chapterProvider:getManuscriptChapter
       }));
     } catch(error) { return reply(res,500,{error:'matrice doctorale indisponible ('+error.message+')'}); }
   }
-  if (req.method === 'GET' && (url.pathname === '/api/mobile-sync/catalog' || url.pathname === '/voice-api/mobile-sync/catalog')) {
+  if (req.method === 'GET' && ['/analyse-doctorale','/analyse-doctorale.html','/atelier-reel','/atelier-doctoral'].includes(url.pathname)) {
+    if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès doctoral réservé au PC local et aux identités Tailscale'});
+    res.writeHead(200,podcastPageHeaders()); return fs.createReadStream(path.join(PUBLIC,'analyse-doctorale.html')).pipe(res);
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-analysis' || url.pathname === '/voice-api/doctoral-analysis')) {
+    if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès refusé'});
+    try { const id=url.searchParams.get('id'); return reply(res,200,id?getDoctoralAnalysis(id):listDoctoralAnalyses()); }
+    catch(error){return reply(res,404,{error:'analyse indisponible ('+error.message+')'});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-analysis' || url.pathname === '/voice-api/doctoral-analysis')) {
+    if (!trustedPodcastRequest(req,{mutation:true})) return reply(res,403,{error:'accès refusé'});
+    try {
+      const input=await readJson(req); const source_paths=[];
+      for(const id of Array.isArray(input.document_ids)?input.document_ids:[]) source_paths.push(resolveLibraryFile(id).fullPath);
+      const analysis=await runDoctoralAnalysis({...input,source_paths},{chat:doctoralAnalysisChat,endpoint:OLLAMA});
+      return reply(res,201,{success:true,analysis});
+    } catch(error){return reply(res,400,{success:false,error:'analyse impossible ('+error.message+')'});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-analysis/write' || url.pathname === '/voice-api/doctoral-analysis/write')) {
+    if (!trustedPodcastRequest(req,{mutation:true})) return reply(res,403,{error:'accès refusé'});
+    try { const proposal=await generateDoctoralWritingProposal(await readJson(req),{chat:doctoralAnalysisChat}); return reply(res,201,{success:true,proposal}); }
+    catch(error){return reply(res,400,{success:false,error:'proposition impossible ('+error.message+')'});}
+  }
+  if (req.method === 'GET' && (url.pathname === '/plan-these' || url.pathname === '/plan-these.html')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès privé requis'});res.writeHead(200,podcastPageHeaders());return fs.createReadStream(path.join(PUBLIC,'plan-these.html')).pipe(res); }
+  if (req.method === 'GET' && (url.pathname === '/labo-doctoral' || url.pathname === '/labo-doctoral.html')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès privé requis'});res.writeHead(200,podcastPageHeaders());return fs.createReadStream(path.join(PUBLIC,'labo-doctoral.html')).pipe(res);
+  }
+  if (req.method === 'GET' && (url.pathname === '/validation-editoriale' || url.pathname === '/validation-editoriale.html')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès privé requis'});res.writeHead(200,podcastPageHeaders());return fs.createReadStream(path.join(PUBLIC,'validation-editoriale.html')).pipe(res); }
+  if (req.method === 'GET' && (url.pathname === '/api/editorial-review' || url.pathname === '/voice-api/editorial-review')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,getEditorialReviewState(url.searchParams.get('run')||''))}catch(error){return reply(res,404,{error:'atelier indisponible ('+error.message+')'})} }
+  if (req.method === 'GET' && (url.pathname === '/api/editorial-review/outline' || url.pathname === '/voice-api/editorial-review/outline')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,{outline:getEditorialOutline()})}catch(error){return reply(res,500,{error:'plan indisponible ('+error.message+')'})} }
+  if (req.method === 'POST' && (url.pathname === '/api/editorial-review/decision' || url.pathname === '/voice-api/editorial-review/decision')) { if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,{success:true,decision:decideEditorialParagraph(await readJson(req))})}catch(error){return reply(res,400,{error:'décision refusée ('+error.message+')'})} }
+  if (req.method === 'POST' && (url.pathname === '/api/editorial-review/insert' || url.pathname === '/voice-api/editorial-review/insert')) { if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,{success:true,...insertEditorialParagraph(await readJson(req))})}catch(error){return reply(res,400,{error:'insertion refusée ('+error.message+')'})} }
+  if (req.method === 'POST' && (url.pathname === '/api/editorial-review/undo' || url.pathname === '/voice-api/editorial-review/undo')) { if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,{success:true,...undoEditorialInsertion(await readJson(req))})}catch(error){return reply(res,400,{error:'annulation refusée ('+error.message+')'})} }
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-sandbox' || url.pathname === '/voice-api/doctoral-sandbox')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const runId=url.searchParams.get('id');return reply(res,200,runId?getDoctoralSandboxRun(runId):listDoctoralSandboxRuns());}catch(error){return reply(res,404,{error:'session indisponible ('+error.message+')'});}
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-sandbox/document' || url.pathname === '/voice-api/doctoral-sandbox/document')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const requested=url.searchParams.get('format'),format=['json','docx'].includes(requested)?requested:'md',runId=url.searchParams.get('id'),file=resolveDoctoralSandboxDocument(runId,{format});const contentType=format==='json'?'application/json; charset=utf-8':format==='docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'text/markdown; charset=utf-8';res.writeHead(200,{'content-type':contentType,'content-disposition':`attachment; filename="${runId}.${format}"`,'cache-control':'no-store'});return fs.createReadStream(file).pipe(res);}catch(error){return reply(res,404,{error:'document indisponible ('+error.message+')'});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-sandbox/settings' || url.pathname === '/voice-api/doctoral-sandbox/settings')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,{success:true,settings:updateDoctoralSandboxSettings(await readJson(req))});}catch(error){return reply(res,400,{success:false,error:'réglages refusés ('+error.message+')'});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-sandbox/run' || url.pathname === '/voice-api/doctoral-sandbox/run')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{const input=await readJson(req),source_paths=[];for(const id of Array.isArray(input.document_ids)?input.document_ids:[])source_paths.push(resolveLibraryFile(id).fullPath);const job=queueDoctoralSandboxRun({...input,source_paths},{chat:doctoralAnalysisChat,endpoint:OLLAMA});return reply(res,job.accepted?202:409,{success:job.accepted,job});}catch(error){return reply(res,400,{success:false,error:'laboratoire indisponible ('+error.message+')'});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-sandbox/stop' || url.pathname === '/voice-api/doctoral-sandbox/stop')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{const input=await readJson(req);return reply(res,202,stopDoctoralSandboxRun(input.id));}catch(error){return reply(res,400,{success:false,error:'arrêt impossible ('+error.message+')'});}
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-long-project' || url.pathname === '/voice-api/doctoral-long-project')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const id=url.searchParams.get('id');return reply(res,200,id?getLongProject(id):listLongProjects())}catch(error){return reply(res,404,{error:'projet long indisponible ('+error.message+')'})}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-long-project/run' || url.pathname === '/voice-api/doctoral-long-project/run')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{const input=await readJson(req),source_paths=[];for(const id of Array.isArray(input.document_ids)?input.document_ids:[])source_paths.push(resolveLibraryFile(id).fullPath);const project=await createLongProject({...input,source_paths},{chat:doctoralAnalysisChat,endpoint:OLLAMA});return reply(res,202,{success:true,project})}catch(error){return reply(res,400,{success:false,error:'projet long impossible ('+error.message+')'})}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-long-project/replan' || url.pathname === '/voice-api/doctoral-long-project/replan')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{const input=await readJson(req),project=await replanLongProject(input.id,{chat:doctoralAnalysisChat,endpoint:OLLAMA});return reply(res,200,{success:true,project})}catch(error){return reply(res,400,{success:false,error:'replanification impossible ('+error.message+')'})}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-long-project/resume' || url.pathname === '/voice-api/doctoral-long-project/resume')) {if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{const input=await readJson(req),project=resumeLongProject(input.id);return reply(res,200,{success:true,project,outline:getLongProjectOutline(project.id)})}catch(error){return reply(res,400,{success:false,error:'reprise impossible ('+error.message+')'})}}
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-long-project/contribution' || url.pathname === '/voice-api/doctoral-long-project/contribution')) {if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{const result=addLongProjectContribution(await readJson(req));return reply(res,201,{success:true,...result})}catch(error){return reply(res,400,{success:false,error:'apport refusé ('+error.message+')'})}}
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-long-project/outline' || url.pathname === '/voice-api/doctoral-long-project/outline')) {if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,getLongProjectOutline(url.searchParams.get('id')))}catch(error){return reply(res,404,{error:'plan indisponible ('+error.message+')'})}}
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-long-project/document' || url.pathname === '/voice-api/doctoral-long-project/document')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const requested=url.searchParams.get('format'),format=['json','docx'].includes(requested)?requested:'md',id=url.searchParams.get('id'),file=resolveLongProjectDocument(id,{format});const contentType=format==='json'?'application/json; charset=utf-8':format==='docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'text/markdown; charset=utf-8';res.writeHead(200,{'content-type':contentType,'content-disposition':`attachment; filename="${id}.${format}"`,'cache-control':'no-store'});return fs.createReadStream(file).pipe(res)}catch(error){return reply(res,404,{error:'document long indisponible ('+error.message+')'})}
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-manuscript-coherence' || url.pathname === '/voice-api/doctoral-manuscript-coherence')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const id=url.searchParams.get('id');return reply(res,200,id?getCoherenceReport(id):listCoherenceReports())}catch(error){return reply(res,404,{error:'rapport de cohérence indisponible ('+error.message+')'})}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/doctoral-manuscript-coherence/run' || url.pathname === '/voice-api/doctoral-manuscript-coherence/run')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{const report=await runCoherenceAudit(await readJson(req),{chat:doctoralAnalysisChat});return reply(res,201,{success:true,report})}catch(error){return reply(res,400,{success:false,error:'audit de cohérence impossible ('+error.message+')'})}
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/doctoral-manuscript-coherence/document' || url.pathname === '/voice-api/doctoral-manuscript-coherence/document')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const id=url.searchParams.get('id'),file=resolveCoherenceReport(id);res.writeHead(200,{'content-type':'text/markdown; charset=utf-8','content-disposition':`attachment; filename="${id}.md"`,'cache-control':'no-store'});return fs.createReadStream(file).pipe(res)}catch(error){return reply(res,404,{error:'rapport de cohérence absent ('+error.message+')'})}
+  }
+  if (req.method === 'GET' && (url.pathname === '/conseil-modeles' || url.pathname === '/conseil-modeles.html')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès privé requis'});res.writeHead(200,podcastPageHeaders());return fs.createReadStream(path.join(PUBLIC,'conseil-modeles.html')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/conseil-modeles.js') { res.writeHead(200,{'content-type':'application/javascript; charset=utf-8','cache-control':'no-store'});return fs.createReadStream(path.join(PUBLIC,'conseil-modeles.js')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/conseil-modeles.css') { res.writeHead(200,{'content-type':'text/css; charset=utf-8','cache-control':'no-store'});return fs.createReadStream(path.join(PUBLIC,'conseil-modeles.css')).pipe(res); }
+  if (req.method === 'GET' && (url.pathname === '/api/model-council' || url.pathname === '/voice-api/model-council')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const id=url.searchParams.get('id');return reply(res,200,id?getDoctoralModelCouncil(id):listDoctoralModelCouncils())}catch(error){return reply(res,404,{error:'conseil indisponible ('+error.message+')'})} }
+  if (req.method === 'GET' && (url.pathname === '/api/model-council/document' || url.pathname === '/voice-api/model-council/document')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const id=url.searchParams.get('id'),file=resolveDoctoralModelCouncilDocument(id);res.writeHead(200,{'content-type':'text/markdown; charset=utf-8','content-disposition':`attachment; filename="${id}.md"`,'cache-control':'no-store'});return fs.createReadStream(file).pipe(res)}catch(error){return reply(res,404,{error:'rapport absent ('+error.message+')'})} }
+  if (req.method === 'POST' && (url.pathname === '/api/model-council/run' || url.pathname === '/voice-api/model-council/run')) { if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{const input=await readJson(req),source_paths=[];for(const id of Array.isArray(input.document_ids)?input.document_ids:[])source_paths.push(resolveLibraryFile(id).fullPath);const job=queueDoctoralModelCouncil({...input,source_paths},{endpoint:OLLAMA});return reply(res,job.accepted?202:409,{success:job.accepted,job})}catch(error){return reply(res,400,{success:false,error:'conseil impossible ('+error.message+')'})} }  if (req.method === 'GET' && (url.pathname === '/laboratoire-modeles' || url.pathname === '/laboratoire-modeles.html')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès privé requis'});res.writeHead(200,podcastPageHeaders());return fs.createReadStream(path.join(PUBLIC,'laboratoire-modeles.html')).pipe(res);
+  }
+  if (req.method === 'GET' && (url.pathname === '/robustesse-detecteurs' || url.pathname === '/robustesse-detecteurs.html')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès privé requis'});res.writeHead(200,podcastPageHeaders());return fs.createReadStream(path.join(PUBLIC,'robustesse-detecteurs.html')).pipe(res);
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/robustness-lab' || url.pathname === '/voice-api/robustness-lab')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});return reply(res,200,{...robustnessLab.config(),reports:robustnessLab.list()});
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/robustness-lab' || url.pathname === '/voice-api/robustness-lab')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,201,{success:true,report:robustnessLab.analyze(await readJson(req))})}catch(error){return reply(res,400,{success:false,error:'analyse défensive refusée ('+error.message+')'})}
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/model-lab' || url.pathname === '/voice-api/model-lab')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});return reply(res,200,listModelBenchmarks());
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/model-lab/run' || url.pathname === '/voice-api/model-lab/run')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});
+    try{const input=await readJson(req);const resolved=resolveLibraryFile(input.document_id);const benchmark=await runModelBenchmark({...input,source_paths:[resolved.fullPath]},{chat:modelLabChat,endpoint:OLLAMA});return reply(res,201,{success:true,benchmark});}catch(error){return reply(res,400,{success:false,error:'comparaison impossible ('+error.message+')'});}
+  }  if (req.method === 'GET' && (url.pathname === '/api/mobile-sync/catalog' || url.pathname === '/voice-api/mobile-sync/catalog')) {
     if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès refusé'});
     try { return reply(res,200,mobileSyncManager.catalog({query:url.searchParams.get('query')||'',limit:url.searchParams.get('limit')||1000})); }
     catch(error){return reply(res,500,{error:'catalogue de synchronisation indisponible ('+error.message+')'});}
@@ -724,7 +868,17 @@ const server = http.createServer(async (req, res) => {
     try { return reply(res,200,restoreClaim(await readJson(req))); }
     catch(error){return reply(res,400,{success:false,error:'restauration refusée ('+error.message+')'});}
   }
-  if (req.method === 'GET' && (url.pathname === '/controle' || url.pathname === '/controle.html')) {
+  if (req.method === 'GET' && (url.pathname === '/qualite' || url.pathname === '/qualite.html')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès privé requis'});res.writeHead(200,podcastPageHeaders());return fs.createReadStream(path.join(PUBLIC,'qualite.html')).pipe(res);
+  }
+  if (req.method === 'GET' && url.pathname === '/qualite.js') { res.writeHead(200,{'content-type':'application/javascript; charset=utf-8','cache-control':'no-store'});return fs.createReadStream(path.join(PUBLIC,'qualite.js')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/qualite.css') { res.writeHead(200,{'content-type':'text/css; charset=utf-8','cache-control':'no-store'});return fs.createReadStream(path.join(PUBLIC,'qualite.css')).pipe(res); }
+  if (req.method === 'GET' && (url.pathname === '/api/quality-center' || url.pathname === '/voice-api/quality-center')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{return reply(res,200,await buildQualityCenterState({reviewProvider:()=>buildScientificReviewQueue({podcastProvider:()=>podcastManager.list()})}));}catch(error){return reply(res,500,{error:'centre de qualité indisponible ('+error.message+')'});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/quality-center/action' || url.pathname === '/voice-api/quality-center/action')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{const input=await readJson(req);if(input.action==='queue_reports'){const result=queuePendingReports({limit:3});return reply(res,200,{success:true,result,message:'Rapports documentaires relancés localement.'})}if(input.action==='queue_rag'){const result=queuePendingRagIndexes({limit:2});return reply(res,200,{success:true,result,message:'Indexation documentaire relancée localement.'})}return reply(res,400,{success:false,error:'action non autorisée'});}catch(error){return reply(res,400,{success:false,error:'relance impossible ('+error.message+')'});}
+  }  if (req.method === 'GET' && (url.pathname === '/controle' || url.pathname === '/controle.html')) {
     res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store'}); return fs.createReadStream(path.join(PUBLIC,'controle.html')).pipe(res);
   }
   if (req.method === 'GET' && (url.pathname === '/api/control-center' || url.pathname === '/voice-api/control-center')) {
@@ -737,6 +891,61 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && (url.pathname === '/manuscrit' || url.pathname === '/manuscrit.html')) {
     res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'manuscrit.html')).pipe(res);
   }
+  if (req.method === 'GET' && (url.pathname === '/api/thesis-outline/content' || url.pathname === '/voice-api/thesis-outline/content')) {
+    if (!trustedPodcastRequest(req)) return reply(res, 403, {error:'accès refusé'});
+    try {
+      const origin = String(url.searchParams.get('origin') || '');
+      const rawId = String(url.searchParams.get('id') || '');
+      if (origin === 'MANUSCRIPT') {
+        const id = rawId.replace(/^manuscript:/, '');
+        const chapter = getManuscriptChapter(id);
+        return reply(res, 200, {origin, title:chapter.title, status:'MANUSCRIPT', words:chapter.words || 0, content:chapter.content || '', href:'/manuscrit?chapter=' + encodeURIComponent(id)});
+      }
+      if (origin !== 'MIRROR_PLAN') throw new Error('origine non lisible');
+      const projects = listLongProjects();
+      const active = projects.projects?.find(item => item.status === 'RUNNING') || projects.projects?.[0];
+      if (!active) throw new Error('aucun projet Miroir');
+      const project = getLongProject(active.id);
+      const id = rawId.replace(/^mirror:/, '');
+      let sectionIndex = 0;
+      let unitIndex = 0;
+      let match = id.match(/^section-(\d+)$/);
+      if (match) sectionIndex = Number(match[1]);
+      else {
+        match = id.match(/^(?:unit-)?(\d+)[.-](\d+)/);
+        if (match) { sectionIndex = Number(match[1]); unitIndex = Number(match[2]); }
+      }
+      const section = project.sections?.find(item => Number(item.index) === sectionIndex);
+      if (!section) throw new Error('partie Miroir introuvable');
+      let content = '';
+      let title = section.title;
+      let status = section.status;
+      let words = section.actual_words || 0;
+      if (unitIndex) {
+        const unit = section.subsections?.find(item => Number(item.index) === unitIndex);
+        if (!unit) throw new Error('sous-partie Miroir introuvable');
+        title = unit.title; status = unit.status; words = unit.actual_words || 0;
+        if (unit.child_run_id) {
+          const run = getDoctoralSandboxRun(unit.child_run_id);
+          content = run?.writing?.draft_markdown || run?.writing?.draft || run?.partial_writing?.sections?.map(item => item.draft_markdown || '').join('\n\n') || '';
+        }
+      } else {
+        content = section.resume_context || '';
+        if (!content) {
+          for (const unit of section.subsections || []) {
+            if (!unit.child_run_id) continue;
+            const run = getDoctoralSandboxRun(unit.child_run_id);
+            content += '\n\n' + (run?.writing?.draft_markdown || run?.writing?.draft || '');
+          }
+        }
+      }
+      return reply(res, 200, {origin, title, status, words, content:content.trim(), href:'/labo-doctoral', warning:'Brouillon expérimental isolé : ne fait pas partie du manuscrit réel.'});
+    } catch (error) {
+      return reply(res, 404, {error:'texte indisponible (' + error.message + ')'});
+    }
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/thesis-outline' || url.pathname === '/voice-api/thesis-outline')) { if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const manuscript=getManuscriptState(),projects=listLongProjects(),active=projects.projects?.find(item=>item.status==='RUNNING')||projects.projects?.[0],mirrorOutline=active?getLongProjectOutline(active.id):null;return reply(res,200,thesisOutlineStudio.build({manuscript,projects,mirrorOutline,coverage:getManuscriptCoverageState(),claims:getClaimRegistryState()}))}catch(error){return reply(res,500,{error:'plan indisponible ('+error.message+')'})} }
+  if (req.method === 'POST' && (url.pathname === '/api/thesis-outline' || url.pathname === '/voice-api/thesis-outline')) { if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{thesisOutlineStudio.mutate(await readJson(req));const manuscript=getManuscriptState(),projects=listLongProjects(),active=projects.projects?.find(item=>item.status==='RUNNING')||projects.projects?.[0],mirrorOutline=active?getLongProjectOutline(active.id):null;return reply(res,200,{success:true,state:thesisOutlineStudio.build({manuscript,projects,mirrorOutline,coverage:getManuscriptCoverageState(),claims:getClaimRegistryState()})})}catch(error){return reply(res,400,{success:false,error:'modification refusée ('+error.message+')'})} }
   if (req.method === 'GET' && (url.pathname === '/api/manuscript' || url.pathname === '/voice-api/manuscript')) {
     try { return reply(res, 200, getManuscriptState()); }
     catch (error) { return reply(res, 500, {error: 'manuscrit indisponible (' + error.message + ')'}); }
@@ -831,6 +1040,9 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && (url.pathname === '/bibliotheque' || url.pathname === '/bibliotheque.html')) {
     res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'bibliotheque.html')).pipe(res);
   }
+  if (req.method === 'GET' && (url.pathname === '/zotero' || url.pathname === '/zotero.html')) {
+    res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'zotero.html')).pipe(res);
+  }
   if (req.method === 'GET' && (url.pathname === '/pilotage' || url.pathname === '/pilotage.html')) {
     res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'pilotage.html')).pipe(res);
   }
@@ -870,9 +1082,27 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJson(req); const articles = Array.isArray(body.articles) ? body.articles : (Array.isArray(body) ? body : []);
       const pilotage = addArticles(articles, 'weekly_watch');
-      const protectedReferences = articles.filter(article => article?.access_status === 'university_required' || article?.access_required === true || article?.paywalled === true);
-      const library = protectedReferences.length ? upsertLibraryReferences(protectedReferences, {origin:'weekly_watch'}) : {success:true,added:0,updated:0,ignored:0};
-      return reply(res, 200, {...pilotage, library_references:library});
+      const relevant = articles.filter(article => article && typeof article === 'object' && (article.title || article.doi || article.url));
+      const library = relevant.length ? upsertLibraryReferences(relevant, {origin:'weekly_watch'}) : {success:true,added:0,updated:0,ignored:0};
+      const acquisition = await acquireWatchDocuments(relevant);
+      const acquiredItems = acquisition.items.map(item => ({
+        ...item,
+        library_id:item.downloaded && item.path ? libraryIdForPath(item.path) : '',
+        local_path:item.downloaded ? item.path : ''
+      }));
+      const pilotageAcquisition = applyArticleAcquisitions(acquiredItems);
+      if (acquiredItems.length) upsertLibraryReferences(acquiredItems, {origin:'weekly_watch'});
+      if (acquisition.downloaded) {
+        queuePendingReports();
+        queuePendingRagIndexes();
+      }
+      return reply(res, 200, {
+        ...pilotage,
+        library_references:library,
+        acquisitions:{...acquisition,items:acquiredItems},
+        pilotage_acquisition:pilotageAcquisition,
+        policy:{open_access_direct_pdf_only:true,paywall_bypass:false,human_validation_required:true}
+      });
     }
     catch (error) { return reply(res, 400, {error: `veille refusee (${error.message})`}); }
   }
@@ -1036,17 +1266,69 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'POST' && (url.pathname === '/api/library/classify' || url.pathname === '/voice-api/library/classify')) {
     try {
-      const input = await readJson(req); resolveLibraryFile(input.id);
-      return reply(res, 200, classifyLibraryDocument(input));
+      const input = await readJson(req); const resolved=resolveLibraryFile(input.id);
+      const classification=classifyLibraryDocument(input);
+      let reading_sync=null;
+      if (classification.section === 'reading') {
+        const file=listLibrary().files.find(item=>item.id===input.id);
+        const article={
+          title:file?.name || resolved.name, doi:file?.doi || '', url:file?.external_url || '',
+          source_type:'library_document', source_origin:'library', evidence_status:file?.status || 'UNVERIFIED',
+          access_status:file?.access_status || 'metadata_only', priority:classification.priority || 'medium',
+          thesis_interest:file?.thesis_interest || '', linked_hypotheses:file?.linked_hypotheses || [],
+          linked_concepts:file?.linked_concepts || [], tags:file?.tags || []
+        };
+        const added=addArticles(article,'library');
+        const acquired=applyArticleAcquisitions([{
+          key:articleKeyFor(article),downloaded:true,path:resolved.fullPath,library_id:input.id,
+          access_status:article.access_status,priority:article.priority,download_status:'available',
+          download_note:'Document local ajouté à la liste de lecture depuis la bibliothèque.'
+        }]);
+        reading_sync={success:true,added,acquired};
+      }
+      return reply(res, 200, {...classification,reading_sync});
     } catch (error) { return reply(res, 400, {error: `classement refuse (${error.message})`}); }
   }
   if (req.method === 'GET' && (url.pathname === '/api/library' || url.pathname === '/voice-api/library')) {
     try { return reply(res, 200, listLibrary()); }
     catch (error) { return reply(res, 500, {error: `bibliothèque indisponible (${error.message})`}); }
   }
+  if (req.method === 'GET' && (url.pathname === '/api/zotero/status' || url.pathname === '/voice-api/zotero/status')) {
+    try {
+      const status=fs.existsSync(ZOTERO_STATUS_PATH)?JSON.parse(fs.readFileSync(ZOTERO_STATUS_PATH,'utf8').replace(/^\uFEFF/,'')):{success:false,error:'Aucune synchronisation enregistrée.'};
+      const annotations=fs.existsSync(ZOTERO_ANNOTATIONS_PATH)?JSON.parse(fs.readFileSync(ZOTERO_ANNOTATIONS_PATH,'utf8').replace(/^\uFEFF/,'')):{annotations:[]};
+      return reply(res,200,{...status,sync_pending:fs.existsSync(ZOTERO_SYNC_REQUEST),annotation_count:Array.isArray(annotations.annotations)?annotations.annotations.length:0});
+    } catch(error){return reply(res,500,{success:false,error:`État Zotero indisponible (${error.message})`});}
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/zotero/annotations' || url.pathname === '/voice-api/zotero/annotations')) {
+    try {
+      const manifest=fs.existsSync(ZOTERO_ANNOTATIONS_PATH)?JSON.parse(fs.readFileSync(ZOTERO_ANNOTATIONS_PATH,'utf8').replace(/^\uFEFF/,'')):{version:1,documents:[],annotations:[]};
+      return reply(res,200,{success:true,generated_at:manifest.generated_at||null,documents:Array.isArray(manifest.documents)?manifest.documents.map(item=>({...item,path:undefined,library_id:item.path?libraryIdForPath(item.path):''})):[],annotations:Array.isArray(manifest.annotations)?manifest.annotations:[]});
+    } catch(error){return reply(res,500,{success:false,error:`Annotations Zotero indisponibles (${error.message})`});}
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/zotero/reading-notes' || url.pathname === '/voice-api/zotero/reading-notes')) {
+    try{return reply(res,200,{success:true,...listZoteroReadingNotes()});}catch(error){return reply(res,500,{success:false,error:error.message});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/zotero/reading-note' || url.pathname === '/voice-api/zotero/reading-note')) {
+    try{return reply(res,201,createZoteroReadingNote(await readJson(req)));}catch(error){return reply(res,400,{success:false,error:error.message});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/zotero/sync' || url.pathname === '/voice-api/zotero/sync')) {
+    try {
+      fs.mkdirSync(path.dirname(ZOTERO_SYNC_REQUEST),{recursive:true});fs.writeFileSync(ZOTERO_SYNC_REQUEST,JSON.stringify({requested_at:new Date().toISOString(),source:'bibliotheque'},null,2),'utf8');
+      return reply(res,202,{success:true,started:true,message:'Synchronisation Zotero demandée à la session utilisateur.'});
+    } catch(error){return reply(res,500,{success:false,error:`Synchronisation impossible (${error.message})`});}
+  }
   if (req.method === 'GET' && (url.pathname === '/api/library/rag-status' || url.pathname === '/voice-api/library/rag-status')) {
     try { return reply(res, 200, getLibraryRagStatus()); }
     catch (error) { return reply(res, 500, {error:`index RAG indisponible (${error.message})`}); }
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/library/analyze' || url.pathname === '/voice-api/library/analyze')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{success:false,error:'accès refusé'});
+    try {
+      const input=await readJson(req); const document=resolveLibraryFile(input.id);
+      const request=requestDocumentReport(document.fullPath); const queue=queuePendingReports({limit:1});
+      return reply(res,202,{success:true,request,queue,message:request.running?'Analyse déjà en cours.':queue.launched?'Analyse documentaire lancée.':'Analyse placée dans la file sécurisée.'});
+    } catch(error){return reply(res,400,{success:false,error:'analyse impossible ('+error.message+')'});}
   }
   if (req.method === 'GET' && (url.pathname === '/api/library/report' || url.pathname === '/voice-api/library/report')) {
     try {
@@ -1054,6 +1336,11 @@ const server = http.createServer(async (req, res) => {
       report.source_library_id = libraryIdForPath(report.source?.path || '');
       return reply(res, 200, report);
     } catch (error) { return reply(res, 404, {error: 'rapport indisponible (' + error.message + ')'}); }
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/library/report/human-verify' || url.pathname === '/voice-api/library/report/human-verify')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});
+    try { const input=await readJson(req); return reply(res,200,{success:true,report:setHumanDocumentVerification(input.id,input)}); }
+    catch(error){return reply(res,400,{success:false,error:error.message});}
   }
   if (req.method === 'GET' && (url.pathname === '/api/connectors' || url.pathname === '/voice-api/connectors')) {
     try { return reply(res, 200, JSON.parse(fs.readFileSync(CONNECTOR_POLICY, 'utf8'))); }
@@ -1084,6 +1371,14 @@ const server = http.createServer(async (req, res) => {
       });
       return fs.createReadStream(document.fullPath).pipe(res);
     } catch (error) { return reply(res, 404, {error: error.message}); }
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/library/reference-upload' || url.pathname === '/voice-api/library/reference-upload')) {
+    try {
+      const bytes=await readBinary(req,50*1024*1024);
+      const result=attachLibraryReferenceUpload({referenceId:String(req.headers['x-reference-id']||''),bytes,filename:decodeURIComponent(String(req.headers['x-file-name']||'')),confirmation:String(req.headers['x-confidentiality-confirmation']||'')});
+      const queue=queuePendingReports({limit:1});
+      return reply(res,201,{success:true,...result,queue,message:result.deduplicated?'Référence rattachée au fichier existant, sans doublon.':'PDF rattaché à la référence et placé en analyse.'});
+    } catch(error){return reply(res,400,{success:false,error:error.message});}
   }
   if (req.method === 'POST' && (url.pathname === '/api/library/upload' || url.pathname === '/voice-api/library/upload')) {
     try {
@@ -1188,4 +1483,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`AIOS Voice Console : http://127.0.0.1:${PORT}`);
   startDocumentReportWatcher();
+  startDoctoralSandboxAutomation({chat:doctoralAnalysisChat,endpoint:OLLAMA});
+  startLongProjectAutomation({sandboxDependencies:{chat:doctoralAnalysisChat,endpoint:OLLAMA}});
 });

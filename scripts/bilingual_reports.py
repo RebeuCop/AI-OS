@@ -62,7 +62,8 @@ def _call_model(content, model=DEFAULT_MODEL, ollama=DEFAULT_OLLAMA):
         "stream": False,
         "format": "json",
         "think": False,
-        "options": {"temperature": 0.0, "num_predict": 4200},
+        "keep_alive": 0,
+        "options": {"temperature": 0.0, "num_predict": 3000, "num_ctx": 8192},
         "messages": [
             {"role": "system", "content": "Faithful French-English scientific translation. Never invent information."},
             {"role": "user", "content": prompt},

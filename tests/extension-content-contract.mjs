@@ -6,7 +6,7 @@ const voice = fs.readFileSync(`${root}\\06_ASSISTANTS\\07_TOOLS\\aios_gateway\\s
 const ui = fs.readFileSync(`${root}\\06_ASSISTANTS\\07_TOOLS\\aios_gateway\\voice-console\\index.html`, 'utf8');
 const graph = fs.readFileSync(`${root}\\06_ASSISTANTS\\07_TOOLS\\aios_gateway\\design\\claude-proposals\\propositions-accueil\\reseau-3d-webgl-v2-avec-repli.html`, 'utf8');
 
-for (const id of ['question:central','hypothesis:h1','hypothesis:h2','hypothesis:h3','hypothesis:h4','theory:activity','method:interviews','posture:practitioner']) {
+for (const id of ['question:central','hypothesis:h1','hypothesis:h2','hypothesis:h3','hypothesis:h4','theory:uses','theory:childhood','theory:families','actor:teachers','actor:parents','actor:pupils','method:multisite','method:longitudinal','posture:practitioner']) {
   assert.ok(voice.includes(`id:'${id}'`), `nœud doctoral absent : ${id}`);
 }
 assert.ok(ui.includes('id="englishDiagnostic"'), 'bouton de diagnostic anglais absent');

@@ -22,7 +22,10 @@ assert.match(universe, /href="\/archives"/, 'archives absentes de l’univers');
 
 assert.match(server, /\/voice-api\/universe-graph/, 'API du graphe sans espace Tailscale isolé');
 assert.match(server, /\/voice-api\/node-detail/, 'API des fiches de nœud absente');
-assert.match(server, /'author:rabardel'/, 'synthèse Rabardel absente');
+assert.match(server, /'author:akrich'/, 'auteur Akrich absent du réseau V4');
+assert.match(server, /'actor:parents'/, 'public parents absent du réseau V4');
+assert.match(server, /'actor:pupils'/, 'public élèves absent du réseau V4');
+assert.doesNotMatch(server, /'author:rabardel'/, 'Rabardel ne doit plus être un nœud central statique de la V4');
 assert.match(server, /\/voice-api\/transcribe/, 'API vocale sans route de transcription isolée');
 assert.match(server, /replace\(\/\^\\\/voice-api/, 'alias voice-api vers les routes locales absent');
 assert.match(consolePage, /routeProject=location\.pathname\.match/, 'sélection du cerveau par route absente');

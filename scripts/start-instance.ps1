@@ -27,6 +27,9 @@ try { Invoke-RestMethod -Uri $ollamaUrl -TimeoutSec 3 | Out-Null }
 catch {
   $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
   if (-not (Test-Path -LiteralPath $ollamaExe)) { throw 'Ollama est indisponible et son executable local est introuvable.' }
+  $env:OLLAMA_MAX_LOADED_MODELS = '1'
+  $env:OLLAMA_NUM_PARALLEL = '1'
+  $env:OLLAMA_KEEP_ALIVE = '2m'
   Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden
   $ready = $false
   for ($i = 0; $i -lt 30; $i++) {

@@ -52,10 +52,13 @@ function audit(chapters) {
   const known = bibliographyKeys();
   const used = new Set(chapters.flatMap(item => item.citations));
   const missing = [...used].filter(key => !known.has(key)).sort();
+  const unused = [...known].filter(key => !used.has(key)).sort();
   return {
     status: missing.length ? 'PARTIAL' : (used.size ? 'VERIFIED' : 'UNVERIFIED'),
     bibliography_keys: known.size,
     cited_keys: used.size,
+    used_keys: [...used].sort(),
+    unused_keys: unused,
     missing_keys: missing,
     note: missing.length ? 'Certaines citations ne correspondent à aucune entrée bibliographique.' : 'Les clés citées existent dans la bibliographie; les passages et pages restent à contrôler séparément.'
   };

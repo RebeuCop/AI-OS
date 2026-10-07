@@ -44,12 +44,21 @@ export function applyLibraryClassifications(files) {
   return files.map(file => {
     const suggestion = suggestClassification(file);
     const assignment = registry[file.id];
-    if (!assignment) return {...file,suggested_section:suggestion.section,suggestion_reason:suggestion.reason,classification:null};
+    if (!assignment) {
+      const usefulness=Number(file.usefulness_percent);
+      const priority=Number.isFinite(usefulness) ? (usefulness>=75?'high':usefulness>=45?'medium':'low') : (file.priority||'medium');
+      const section=file.storage_section==='intake' ? suggestion.section : file.section;
+      return {...file,section,section_label:CLASSIFICATION_SECTIONS[section]||file.section_label,priority,
+        suggested_section:suggestion.section,suggestion_reason:suggestion.reason,
+        classification:{section,document_role:file.document_role||'source',priority,tags:file.tags||[],classified_by:'robot',reversible:true},
+        classification_source:'robot'};
+    }
     const section = CLASSIFICATION_SECTIONS[assignment.section] ? assignment.section : file.section;
     return {...file,
       section, section_label: CLASSIFICATION_SECTIONS[section] || file.section_label,
       document_role: ALLOWED_ROLES.has(assignment.document_role) ? assignment.document_role : file.document_role,
       tags: assignment.tags || [], classification_note: assignment.note || '',
+      priority: ['high','medium','low'].includes(assignment.priority) ? assignment.priority : (file.priority || null),
       classification: assignment, suggested_section:suggestion.section,suggestion_reason:suggestion.reason
     };
   });
@@ -66,6 +75,7 @@ export function classifyLibraryDocument(input) {
     section,
     document_role: ALLOWED_ROLES.has(input.document_role) ? input.document_role : 'source',
     tags: cleanTags(input.tags), note: clean(input.note,1500),
+    priority: ['high','medium','low'].includes(input.priority) ? input.priority : 'medium',
     classified_at: new Date().toISOString(), classified_by:'human_confirmed',
     previous_section: previous?.section || 'intake', reversible:true
   };

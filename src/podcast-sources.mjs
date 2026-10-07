@@ -121,19 +121,23 @@ export async function resolvePodcastSources(input, options = {}) {
     };
   });
   const representedIds = new Set(sources.map(source => source.library_id).filter(Boolean));
+  const passageKeys = new Set(sources.map(source => clean(source.passage_sha256,128) || `${source.library_id}|${source.locator?.page || ''}|${clean(source.passage,500)}`));
   const warnings = [...(retrieval.warnings || [])];
   for (const item of selectedItems) {
-    if (representedIds.has(item.id)) continue;
     if (item.virtual_reference) {
-      warnings.push(`${item.name} : texte intégral local indisponible; la référence seule ne sera pas utilisée comme contenu.`);
+      if (!representedIds.has(item.id)) warnings.push(`${item.name} : texte intégral local indisponible; la référence seule ne sera pas utilisée comme contenu.`);
       continue;
     }
     try {
       const file = fileResolver(item.id).fullPath;
       const extracted = await extractor(file);
-      const perDocumentLimit = Math.max(1, Math.min(18, Math.floor(30 / Math.max(1, selectedItems.length))));
+      const perDocumentLimit = Math.max(1, Math.min(24, Math.floor(40 / Math.max(1, selectedItems.length))));
       const selected = selectPassages(Array.isArray(extracted.passages) ? extracted.passages : [], input.topic, perDocumentLimit);
+      let added = 0;
       for (const passage of selected) {
+        const key = clean(passage.passage_sha256,128) || `${item.id}|${passage.locator?.page || ''}|${clean(passage.passage,500)}`;
+        if (passageKeys.has(key)) continue;
+        passageKeys.add(key);
         sources.push({
           source_id:`DOC-${sources.length + 1}`, library_id:item.id, document:item.name, title:item.name,
           authors:item.authors || [], year:item.year || '', doi:item.doi || '', locator:passage.locator || {},
@@ -144,14 +148,17 @@ export async function resolvePodcastSources(input, options = {}) {
           linked_hypotheses:Array.isArray(item.linked_hypotheses)?item.linked_hypotheses.slice(0,10):[],
           document_url:`/lecteur-document?id=${encodeURIComponent(item.id)}${passage.locator?.page ? `&page=${encodeURIComponent(passage.locator.page)}` : ''}`
         });
+        added += 1;
       }
       if (!selected.length) warnings.push(`${item.name} : aucun texte exploitable n’a pu être extrait.`);
-      else warnings.push(`${item.name} : ${selected.length} passages extraits localement à la demande.`);
+      else if (added) warnings.push(`${item.name} : ${added} passage(s) complémentaire(s) extrait(s) localement pour couvrir le document au-delà des seuls résultats RAG.`);
+      else warnings.push(`${item.name} : couverture locale vérifiée; les passages supplémentaires étaient déjà représentés dans le RAG.`);
+      if (added) representedIds.add(item.id);
     } catch (error) {
       warnings.push(`${item.name} : extraction locale impossible (${clean(error.message, 300)}).`);
     }
   }
-  const finalSources = input.source_mode === 'selected' ? capSelectedSources(sources, selectedItems, 30) : sources.slice(0, 30);
+  const finalSources = input.source_mode === 'selected' ? capSelectedSources(sources, selectedItems, 40) : sources.slice(0, 30);
   const contextItems = input.source_mode === 'selected' ? selectedItems : [...representedIds].map(id => library.files.find(item => item.id === id)).filter(Boolean);
   const report_contexts = contextItems.map(item => reportContext(item, reportLoader)).filter(Boolean);
   const selected_coverage = selectedItems.map(item => ({library_id:item.id, document:item.name, passage_count:finalSources.filter(source => source.library_id === item.id && source.passage).length}));

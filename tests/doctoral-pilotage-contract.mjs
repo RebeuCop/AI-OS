@@ -14,6 +14,7 @@ assert.match(pilotage,/Rétroplanning/);
 assert.match(pilotage,/Préparer pour Google Agenda/);
 assert.doesNotMatch(library,/<section class="pilotage" id="pilotage">/);
 assert.match(module,/change_pending/);
-assert.match(module,/automatic_fulltext_download:\s*false/);
+assert.match(module,/automatic_fulltext_download:\s*'open_access_direct_pdf_only'/);
+assert.match(module,/paywall_bypass:\s*false/);
 assert.match(module,/human_confirmation_required:\s*true/);
 console.log('doctoral-pilotage-contract: ok');

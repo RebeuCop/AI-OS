@@ -17,7 +17,7 @@ if (-not $ready) {
   exit 1
 }
 
-$payload = @{model = 'gemma3:12b-it-q4_K_M'; prompt = ''; stream = $false; keep_alive = '30m'} | ConvertTo-Json
+$payload = @{model = 'gemma3:12b-it-q4_K_M'; prompt = ''; stream = $false; keep_alive = '5m'; options = @{ num_ctx = 8192; num_gpu = -1 }} | ConvertTo-Json
 $timer = [Diagnostics.Stopwatch]::StartNew()
 Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/generate' -Method Post -ContentType 'application/json' -Body $payload -TimeoutSec 180 | Out-Null
 $timer.Stop()

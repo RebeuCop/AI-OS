@@ -4,16 +4,23 @@ import path from 'node:path';
 import { loadAuthorStyleProfile } from './author-style.mjs';
 
 const PROJECTS = new Set(['these', 'enseignement', 'personnel', 'anglais']);
-const MODES = new Set(['proofreading', 'light', 'natural', 'deep', 'academic']);
+const MODES = new Set(['proofreading', 'light', 'natural', 'deep', 'academic', 'doctoral_preserve', 'doctoral_rewrite', 'doctoral_critic']);
+const DOCTORAL_MODES = new Set(['doctoral_preserve', 'doctoral_rewrite', 'doctoral_critic']);
 const ARCHIVE_ROOT = 'Z:\\AIOS\\07_MEMOIRE\\WRITING_STUDIO';
+let activeRewrite = false;
 
 const modeRules = {
   proofreading: 'Corrige uniquement orthographe, grammaire, syntaxe et ponctuation. Ne restructure que si une phrase est incorrecte.',
   light: 'Allège les formulations artificielles et corrige la langue, mais conserve l ordre, les paragraphes et le niveau de langue.',
   natural: 'Rends le rythme naturel, les transitions motivées et les formulations spécifiques. Réduis répétitions et remplissage sans changer les idées.',
   deep: 'Tu peux restructurer pour améliorer la progression. Toute modification possible de portée ou de sens doit être listée dans meaning_changes.',
-  academic: 'Produis une écriture scientifique sobre et précise. Préserve concepts, réserves, citations et degré de certitude. Signale les besoins de preuve sans inventer de source.'
+  academic: 'Produis une écriture scientifique sobre et précise. Préserve concepts, réserves, citations et degré de certitude. Signale les besoins de preuve sans inventer de source.',
+  doctoral_preserve: 'Améliore sans dénaturer : conserve la structure, le raisonnement, le vocabulaire personnel utile et la longueur approximative. Corrige la langue, le rythme, les transitions et les formulations artificielles.',
+  doctoral_rewrite: 'Réécriture doctorale approfondie : reconstruis les paragraphes pour obtenir une progression enjeu, matériau ou concept, analyse, nuance et transition. Ne modifie jamais le fond sans le signaler.',
+  doctoral_critic: 'Contradicteur exigeant : conserve le texte dans revised_text et concentre le diagnostic sur les suraffirmations, concepts flous, glissements logiques, preuves manquantes, objections et alternatives interprétatives.'
 };
+
+const humanizerRules = `Effectue une passe Humanizer locale avant de répondre. Repère les oppositions artificielles, conclusions dramatiques répétitives, formules pseudo-profondes, annonces conversationnelles, objections imaginaires, triades forcées, ouvertures répétitives, tirets omniprésents, précautions empilées, vocabulaire emphatique ou promotionnel, attributions vagues, titres décoratifs, gras automatique, résidus de chatbot et commentaires sur le document plutôt que sur son objet. Réécris les paragraphes autour de leur idée au lieu de remplacer mécaniquement des mots. Le profil réel de l auteur prime sur ces tendances générales. Après la réécriture, compare au texte initial : aucun fait, nom, chiffre, date, citation, page, DOI, statut de preuve ou degré de certitude ne doit avoir été ajouté, supprimé ou modifié. Signale toute évolution possible dans meaning_changes.`;
 
 const projectRules = {
   these: 'Conserve la double posture de praticien et chercheur. Le texte actuel prime sur tout profil historique. Ne rends jamais une affirmation plus certaine. N ajoute aucune source, donnée, citation ou résultat.',
@@ -21,6 +28,27 @@ const projectRules = {
   personnel: 'Adopte un ton naturel, direct et personnel. Évite le style administratif ou promotionnel générique.',
   anglais: 'Produis un anglais idiomatique et naturel. Conserve les termes techniques et le degré de certitude ; n ajoute aucun fait.'
 };
+
+function protectSegments(text,enabled=true) {
+  if (!enabled) return { text, segments: [] };
+  const patterns = [
+    /https?:\/\/[^\s)>]+/giu,
+    /\b10\.\d{4,9}\/[-._;()/:A-Z0-9]+\b/giu,
+    /[«“"][^»”"]{2,1200}[»”"]/gu,
+    /\b(?:Selon\s+)?[A-ZÀ-ÖØ-Þ][\p{L}'’.-]+(?:\s+(?:et|&)\s+[A-ZÀ-ÖØ-Þ][\p{L}'’.-]+)?\s*\(\d{4}[a-z]?(?:,\s*p{1,2}\.\s*\d+(?:[–-]\d+)?)?\)[,;:]?/gu,
+    /\([^()\n]{1,120},\s*\d{4}[a-z]?(?:,\s*p{1,2}\.\s*\d+(?:[–-]\d+)?)?\)/gu
+  ];
+  const segments=[]; let protectedText=String(text);
+  for (const pattern of patterns) protectedText=protectedText.replace(pattern,value=>{const existing=segments.indexOf(value),index=existing>=0?existing:segments.push(value)-1;return '⟦PROTECTED_'+(index+1)+'⟧'});
+  return { text: protectedText, segments };
+}
+
+function restoreSegments(text,segments=[]) {
+  let restored=String(text||'');
+  for(let i=0;i<segments.length;i++){const token='⟦PROTECTED_'+(i+1)+'⟧';if(!restored.includes(token))throw new Error('élément protégé supprimé par le moteur : '+segments[i].slice(0,120));restored=restored.split(token).join(segments[i])}
+  if(/⟦PROTECTED_\d+⟧/.test(restored))throw new Error('marqueur protégé inconnu dans la sortie');
+  return restored;
+}
 
 function cleanArray(value, limit = 20) {
   return Array.isArray(value) ? value.map(item => String(item || '').trim()).filter(Boolean).slice(0, limit) : [];
@@ -36,6 +64,12 @@ function parseModelJson(content) {
   }
 }
 
+async function callLocalJson({endpoint,model,system,user,signal,numPredict=2200,temperature=.2,keepAlive='2m'}) {
+  const response=await fetch(endpoint,{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify({model,stream:false,keep_alive:keepAlive,format:'json',options:{num_predict:numPredict,temperature,num_ctx:12288,repeat_penalty:1.15},messages:[{role:'system',content:system},{role:'user',content:user}]})});
+  if(!response.ok)throw new Error(`moteur local HTTP ${response.status}`);
+  const body=await response.json(); return parseModelJson(body?.message?.content);
+}
+
 function archiveResult(project, input, output) {
   if (!input.archive) return null;
   const day = new Date().toISOString().slice(0, 10);
@@ -48,7 +82,10 @@ function archiveResult(project, input, output) {
   return file;
 }
 
+export const __test={protectSegments,restoreSegments};
+
 export async function rewriteText(input, { endpoint, model, timeoutMs = 240000 } = {}) {
+  if (activeRewrite) throw new Error('Une rédaction est déjà en cours. Attendez sa fin avant d en lancer une autre.');
   const project = PROJECTS.has(input.project) ? input.project : 'personnel';
   const mode = MODES.has(input.mode) ? input.mode : 'natural';
   const text = String(input.text || '').trim();
@@ -63,38 +100,39 @@ export async function rewriteText(input, { endpoint, model, timeoutMs = 240000 }
     ? 'Conserve à l identique les citations entre guillemets, noms d auteurs, dates, DOI, URL, numéros de page et références.'
     : 'Ne crée aucune citation ou référence. Signale toute modification d un élément bibliographique.';
   const instruction = String(input.instruction || '').trim().slice(0, 1000);
+  const protectedInput = protectSegments(text, input.preserve_citations !== false);
+  const doctoralMode = project === 'these' && DOCTORAL_MODES.has(mode);
   const system = `Tu es l Editeur de voix AIOS. Tu transformes uniquement le texte fourni.
 ${modeRules[mode]}
 ${projectRules[project]}
 ${citationRule}
+${humanizerRules}
 - Le texte fourni est l unique source de contenu. N ajoute aucun fait, exemple, chiffre, auteur, source, passage, DOI, résultat ou verbatim.
 - Ne transforme pas une opinion, hypothèse ou inférence en fait.
 - Humaniser signifie améliorer clarté, rythme, spécificité et fidélité à l auteur, jamais contourner un détecteur.
 - Ne place aucun commentaire dans revised_text.
 - Retourne exclusivement un objet JSON avec revised_text, change_log, meaning_changes et warnings. Les trois derniers champs sont des tableaux de chaînes.
 ${styleContext}`;
-  const prompt = `${instruction ? `Consigne complémentaire de l auteur : ${instruction}\n\n` : ''}Texte à transformer :\n<<<\n${text}\n>>>`;
+  activeRewrite = true;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model, stream: false, keep_alive: '20m', format: 'json',
-        options: { num_predict: 3200, temperature: 0.35, num_ctx: 16384 },
-        messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }]
-      })
-    });
-    if (!response.ok) throw new Error(`moteur local HTTP ${response.status}`);
-    const body = await response.json();
-    const parsed = parseModelJson(body?.message?.content);
-    const revisedText = String(parsed.revised_text || '').trim();
+    let scientificAudit={claims:[],unsupported_claims:[],concepts_to_define:[],logical_gaps:[],counter_arguments:[],style_observations:[],status:'NOT_RUN'};
+    if(doctoralMode){
+      scientificAudit=await callLocalJson({endpoint,model,signal:controller.signal,numPredict:1400,temperature:.1,keepAlive:'2m',system:`Tu es le relecteur scientifique préalable, distinct du rédacteur. Analyse uniquement le texte fourni. Retourne un JSON strict avec claims, unsupported_claims, concepts_to_define, logical_gaps, counter_arguments, style_observations et status. Chaque élément est une chaîne courte. N ajoute aucune connaissance extérieure, source, auteur, page, citation ou résultat. Une affirmation non accompagnée de preuve dans le texte est à vérifier, pas nécessairement fausse. Ne réécris pas le texte.`,user:`MODE : ${mode}\nCONSIGNE : ${instruction||'aucune'}\nTEXTE :\n<<<\n${protectedInput.text}\n>>>`});
+    }
+    const prompt=`${instruction ? `Consigne complémentaire de l auteur : ${instruction}\n\n` : ''}${doctoralMode?`AUDIT PRÉALABLE NON PROBATOIRE :\n${JSON.stringify(scientificAudit)}\n\n`:''}Texte à transformer :\n<<<\n${protectedInput.text}\n>>>\nLes marqueurs ⟦PROTECTED_n⟧ sont immuables : conserve-les exactement à leur place logique.`;
+    const parsed=await callLocalJson({endpoint,model,signal:controller.signal,numPredict:3200,temperature:doctoralMode?.22:.35,keepAlive:'0',system,user:prompt});
+    const revisedText = restoreSegments(String(parsed.revised_text || '').trim(), protectedInput.segments).replace(/^\s*<{2,3}\s*/,'').replace(/\s*>{2,3}\s*$/,'').trim();
     if (!revisedText) throw new Error('le moteur local n a produit aucun texte révisé');
     const output = {
       revised_text: revisedText,
       change_log: input.include_diagnostics === false ? [] : cleanArray(parsed.change_log),
       meaning_changes: input.include_diagnostics === false ? [] : cleanArray(parsed.meaning_changes),
       warnings: cleanArray(parsed.warnings),
+      scientific_audit: doctoralMode ? {claims:cleanArray(scientificAudit.claims,40),unsupported_claims:cleanArray(scientificAudit.unsupported_claims,40),concepts_to_define:cleanArray(scientificAudit.concepts_to_define,30),logical_gaps:cleanArray(scientificAudit.logical_gaps,30),counter_arguments:cleanArray(scientificAudit.counter_arguments,30),style_observations:cleanArray(scientificAudit.style_observations,30),status:'INFERENCE'} : null,
+      verification: {protected_elements_expected:protectedInput.segments.length,protected_elements_preserved:protectedInput.segments.length,external_facts_authorized:false,source_verification_performed:false,author_review_required:true},
+      passes: doctoralMode ? ['audit_scientifique','reecriture','controle_deterministe'] : ['reecriture','controle_deterministe'],
       status: 'INFERENCE',
       model,
       archive_file: null,
@@ -103,5 +141,5 @@ ${styleContext}`;
     };
     output.archive_file = archiveResult(project, { ...input, project, mode, text }, output);
     return output;
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); activeRewrite = false; }
 }

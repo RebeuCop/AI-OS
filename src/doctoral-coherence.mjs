@@ -8,6 +8,47 @@ function unique(values) {
   return [...new Set(values.filter(Boolean))];
 }
 
+
+function normalize(value) {
+  return String(value || '').toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function sentences(value) {
+  return String(value || '').replace(/^---[\s\S]*?---/m, ' ').replace(/```[\s\S]*?```/g, ' ').split(/(?<=[.!?])\s+|\n+/).map(item => item.trim()).filter(item => item.length > 35);
+}
+
+function conceptRegistry(links, chapters) {
+  const concepts = list(links.entities).filter(item => item.kind === 'concept').slice(0, 120);
+  return concepts.map(concept => {
+    const needle = normalize(concept.label), occurrences = [], definitions = [];
+    for (const chapter of chapters) for (const sentence of sentences(chapter.content)) {
+      const normalized = normalize(sentence);
+      if (!needle || !normalized.includes(needle)) continue;
+      const entry = {chapter_id:chapter.id, chapter_title:chapter.title, excerpt:sentence.slice(0, 420), url:`/manuscrit?chapter=${encodeURIComponent(chapter.id)}&topic=${encodeURIComponent(concept.label)}`};
+      occurrences.push(entry);
+      if (/\b(est|designe|signifie|correspond|renvoie|entendons|defini)\b/.test(normalized)) definitions.push(entry);
+    }
+    return {id:concept.id,label:concept.label,status:concept.status||'INFERENCE',occurrence_count:occurrences.length,definition_count:definitions.length,possible_definition_variation:unique(definitions.map(item => normalize(item.excerpt))).length>1,first_definition:definitions[0]||null,occurrences:occurrences.slice(0,12)};
+  }).filter(item => item.occurrence_count || item.definition_count).sort((a,b) => b.occurrence_count-a.occurrence_count || a.label.localeCompare(b.label,'fr'));
+}
+
+function longitudinalView({links, manuscript, chapters, coverage, hypotheses}) {
+  const issues=[];
+  for (const chapter of chapters.filter(item => !['accueil','references'].includes(item.id))) {
+    const covered=list(coverage.chapters).find(item => item.id===chapter.id);
+    if (chapter.words < 250) issues.push({severity:'HIGH',kind:'volume',chapter_id:chapter.id,title:`${chapter.title} reste très peu développé`,detail:`${chapter.words} mots actuellement.`,url:`/manuscrit?chapter=${encodeURIComponent(chapter.id)}`});
+    if (!chapter.citations.length && chapter.words >= 80) issues.push({severity:'MEDIUM',kind:'citation',chapter_id:chapter.id,title:`Aucune citation structurée dans ${chapter.title}`,detail:'Le contrôle signale une absence de clé bibliographique, pas une absence certaine de source dans le raisonnement.',url:`/manuscrit?chapter=${encodeURIComponent(chapter.id)}`});
+    for (const gap of list(covered?.gaps).slice(0,5)) issues.push({severity:covered?.score<20?'HIGH':'MEDIUM',kind:'coverage',chapter_id:chapter.id,title:gap,detail:`Lacune repérée dans ${chapter.title}.`,url:`/manuscrit?chapter=${encodeURIComponent(chapter.id)}`});
+  }
+  for (const key of list(manuscript.evidence?.missing_keys)) issues.push({severity:'HIGH',kind:'bibliography',title:`Citation @${key} absente de la bibliographie`,detail:'La clé est utilisée dans le manuscrit mais aucune entrée correspondante ne figure dans references.bib.',url:'/manuscrit?chapter=references'});
+  for (const key of list(manuscript.evidence?.unused_keys)) issues.push({severity:'LOW',kind:'bibliography',title:`Référence @${key} encore inutilisée`,detail:'La référence existe dans la bibliographie mais ne figure dans aucun chapitre.',url:'/manuscrit?chapter=references'});
+  for (const hypothesis of hypotheses.filter(item => !item.chapters.length)) issues.push({severity:'HIGH',kind:'alignment',title:`${hypothesis.id} sans chapitre relié`,detail:'La relation doit être explicitée et validée par Elyès avant de compter comme cohérence scientifique.',url:`/affirmations?hypothesis=${hypothesis.id}`});
+  const lexicon=conceptRegistry(links,chapters);
+  for(const concept of lexicon.filter(item=>item.possible_definition_variation)) issues.push({severity:'MEDIUM',kind:'concept',title:`Définition possiblement variable : ${concept.label}`,detail:`${concept.definition_count} formulations détectées. Vérifier si elles sont compatibles ou contextuelles.`,url:concept.first_definition?.url||'/manuscrit'});
+  const order={HIGH:0,MEDIUM:1,LOW:2}; issues.sort((a,b)=>order[a.severity]-order[b.severity]||a.title.localeCompare(b.title,'fr'));
+  return {generated_at:new Date().toISOString(),mode:'DETERMINISTIC_ON_DEMAND',chapters:chapters.map(chapter=>({id:chapter.id,title:chapter.title,words:chapter.words,citations:chapter.citations.length,updated_at:chapter.updated_at,url:`/manuscrit?chapter=${encodeURIComponent(chapter.id)}`})),concept_lexicon:lexicon,issues,counts:{high:issues.filter(item=>item.severity==='HIGH').length,medium:issues.filter(item=>item.severity==='MEDIUM').length,low:issues.filter(item=>item.severity==='LOW').length,concepts:lexicon.length,unused_bibliography:list(manuscript.evidence?.unused_keys).length,missing_bibliography:list(manuscript.evidence?.missing_keys).length},v4_alignment:{status:'HUMAN_REVIEW_REQUIRED',note:'AIOS ne désigne pas automatiquement un document comme version V4 canonique. La comparaison exige une version de référence explicitement validée par Elyès.'},policy:{model_used:false,automatic_run:false,no_manuscript_write:true,signals_are_not_scientific_validation:true}};
+}
+
 function hypothesisKey(entity = {}) {
   const id = String(entity.id || '').toUpperCase();
   const label = String(entity.label || '').toUpperCase();
@@ -72,7 +113,9 @@ export function buildDoctoralCoherence({
   linkProvider,
   claimProvider,
   evidenceProvider,
-  coverageProvider
+  coverageProvider,
+  manuscriptProvider,
+  chapterProvider
 } = {}) {
   if (![linkProvider, claimProvider, evidenceProvider, coverageProvider].every(provider => typeof provider === 'function')) {
     throw new Error('fournisseurs doctoraux incomplets');
@@ -81,6 +124,7 @@ export function buildDoctoralCoherence({
   const claimState = claimProvider({includeArchive: false});
   const evidenceState = evidenceProvider();
   const coverage = coverageProvider();
+  const manuscript = typeof manuscriptProvider === 'function' ? manuscriptProvider() : null;
   const claims = list(claimState.claims).filter(item => item.state !== 'rejected');
   const evidence = list(evidenceState.items).filter(item => ['accepted', 'corrected'].includes(item.decision) && item.validation_state === 'validated');
   const hypothesisEntities = new Map();
@@ -169,6 +213,7 @@ export function buildDoctoralCoherence({
     ...(unusedEvidence.length ? [{label: 'Mobiliser les preuves encore inutilisées', url: '/atelier-preuves', kind: 'evidence', count: unusedEvidence.length}] : []),
     ...(chapterAlerts.length ? [{label: 'Traiter les lacunes du manuscrit', url: '/couverture-these', kind: 'manuscript', count: chapterAlerts.length}] : [])
   ].slice(0, 10);
+  const manuscriptChapters = manuscript && typeof chapterProvider === 'function' ? list(manuscript.chapters).map(item => ({...item,content:chapterProvider(item.id)?.content||''})) : [];
   return {
     generated_at: new Date().toISOString(),
     workflow_score: Math.round(hypotheses.reduce((sum, item) => sum + item.workflow_score, 0) / HYPOTHESES.length),
@@ -178,6 +223,7 @@ export function buildDoctoralCoherence({
     unused_evidence_count: unusedEvidence.length,
     chapter_alerts: chapterAlerts,
     next_actions: actions,
+    longitudinal: manuscript ? longitudinalView({links,manuscript,chapters:manuscriptChapters,coverage,hypotheses}) : null,
     counts: {
       claims: claims.length,
       evidence: evidence.length,

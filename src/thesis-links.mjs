@@ -61,10 +61,10 @@ function relationId() { return `relation:${crypto.randomUUID()}`; }
 
 function coreEntities() {
   const hypotheses=[
-    ['h1','H1 · Schèmes professionnels et prompts'],
-    ['h2','H2 · Tensions, dépendance et surcharge'],
-    ['h3','H3 · Identité et dilemmes éthiques'],
-    ['h4','H4 · Appropriations différenciées']
+    ['h1','H1 · Écart au script et détournements d’usage'],
+    ['h2','H2 · Régulations privées et absence de norme partagée'],
+    ['h3','H3 · Différenciation sociale de l’appropriation'],
+    ['h4','H4 · Frontière école-famille et légitimité éducative']
   ].map(([id,label])=>({id:`hypothesis:${id}`,kind:'hypothesis',label,status:'INFERENCE',origin:'aios_core',hypothesis:id,url:`/liaisons?entity=${encodeURIComponent(`hypothesis:${id}`)}`}));
   return [...hypotheses,
     {id:'method:methodology',kind:'method',label:'Méthodologie',status:'INFERENCE',origin:'aios_core',url:'/atelier-preuves?bucket=methodology'},

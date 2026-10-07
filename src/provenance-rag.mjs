@@ -12,6 +12,7 @@ function loadIndexes(indexPaths) {
   for (const indexPath of available) {
     for (const line of fs.readFileSync(indexPath, 'utf8').split(/\r?\n/).filter(Boolean)) {
       const record = JSON.parse(line);
+      if (record.document_role === 'historical') continue;
       const fallback = `${String(record.source_path || '').toLowerCase()}|${JSON.stringify(record.locator || {})}|${String(record.passage || '')}`;
       const key = record.document_sha256 && record.passage_sha256
         ? `${record.document_sha256}|${record.passage_sha256}`
