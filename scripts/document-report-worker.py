@@ -34,7 +34,21 @@ REPORTS = Path(r"Z:\AIOS\03_CORPUS\03_RAPPORTS_DOCUMENTAIRES")
 MAP = Path(r"Z:\AIOS\01_RECHERCHE\THESE\THESE_KNOWLEDGE_MAP.md")
 LOG = Path(r"Z:\AIOS\07_MEMOIRE\LOGS\document-reports.log")
 OLLAMA = os.getenv("AIOS_OLLAMA_CHAT", "http://127.0.0.1:11434/api/chat")
-MODEL = os.getenv("AIOS_REPORT_MODEL", "gemma3:12b-it-q4_K_M")
+# Modele d'analyse documentaire. mistral-small3.2:24b plutot que gemma3:12b :
+# 24 milliards de parametres contre 12 pour un travail d'extraction analytique,
+# et surtout un contexte natif de 128k qui permet d'ingerer un article entier
+# au lieu d'extraits tronques. Sur une RTX 3090 (24 Go), q4_K_M (~14 Go) avec
+# num_ctx a 32768 tient ; au-dela il faut quantifier le cache KV.
+# La latence importe peu ici : l'analyse est un traitement par lot, pas une
+# conversation. Surchargeable par AIOS_REPORT_MODEL.
+MODEL = os.getenv("AIOS_REPORT_MODEL", "mistral-small3.2:24b-instruct-2506-q4_K_M")
+NUM_CTX = int(os.getenv("AIOS_REPORT_NUM_CTX", "32768"))
+NUM_PREDICT = int(os.getenv("AIOS_REPORT_NUM_PREDICT", "8192"))
+KEEP_ALIVE = os.getenv("AIOS_REPORT_KEEP_ALIVE", "15m")
+# Budget de caracteres pour les extraits, deduit de la fenetre reelle plutot
+# que d'un plafond arbitraire. ~3,2 caracteres par token pour un melange
+# francais / anglais, moins la carte de these, la consigne et la sortie.
+EXCERPT_BUDGET = max(8000, int(NUM_CTX * 3.2) - 12000 - int(NUM_PREDICT * 3.2))
 DOI = re.compile(r"\b10\.\d{4,9}/[-._;()/:A-Z0-9]+\b", re.I)
 DOI_NUMERIC_SUFFIX = re.compile(r"10\.\d{4,9}/[A-Z][A-Z0-9_-]*(?:\.\d+)+", re.I)
 WORK = re.compile(
@@ -291,13 +305,13 @@ def page_selection(pages):
     # Les pages de references ne portent aucun argument : les ecarter evite que
     # le modele y preleve des citations, ce qui arrivait.
     pages = [p for p in pages if not is_reference_page(p.get("text"))] or pages
-    if len(pages) <= 14:
+    if len(pages) <= 40:
         return pages
     ranked = []
     for page in pages[3:]:
         text = norm(page["text"])
         ranked.append((sum(text.count(norm(term)) for term in TERMS), page))
-    chosen = pages[:3] + [item[1] for item in sorted(ranked, key=lambda item: item[0], reverse=True)[:11]]
+    chosen = pages[:3] + [item[1] for item in sorted(ranked, key=lambda item: item[0], reverse=True)[:37]]
     return sorted({p["page"]: p for p in chosen}.values(), key=lambda p: p["page"] or 0)
 
 
@@ -308,10 +322,18 @@ def analyze(path, pages, identity):
         thesis = MAP.read_text(encoding="utf-8", errors="replace")[:9000]
     except OSError:
         thesis = ""
-    excerpts = "\n\n".join(
-        "[PAGE " + str(page["page"] or "sans pagination") + "]\n" + page["text"][:4200]
-        for page in page_selection(pages)
-    )
+    # On remplit le budget reel du contexte, page entiere par page entiere,
+    # au lieu de tronquer chaque page a une longueur fixe.
+    chunks, used = [], 0
+    for page in page_selection(pages):
+        body = page["text"]
+        if used + len(body) > EXCERPT_BUDGET:
+            body = body[: max(0, EXCERPT_BUDGET - used)]
+        if not body:
+            break
+        chunks.append("[PAGE " + str(page["page"] or "sans pagination") + "]\n" + body)
+        used += len(body)
+    excerpts = "\n\n".join(chunks)
     prompt = (
         "Analyse ce document pour une thèse en sociologie sur l'IA générative et la "
         "transformation du métier enseignant. Le pourcentage est une INFERENCE de "
@@ -331,8 +353,16 @@ def analyze(path, pages, identity):
     payload = json.dumps({
         "model": MODEL, "stream": False, "format": "json",
         "think": False,
-        "keep_alive": 0,
-        "options": {"temperature": 0.1, "num_predict": 2600, "num_ctx": 8192},
+        "keep_alive": KEEP_ALIVE,
+        # num_ctx : le prompt (carte de these + extraits) atteignait ~20 000
+        # tokens pour une fenetre de 8 192. Ollama tronquait, le modele ne
+        # voyait qu'une fraction du document, son analyse echouait et le repli
+        # par mots-cles prenait la main -- 72 % des passages du corpus.
+        # num_predict : 20 passages de 700 caracteres font un JSON de ~4 000
+        # tokens ; a 2 600 la sortie etait coupee, donc illisible.
+        # keep_alive : a 0 le modele etait decharge apres chaque document, soit
+        # un rechargement complet par fichier sur un lot de 137.
+        "options": {"temperature": 0.1, "num_predict": NUM_PREDICT, "num_ctx": NUM_CTX},
         "messages": [
             {"role": "system", "content": "Analyse documentaire rigoureuse. Le consensus de modèles n'est jamais une preuve."},
             {"role": "user", "content": prompt},
