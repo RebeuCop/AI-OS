@@ -33,7 +33,7 @@ $starter = Join-Path $PSScriptRoot 'start-instance.ps1'
 
 # Le cerveau Doctorat (bot_these, 8792) est volontairement absent de cette liste.
 $targets = @(
-  @{ id = 'bot_personnel';     bot = 'personnel';     port = 8791; label = 'Personnel' },
+  @{ id = 'bot_personnel';     bot = 'central';       port = 8791; label = 'Personnel' },
   @{ id = 'bot_enseignement';  bot = 'enseignement';  port = 8793; label = 'École' },
   @{ id = 'bot_anglais';       bot = 'anglais';       port = 8794; label = 'Anglais' }
 )

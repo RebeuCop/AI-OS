@@ -189,6 +189,12 @@ def extract(path):
 
 def role(path, metadata, pages):
     explicit = str(metadata.get("document_role") or "").lower()
+    path_hint = norm(re.sub(r"[_-]+", " ", str(path)))
+    # Les traductions FR d'articles restent des sources secondaires à vérifier,
+    # pas des documents de travail. Les anciennes métadonnées les marquaient
+    # parfois working_document, ce qui supprimait à tort leur DOI et leur identité.
+    if "traductions fr claude a verifier" in path_hint:
+        return "source"
     if explicit in {"source", "working_document"}:
         return explicit
     sample = path.stem + " " + (pages[0]["text"][:1500] if pages else "")
@@ -201,11 +207,15 @@ def precise_document_type(path, pages, identity, document_role):
     text = norm(path.stem + " " + " ".join(item.get("text", "")[:1600] for item in pages[:3]))
     if re.search(r"\b(these|memoire de master|dissertation)\b", text):
         return "these_ou_memoire"
+    # Un DOI vérifié est un signal bibliographique plus précis que le mot
+    # « rapport » rencontré fortuitement dans le corps d'un article.
+    if identity.get("doi"):
+        return "article_scientifique"
     if re.search(r"\b(rapport|inspection generale|ministere|unesco|ocde)\b", text):
         return "rapport_institutionnel"
     if path.suffix.lower() == ".epub" or len(pages) >= 150:
         return "ouvrage"
-    if identity.get("doi") or re.search(r"\b(article|revue|journal|volume|numero)\b", text):
+    if re.search(r"\b(article|revue|journal|volume|numero)\b", text):
         return "article_scientifique"
     return "document_academique"
 
@@ -315,6 +325,15 @@ def page_selection(pages):
     return sorted({p["page"]: p for p in chosen}.values(), key=lambda p: p["page"] or 0)
 
 
+def minimum_passage_count(pages):
+    useful_characters = sum(
+        len(page.get("text", ""))
+        for page in pages
+        if not is_reference_page(page.get("text", ""))
+    )
+    return min(12, max(3, useful_characters // 2500))
+
+
 def analyze(path, pages, identity):
     if os.getenv("AIOS_REPORT_DRY_RUN") == "1":
         return {}
@@ -334,16 +353,24 @@ def analyze(path, pages, identity):
         chunks.append("[PAGE " + str(page["page"] or "sans pagination") + "]\n" + body)
         used += len(body)
     excerpts = "\n\n".join(chunks)
+    minimum_passages = minimum_passage_count(pages)
     prompt = (
-        "Analyse ce document pour une thèse en sociologie sur l'IA générative et la "
-        "transformation du métier enseignant. Le pourcentage est une INFERENCE de "
+        "Analyse ce document pour la V4 active d'une thèse en sociologie sur l'école "
+        "primaire à l'épreuve de l'IA générative. Le projet étudie distinctement les "
+        "usages, détournements et refus des enseignants, des parents et des élèves. "
+        "Ne réduis jamais sa portée aux seuls professeurs des écoles. Le pourcentage "
+        "est une INFERENCE de "
         "pertinence, jamais une preuve. N'invente ni source, ni page, ni citation. "
         "Les citations doivent être copiées mot pour mot. Retourne uniquement du JSON "
         "avec summary, usefulness_percent, utility_reasons, methodology, concepts, "
         "thesis_uses, passages (page, quote, category, relevance), limitations. "
+        "methodology décrit uniquement la méthode réellement employée dans le document; "
+        "renvoie [] si aucune méthode n'est explicitement identifiable. "
         "Limites strictes : résumé 120 mots, 5 éléments maximum par liste. "
         "Pour les passages : relève TOUS les extraits qui portent un argument, "
-        "une donnée ou une définition utile, jusqu'à 20, de 180 à 700 caractères "
+        "une donnée ou une définition utile. Vise au moins " + str(minimum_passages) +
+        " passages distincts lorsque le document en contient réellement autant, "
+        "sans répétition ni remplissage, jusqu'à 20, de 180 à 700 caractères "
         "chacun, en phrases complètes. N'extrais jamais de la bibliographie, "
         "d'un en-tête ou d'une liste de références.\n\n"
         "CARTE DE THESE:\n" + thesis + "\n\nIDENTITE:\n"
@@ -362,7 +389,7 @@ def analyze(path, pages, identity):
         # tokens ; a 2 600 la sortie etait coupee, donc illisible.
         # keep_alive : a 0 le modele etait decharge apres chaque document, soit
         # un rechargement complet par fichier sur un lot de 137.
-        "options": {"temperature": 0.1, "num_predict": NUM_PREDICT, "num_ctx": NUM_CTX},
+        "options": {"temperature": 0.1, "seed": 42, "num_predict": NUM_PREDICT, "num_ctx": NUM_CTX},
         "messages": [
             {"role": "system", "content": "Analyse documentaire rigoureuse. Le consensus de modèles n'est jamais une preuve."},
             {"role": "user", "content": prompt},
@@ -411,8 +438,9 @@ def analyze(path, pages, identity):
         return {}
 
 
-def passages(candidates, pages):
+def passages(candidates, pages, minimum_count=0, concepts=None):
     by_page = {p["page"]: p["text"] for p in pages}
+    concept_terms = [norm(item) for item in (concepts or []) if len(norm(item)) >= 4]
     output, seen = [], set()
     for candidate in candidates or []:
         if not isinstance(candidate, dict):
@@ -439,26 +467,40 @@ def passages(candidates, pages):
                 "passage_status": "VERIFIED", "verification_level": "VERIFIED_ROBOT",
                 "paragraph": max(1, norm(source).find(norm(quote)) // 900 + 1) if quote and source else None,
                 "paragraph_locator_type": "automatic_text_block", "relevance_status": "INFERENCE",
+                "selection_method": "model_exact",
             })
-    if output:
-        return output[:30]
     ranked = []
     for page in pages:
         if is_reference_page(page["text"]):
             continue
         for sentence in re.split(r"(?<=[.!?])\s+", page["text"]):
-            if 180 <= len(sentence) <= 900 and re.match(r'^[\u00abA-ZÀ-Ü0-9"]', sentence.strip()):
-                score = sum(norm(term) in norm(sentence) for term in TERMS)
+            if 120 <= len(sentence) <= 1100 and re.match(r'^[\u00abA-ZÀ-Ü0-9"]', sentence.strip()):
+                normalized_sentence = norm(sentence)
+                thesis_score = sum(norm(term) in normalized_sentence for term in TERMS)
+                concept_score = sum(term in normalized_sentence for term in concept_terms)
+                score = thesis_score + 3 * concept_score
                 if score:
                     ranked.append((score, page["page"], sentence))
-    for _, page, sentence in sorted(ranked, reverse=True)[:15]:
+    target = max(1, int(minimum_count or 0))
+    for _, page, sentence in sorted(ranked, reverse=True):
+        if len(output) >= max(target, 1):
+            break
+        sentence_key = norm_match(sentence)
+        if not sentence_key or any(
+            sentence_key in norm_match(item.get("quote", ""))
+            or norm_match(item.get("quote", "")) in sentence_key
+            for item in output
+        ):
+            continue
         output.append({
             "id": "passage-" + str(len(output) + 1), "page": page,
-            "quote": sentence, "category": "context",
-            "relevance": "Passage repéré par mots-clés; interprétation à valider.",
-            "passage_status": "VERIFIED", "relevance_status": "INFERENCE",
+            "quote": sentence, "category": "context_exact_supplement",
+            "relevance": "Passage exact complémentaire repéré par critères documentaires; intérêt doctoral à valider.",
+            "passage_status": "VERIFIED", "verification_level": "VERIFIED_ROBOT",
+            "paragraph": None, "paragraph_locator_type": "automatic_sentence",
+            "relevance_status": "INFERENCE", "selection_method": "deterministic_supplement",
         })
-    return output
+    return output[:30]
 
 
 def fallback_summary(pages):
@@ -471,6 +513,34 @@ def clean_excerpt(text):
     text = re.sub(r"(?<=[a-zà-öø-ÿ])(?=[A-ZÀ-ÖØ-Þ])", " ", text)
     text = re.sub(r"(?<=[.,;:!?])(?=\S)", " ", text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def sanitize_analysis_lists(analysis):
+    """Nettoie les listes du modèle et écarte les bribes de sortie tronquées."""
+    rules = {
+        "utility_reasons": (18, 3),
+        "methodology": (18, 3),
+        "concepts": (3, 1),
+        "thesis_uses": (18, 3),
+        "limitations": (12, 2),
+    }
+    for field, (minimum_chars, minimum_words) in rules.items():
+        raw = analysis.get(field, [])
+        if isinstance(raw, str):
+            raw = [raw]
+        if not isinstance(raw, list):
+            raw = []
+        cleaned = []
+        for item in raw:
+            if not isinstance(item, (str, int, float)):
+                continue
+            value = clean_excerpt(str(item)).strip().lstrip("-*").strip()
+            if len(value) < minimum_chars or len(value.split()) < minimum_words:
+                continue
+            if value not in cleaned:
+                cleaned.append(value)
+        analysis[field] = cleaned
+    return analysis
 
 
 def deterministic_analysis(pages):
@@ -553,7 +623,7 @@ def infer_thesis_links(analysis, pages):
         labels = ", ".join(item["hypothesis"] for item in links)
         problematic = {
             "status": "INFERENCE",
-            "text": "Ce document peut éclairer la question des usages, non-usages et refus de l’IA générative dans le travail réel des professeurs des écoles, notamment via " + labels + ".",
+            "text": "Ce document peut éclairer l'étude de l'école primaire comme espace social traversé par les usages, détournements et refus de l'IA générative chez les enseignants, les parents et les élèves, notamment via " + labels + ".",
         }
     else:
         problematic = {
@@ -642,12 +712,15 @@ def main(meta_argument):
                 "referenced_metadata": identity.get("metadata", {}),
             }
         document_kind = precise_document_type(source, page_data, identity, document_role)
-        analysis = analyze(source, page_data, identity)
+        analysis = sanitize_analysis_lists(analyze(source, page_data, identity))
         deterministic = deterministic_analysis(page_data)
         for field in ("summary", "usefulness_percent", "utility_reasons", "methodology", "concepts", "thesis_uses", "limitations"):
             if not analysis.get(field):
                 analysis[field] = deterministic[field]
-        exact = passages(analysis.get("passages"), page_data)
+        exact = passages(
+            analysis.get("passages"), page_data, minimum_passage_count(page_data),
+            analysis.get("concepts", []),
+        )
         internal_references = linked_references(page_data)
         hypothesis_links, problematic_link = infer_thesis_links(analysis, page_data)
         try:

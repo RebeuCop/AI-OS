@@ -54,7 +54,17 @@ $secretsPath = Join-Path $localRoot 'telegram-secrets.clixml'
 if ((Test-Path -LiteralPath $englishConfig) -and (Test-Path -LiteralPath $secretsPath)) {
   try { if ((Import-Clixml -LiteralPath $secretsPath).anglais) { $configuredBots += 'anglais' } } catch {}
 }
+$pausePath = 'Z:\AIOS\09_LOGS\supervision-pause.json'
+$pausedServices = @()
+if (Test-Path -LiteralPath $pausePath) {
+  try { $pausedServices = @((Get-Content -LiteralPath $pausePath -Raw | ConvertFrom-Json).services) } catch {}
+}
+$botServiceIds = @{ central='bot_personnel'; these='bot_these'; enseignement='bot_enseignement'; anglais='bot_anglais' }
 foreach ($bot in $configuredBots) {
+  if ($pausedServices -contains $botServiceIds[$bot]) {
+    "$(Get-Date -Format s) $bot non demarre : mode concentration documentaire" | Add-Content -LiteralPath $autoLog -Encoding UTF8
+    continue
+  }
   $pidPath = Join-Path $localRoot "$bot.pid"
   $running = $false
   try {

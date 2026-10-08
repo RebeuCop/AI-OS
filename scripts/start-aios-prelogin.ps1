@@ -6,10 +6,30 @@ $log = Join-Path $logDirectory 'prelogin-startup.log'
 
 "$(Get-Date -Format o) demarrage AIOS avant connexion demande" | Add-Content -LiteralPath $log -Encoding UTF8
 try {
+  # Le superviseur peut survivre a l'arret de la tache planifiee et conserver
+  # son mutex global. Comme cette tache est elevee, elle remplace explicitement
+  # l'ancienne instance afin de charger les mises a jour du watcher.
+  Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
+    Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*watch-aios.ps1*' } |
+    ForEach-Object {
+      Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+      "$(Get-Date -Format o) ancien superviseur $($_.ProcessId) remplace" | Add-Content -LiteralPath $log -Encoding UTF8
+    }
+
   # Des consoles Node peuvent survivre à l'arrêt de la tâche planifiée.
   # Remplacer le portail et les bots système qui portent les mises à jour
   # d’administration, sans interrompre les cerveaux École et Anglais.
-  foreach ($servicePort in @(8787, 8791, 8792)) {
+  $servicePorts = @(8787, 8791, 8792)
+  $pausePath = 'Z:\AIOS\09_LOGS\supervision-pause.json'
+  if (Test-Path -LiteralPath $pausePath) {
+    try {
+      $paused = @((Get-Content -LiteralPath $pausePath -Raw | ConvertFrom-Json).services)
+      if ($paused -contains 'bot_enseignement') { $servicePorts += 8793 }
+      if ($paused -contains 'bot_anglais') { $servicePorts += 8794 }
+    }
+    catch {}
+  }
+  foreach ($servicePort in $servicePorts) {
     $listener = Get-NetTCPConnection -LocalPort $servicePort -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($listener) {
       $serviceProcess = Get-Process -Id $listener.OwningProcess -ErrorAction SilentlyContinue
