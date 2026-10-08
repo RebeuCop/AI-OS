@@ -544,6 +544,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/laboratoire-modeles.js') { res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'laboratoire-modeles.js')).pipe(res); }
   if (req.method === 'GET' && url.pathname === '/robustesse-detecteurs.js') { res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); return fs.createReadStream(path.join(PUBLIC, 'robustesse-detecteurs.js')).pipe(res); }
   if (req.method === 'GET' && url.pathname === '/robustesse-detecteurs.css') { res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); return fs.createReadStream(path.join(PUBLIC, 'robustesse-detecteurs.css')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/test-contournement.css') { res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); return fs.createReadStream(path.join(PUBLIC, 'test-contournement.css')).pipe(res); }
+  if (req.method === 'GET' && url.pathname === '/test-contournement.js') { res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); return fs.createReadStream(path.join(PUBLIC, 'test-contournement.js')).pipe(res); }
   if (req.method === 'GET' && url.pathname === '/plan-these.css') { res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'plan-these.css')).pipe(res); }
   if (req.method === 'GET' && url.pathname === '/plan-these.js') { res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'plan-these.js')).pipe(res); }
   if (req.method === 'GET' && url.pathname === '/validation-editoriale.css') { res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}); return fs.createReadStream(path.join(PUBLIC, 'validation-editoriale.css')).pipe(res); }
@@ -821,6 +823,12 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'POST' && (url.pathname === '/api/test-contournement' || url.pathname === '/voice-api/test-contournement')) {
     if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,201,{success:true,report:await synthidBenchmarkLab.analyze(await readJson(req))})}catch(error){return reply(res,400,{success:false,error:'mesure refusée ('+error.message+')'})}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/test-contournement/measure' || url.pathname === '/voice-api/test-contournement/measure')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,201,{success:true,...synthidBenchmarkLab.record(await readJson(req))})}catch(error){return reply(res,400,{success:false,error:'mesure refusée ('+error.message+')'})}
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/test-contournement/export' || url.pathname === '/voice-api/test-contournement/export')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});try{const csv=synthidBenchmarkLab.exportCsv();res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="test-contournement.csv"','cache-control':'no-store'});return res.end('\uFEFF'+csv)}catch(error){return reply(res,500,{success:false,error:'export impossible ('+error.message+')'})}
   }
   if (req.method === 'GET' && (url.pathname === '/api/model-lab' || url.pathname === '/voice-api/model-lab')) {
     if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});return reply(res,200,listModelBenchmarks());

@@ -1,32 +1,45 @@
 <!doctype html><html lang="fr" data-aios-context="these"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test de contournement · AIOS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/aios-design-system.css"><link rel="stylesheet" href="/robustesse-detecteurs.css"><link rel="stylesheet" href="/test-contournement.css"></head><body><main id="aios-main-content" class="shell">
-<header class="hero"><div><div class="eyebrow">Miroir IA · recherche défensive</div><h1>Test de<br>contournement</h1><p class="lead">Mesurer statistiquement si une clé de filigrane de démonstration (projet de recherche externe) survit à une attaque, pour documenter la fragilité des détecteurs de texte IA dans la thèse — jamais pour produire un texte « nettoyé ».</p><nav class="actions"><a class="button" href="/robustesse-detecteurs">← Laboratoire de robustesse</a><a class="button" href="/univers">✦ Mon univers</a></nav></div><div class="orbit" aria-hidden="true"><div class="ring a"></div><div class="ring b"></div><div class="orb-core"></div><i class="node n1"></i><i class="node n2"></i><i class="node n3"></i></div></header>
+<header class="hero"><div><div class="eyebrow">Miroir IA · recherche défensive</div><h1>Test de<br>contournement</h1><p class="lead">Produire trois variantes d'un même texte — original, attaqué, attaqué puis normalisé — les soumettre à un détecteur externe, et consigner les pourcentages obtenus. Le jeu de données accumulé alimente l'article annexe sur le contournement et l'efficacité des détecteurs.</p><nav class="actions"><a class="button" href="/robustesse-detecteurs">← Laboratoire de robustesse</a><a class="button" href="/univers">✦ Mon univers</a><a class="button" id="exportCsv" href="/voice-api/test-contournement/export">⭳ Export CSV du jeu de données</a></nav></div><div class="orbit" aria-hidden="true"><div class="ring a"></div><div class="ring b"></div><div class="orb-core"></div><i class="node n1"></i><i class="node n2"></i><i class="node n3"></i></div></header>
 
-<section class="safety"><div class="shield">◇</div><div><strong>Mesure journalisée, pas contournement</strong><p>Le z-score n'évalue que la clé de démonstration du dépôt de recherche claude-awm (aucun détecteur de production réel — Anthropic, OpenAI, Google, Turnitin… — n'est concerné). Le texte attaqué est affiché ci-dessous pour que vous puissiez le mesurer avec votre propre détecteur, à des fins de recherche pour la thèse : chaque mesure est journalisée (hash, horodatage, attaque) et n'est pas destinée à produire un texte « prêt à soumettre ».</p></div><div class="safe-tag">USAGE RECHERCHE SEULEMENT</div></section>
+<section class="safety"><div class="shield">◇</div><div><strong>Mesure journalisée, pas contournement</strong><p>Les textes produits ici sont des artefacts de mesure, journalisés (hash du texte source, horodatage, attaque) : ils ne sont pas destinés à être soumis ou publiés. Le z-score affiché ne porte que sur la clé de démonstration du dépôt de recherche claude-awm et n'évalue aucun détecteur commercial — seul le pourcentage que vous relevez sur votre détecteur externe mesure un vrai détecteur.</p></div><div class="safe-tag">USAGE RECHERCHE SEULEMENT</div></section>
 
-<div class="workspace"><section class="panel"><div class="panel-pad"><header class="panel-head"><div><div class="eyebrow">Nouvelle mesure</div><h2>Composer un test</h2></div><span class="step">BÊTA · RECHERCHE</span></header>
+<section class="panel caveat-panel"><div class="panel-pad"><div class="eyebrow">Limite méthodologique à connaître avant d'interpréter</div><p id="methodCaveat" class="profile-help"></p></div></section>
 
-<div class="flow" aria-label="Pipeline"><div><b>01 · TEXTE</b>Choisir</div><div><b>02 · ATTAQUE</b>Appliquer</div><div><b>03 · DÉTECTION</b>Mesurer</div><div><b>04 · STATISTIQUE</b>Comparer</div></div>
+<div class="workspace"><section class="panel"><div class="panel-pad"><header class="panel-head"><div><div class="eyebrow">Nouvel essai</div><h2>Composer un test</h2></div><span class="step">BÊTA · RECHERCHE</span></header>
 
-<div class="form-grid"><label>Source du texte<select id="sourceMode"><option value="sample">Échantillon de démonstration du dépôt</option><option value="free">Texte libre (collé)</option></select></label>
-<label id="sampleWrap">Échantillon<select id="sample"></select></label></div>
-<label id="freeWrap" hidden>Texte libre<textarea id="freeText" placeholder="Collez ici un texte (40 caractères minimum). Rappel : s'il n'a pas été généré avec la clé de démonstration claude-awm, il lira comme « non détecté » — c'est attendu, pas une erreur."></textarea></label>
+<div class="flow" aria-label="Pipeline"><div><b>01 · TEXTE</b>Choisir</div><div><b>02 · ATTAQUE</b>Appliquer</div><div><b>03 · VARIANTES</b>Copier</div><div><b>04 · DÉTECTEUR</b>Consigner</div></div>
+
+<div class="form-grid"><label>Source du texte<select id="sourceMode"><option value="free">Texte libre (collé)</option><option value="sample">Échantillon de démonstration du dépôt</option></select></label>
+<label id="sampleWrap" hidden>Échantillon<select id="sample"></select></label></div>
+<label id="freeWrap">Texte libre<textarea id="freeText" placeholder="Collez ici le texte à tester (40 caractères minimum)."></textarea></label>
+
+<label>Libellé de l'essai (facultatif, pour retrouver la ligne dans le CSV)<input id="label" type="text" maxlength="120" placeholder="ex. copie 12, production IA non retouchée"></label>
 
 <label>Attaque à appliquer<select id="attack"></select></label>
-<p id="attackHelp" class="profile-help">Les attaques sont des transformations de texte documentées par le dépôt (caractères invisibles, homoglyphes, markdown, etc.).</p>
+<p id="attackHelp" class="profile-help"></p>
 
-<label class="confirm"><input id="confirm" type="checkbox"><span>Je confirme que cette mesure sert une analyse de recherche/statistique pour la thèse, et non à produire un texte dissimulant une origine IA.</span></label>
-<button id="run" class="primary">Lancer la mesure</button>
-<p id="status" class="status" role="status">Prêt pour une nouvelle mesure.</p>
+<label class="confirm"><input id="confirm" type="checkbox"><span>Je confirme que cet essai sert une analyse de recherche/statistique pour la thèse, et non à produire un texte dissimulant une origine IA.</span></label>
+<button id="run" class="primary">Lancer l'essai</button>
+<p id="status" class="status" role="status">Prêt pour un nouvel essai.</p>
 </div></section>
 
-<aside class="panel"><div class="panel-pad"><header class="history-head"><div><div class="eyebrow">Journal</div><h2>Mesures</h2></div><span id="historyCount" class="counter">0</span></header><div id="history" class="history"><p class="empty">Chargement de l'historique…</p></div></div></aside></div>
+<aside class="panel"><div class="panel-pad"><header class="history-head"><div><div class="eyebrow">Journal</div><h2>Essais</h2></div><span id="historyCount" class="counter">0</span></header><div id="history" class="history"><p class="empty">Chargement de l'historique…</p></div></div></aside></div>
 
-<section id="result" class="panel result" hidden><div class="panel-pad"><header class="result-head"><div><div class="eyebrow">Mesure terminée</div><h2 id="reportTitle">Rapport</h2></div><span id="verdictPill" class="risk-pill">VERDICT</span></header>
-<div id="metrics" class="metrics"></div>
+<section id="result" class="panel result" hidden><div class="panel-pad"><header class="result-head"><div><div class="eyebrow">Essai terminé</div><h2 id="reportTitle">Rapport</h2></div><span id="normPill" class="risk-pill">NORMALISATION</span></header>
+
 <p id="caveat" class="profile-help"></p>
-<label>Texte attaqué (artefact de recherche journalisé — à mesurer avec votre détecteur externe)<textarea id="attackedText" readonly rows="8"></textarea></label>
-<button id="copyAttacked" class="button" type="button">Copier le texte attaqué</button>
-<p id="copyStatus" class="status" role="status"></p>
+
+<div id="variants" class="variants"></div>
+
+<header class="panel-head measure-head"><div><div class="eyebrow">Détecteur externe</div><h2>Consigner un résultat</h2></div></header>
+<p class="profile-help">Soumettez le texte d'une variante à votre détecteur, puis relevez ici le pourcentage obtenu. C'est la seule mesure du rapport qui porte sur un vrai détecteur.</p>
+<div class="form-grid"><label>Variante mesurée<select id="mVariant"></select></label>
+<label>Détecteur utilisé<input id="mDetector" type="text" maxlength="120" placeholder="nom du service"></label></div>
+<div class="form-grid"><label>Pourcentage « généré par IA »<input id="mPercent" type="number" min="0" max="100" step="0.1" placeholder="0 à 100"></label>
+<label>Note (facultatif)<input id="mNote" type="text" maxlength="500" placeholder="verdict affiché, remarque…"></label></div>
+<button id="recordBtn" class="primary">Consigner la mesure</button>
+<p id="measureStatus" class="status" role="status"></p>
+<div id="measurements" class="measurements"></div>
 </div></section>
 
 </main><script defer src="/test-contournement.js"></script><script defer src="/aios-shell.js"></script></body></html>

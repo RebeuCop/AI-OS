@@ -1,7 +1,20 @@
-/* Test de contournement -- reutilise les styles de robustesse-detecteurs.css.
-   Ce fichier ne contient que les quelques ajustements propres a cette page,
-   pour eviter de dupliquer une feuille de style quasi identique. */
-#freeWrap textarea{min-height:160px}
-.metric.wide{grid-column:span 2}
-.risk-pill.verdict-detected{color:var(--amber);border-color:var(--amber)}
-.risk-pill.verdict-not_detected{color:var(--green);border-color:var(--green)}
+/* Surcharges propres au Test de contournement.
+   Tout le reste (shell, hero, panel, metrics, history, confirm, primary…)
+   est repris de /robustesse-detecteurs.css, deja charge par la page. */
+.caveat-panel{margin:18px 0}
+.caveat-panel .profile-help{margin-bottom:0}
+.variants{display:grid;gap:14px;margin:18px 0 26px}
+.variant{border:1px solid var(--line);border-radius:18px;padding:16px;background:rgba(2,12,22,.45)}
+.variant header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.variant h3{font-size:1.05rem;margin:0}
+.variant .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.variant textarea{min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.84rem}
+.copy-btn{padding:7px 13px;font-size:.84rem;cursor:pointer}
+.measure-head{margin-top:26px}
+.measurements{margin-top:18px}
+input[type=text],input[type=number]{width:100%;color:var(--ink);background:#061522;border:1px solid #2b5269;border-radius:14px;padding:13px 14px;outline:0;font:inherit}
+input[type=text]:focus,input[type=number]:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(104,228,255,.1)}
+.measure-table{width:100%;border-collapse:collapse;font-size:.86rem}
+.measure-table th{text-align:left;color:var(--cyan);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid var(--line)}
+.measure-table td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.06);color:#c8dbe7}
+@media(max-width:680px){.variant .metrics{grid-template-columns:1fr}}
