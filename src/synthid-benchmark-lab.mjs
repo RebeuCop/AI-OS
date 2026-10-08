@@ -102,11 +102,11 @@ export function createSynthidBenchmarkLab({ root = DEFAULT_ROOT } = {}) {
     config() {
       return {
         beta: true,
-        scope: 'research_measurement_only',
+        scope: 'research_measurement_and_transform',
         attacks: ATTACKS,
         samples: readSamples().map(({ text, ...meta }) => meta),
-        no_cleaned_text_output: true,
-        note: "Clé de démonstration claude-awm uniquement. N'évalue aucun détecteur de production réel (ni celui d'Anthropic, d'OpenAI, de Google, ni un outil comme Turnitin/GPTZero).",
+        exposes_attacked_text: true,
+        note: "Le texte attaqué est affiché pour permettre une mesure externe (le détecteur personnel de l'utilisateur) dans le cadre de l'article annexe de la thèse sur le contournement et l'efficacité des détecteurs. Chaque mesure est journalisée (hash du texte source, horodatage, attaque appliquée) : cet outil documente une transformation testée à des fins de recherche, il n'est pas destiné à produire un texte prêt à être soumis ou publié. Le z-score fourni ici reste secondaire et ne porte que sur la clé de démonstration claude-awm : il n'évalue aucun détecteur de production réel (ni celui d'Anthropic, d'OpenAI, de Google, ni un outil comme Turnitin/GPTZero).",
       };
     },
     async analyze(input = {}) {
@@ -136,14 +136,15 @@ export function createSynthidBenchmarkLab({ root = DEFAULT_ROOT } = {}) {
         sample_id: input.sample_id || null,
         input_hash: sha(text),
         attack,
+        attacked_text: probe.attacked_text,
+        attacked_text_persisted: true,
         z_score: probe.z_score,
         mean_g: probe.mean_g,
         tokens_scored: probe.tokens_scored,
         threshold: probe.threshold,
         detected: probe.detected,
-        attacked_text_persisted: false,
-        policy: { synthetic_or_demo_key_only: true, no_evasion_export: true, no_detector_bypass: true, research_measurement_only: true },
-        caveat: "Cette mesure porte sur la clé de démonstration claude-awm, pas sur un détecteur de production réel.",
+        policy: { demo_key_measurement_secondary: true, attacked_text_logged: true, research_measurement_only: true, not_for_submission: true },
+        caveat: "Le texte attaqué ci-dessus est un artefact de recherche journalisé (hash du texte source + horodatage) : il documente une transformation testée pour la thèse, il n'est pas destiné à être soumis ou publié comme texte « nettoyé ». Le z-score ne porte que sur la clé de démonstration claude-awm, pas sur un détecteur de production réel.",
       };
       atomic(path.join(root, id + '.json'), report);
       return report;

@@ -10,8 +10,9 @@ const lab = createSynthidBenchmarkLab({ root });
 // config() exposes the attack ladder and never claims it can clean text.
 const cfg = lab.config();
 assert.ok(Array.isArray(cfg.attacks) && cfg.attacks.length > 0, 'la liste des attaques doit être non vide');
-assert.strictEqual(cfg.no_cleaned_text_output, true, 'le contrat doit afficher no_cleaned_text_output: true');
+assert.strictEqual(cfg.exposes_attacked_text, true, 'le contrat doit afficher exposes_attacked_text: true');
 assert.ok(/clé de démonstration/i.test(cfg.note), 'la note doit rappeler la limite de la clé de démonstration');
+assert.ok(/pas destiné à (produire|être soumis)/i.test(cfg.note), 'la note doit rappeler que le texte attaqué ne sert pas à la soumission');
 
 // analyze() refuses silently-defaulted research confirmation.
 await assert.rejects(

@@ -19,6 +19,8 @@ function render(r) {
     ['tokens mesurés', r.tokens_scored ?? '—'],
   ].map(x => '<div class="metric"><strong>' + esc(x[1]) + '</strong><span>' + esc(x[0]) + '</span></div>').join('');
   $('caveat').textContent = r.caveat || '';
+  $('attackedText').value = r.attacked_text || '';
+  $('copyStatus').textContent = '';
   $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -60,12 +62,24 @@ $('run').addEventListener('click', async () => {
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || 'mesure refusée');
     render(d.report);
-    $('status').textContent = "Mesure terminée. Aucun texte n'a été exporté comme « nettoyé ».";
+    $('status').textContent = 'Mesure terminée et journalisée. Le texte attaqué ci-dessous est un artefact de recherche, pas un texte « prêt à soumettre ».';
     await load();
   } catch (e) {
     $('status').textContent = e.message;
   } finally {
     $('run').disabled = false; $('run').textContent = 'Lancer la mesure';
+  }
+});
+
+$('copyAttacked').addEventListener('click', async () => {
+  const value = $('attackedText').value;
+  if (!value) { $('copyStatus').textContent = 'Rien à copier.'; return; }
+  try {
+    await navigator.clipboard.writeText(value);
+    $('copyStatus').textContent = 'Copié. Rappel : usage de recherche/mesure uniquement, pas pour une soumission.';
+  } catch {
+    $('attackedText').select();
+    $('copyStatus').textContent = "Copie automatique indisponible : texte sélectionné, utilisez Ctrl+C.";
   }
 });
 

@@ -1,7 +1,7 @@
 <!doctype html><html lang="fr" data-aios-context="these"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test de contournement · AIOS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/aios-design-system.css"><link rel="stylesheet" href="/robustesse-detecteurs.css"><link rel="stylesheet" href="/test-contournement.css"></head><body><main id="aios-main-content" class="shell">
 <header class="hero"><div><div class="eyebrow">Miroir IA · recherche défensive</div><h1>Test de<br>contournement</h1><p class="lead">Mesurer statistiquement si une clé de filigrane de démonstration (projet de recherche externe) survit à une attaque, pour documenter la fragilité des détecteurs de texte IA dans la thèse — jamais pour produire un texte « nettoyé ».</p><nav class="actions"><a class="button" href="/robustesse-detecteurs">← Laboratoire de robustesse</a><a class="button" href="/univers">✦ Mon univers</a></nav></div><div class="orbit" aria-hidden="true"><div class="ring a"></div><div class="ring b"></div><div class="orb-core"></div><i class="node n1"></i><i class="node n2"></i><i class="node n3"></i></div></header>
 
-<section class="safety"><div class="shield">◇</div><div><strong>Mesure, pas contournement</strong><p>Ce test n'évalue que la clé de démonstration du dépôt de recherche claude-awm. Aucun détecteur de production réel (Anthropic, OpenAI, Google, Turnitin…) n'est concerné, et aucun texte « prêt à soumettre » n'est produit.</p></div><div class="safe-tag">STATISTIQUE SEULEMENT</div></section>
+<section class="safety"><div class="shield">◇</div><div><strong>Mesure journalisée, pas contournement</strong><p>Le z-score n'évalue que la clé de démonstration du dépôt de recherche claude-awm (aucun détecteur de production réel — Anthropic, OpenAI, Google, Turnitin… — n'est concerné). Le texte attaqué est affiché ci-dessous pour que vous puissiez le mesurer avec votre propre détecteur, à des fins de recherche pour la thèse : chaque mesure est journalisée (hash, horodatage, attaque) et n'est pas destinée à produire un texte « prêt à soumettre ».</p></div><div class="safe-tag">USAGE RECHERCHE SEULEMENT</div></section>
 
 <div class="workspace"><section class="panel"><div class="panel-pad"><header class="panel-head"><div><div class="eyebrow">Nouvelle mesure</div><h2>Composer un test</h2></div><span class="step">BÊTA · RECHERCHE</span></header>
 
@@ -24,6 +24,9 @@
 <section id="result" class="panel result" hidden><div class="panel-pad"><header class="result-head"><div><div class="eyebrow">Mesure terminée</div><h2 id="reportTitle">Rapport</h2></div><span id="verdictPill" class="risk-pill">VERDICT</span></header>
 <div id="metrics" class="metrics"></div>
 <p id="caveat" class="profile-help"></p>
+<label>Texte attaqué (artefact de recherche journalisé — à mesurer avec votre détecteur externe)<textarea id="attackedText" readonly rows="8"></textarea></label>
+<button id="copyAttacked" class="button" type="button">Copier le texte attaqué</button>
+<p id="copyStatus" class="status" role="status"></p>
 </div></section>
 
 </main><script defer src="/test-contournement.js"></script><script defer src="/aios-shell.js"></script></body></html>
