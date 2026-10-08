@@ -56,7 +56,7 @@
   }
 
   function createLink(definition, className) {
-    const link = node('a', {className, attrs:{href:definition.href}});
+    const link = node('a', {className, attrs:{href:definition.href, title:definition.label, 'aria-label':definition.label}});
     if (definition.symbol) link.append(node('span', {className:'aios-dock-symbol', text:definition.symbol, attrs:{'aria-hidden':'true'}}));
     link.append(node('span', {text:definition.label}));
     return link;
@@ -110,7 +110,7 @@
       {label:'Écrire', href:'/manuscrit', symbol:'✎'},
       {label:'Parler', href:`/aios-live?project=${conversationContext}`, symbol:'◈'}
     ].forEach(item => dock.append(createLink(item, 'aios-dock-link')));
-    const menuButton = node('button', {className:'aios-dock-menu', attrs:{type:'button','aria-expanded':'false','aria-controls':'aios-command-drawer','aria-label':'Ouvrir tous les espaces AIOS'}});
+    const menuButton = node('button', {className:'aios-dock-menu', attrs:{type:'button',title:'Tous les espaces','aria-expanded':'false','aria-controls':'aios-command-drawer','aria-label':'Ouvrir tous les espaces AIOS'}});
     menuButton.append(node('span', {className:'aios-dock-symbol', text:'☰', attrs:{'aria-hidden':'true'}}), node('span', {text:'Menu'}));
     dock.append(menuButton);
 
