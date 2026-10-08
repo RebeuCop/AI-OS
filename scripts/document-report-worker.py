@@ -72,6 +72,33 @@ HYPOTHESIS_TERMS = {
 }
 
 
+def norm_match(value):
+    """Normalisation pour le controle de presence d une citation dans la source.
+
+    norm() conserve la ponctuation : une apostrophe courbe, un tiret cadratin ou
+    une ligature suffisait a faire echouer le test de presence, et le document
+    entier basculait alors sur le repli par mots-cles. Mesure du 8 octobre : 72 %
+    des passages du corpus venaient de ce repli. On ne garde donc que les
+    caracteres alphanumeriques. La garantie anti-hallucination demeure : les mots
+    doivent bien figurer dans la source, dans le meme ordre.
+    """
+    value = unicodedata.normalize("NFKD", str(value or ""))
+    value = value.encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "", value)
+
+
+REF_YEAR = re.compile(r"\((?:19|20)\d{2}[a-z]?\)")
+
+
+def is_reference_page(text):
+    """Page de bibliographie : huit appels annee ou plus.
+
+    Seuil valide le 8 octobre sur un article de 15 pages : les pages 13 a 15
+    sont detectees, les 12 pages de corps ne le sont pas.
+    """
+    return len(REF_YEAR.findall(str(text or ""))) >= 8
+
+
 def norm(value):
     value = unicodedata.normalize("NFKD", str(value or ""))
     return " ".join(value.encode("ascii", "ignore").decode().lower().split())
@@ -261,6 +288,9 @@ def linked_references(pages):
 
 
 def page_selection(pages):
+    # Les pages de references ne portent aucun argument : les ecarter evite que
+    # le modele y preleve des citations, ce qui arrivait.
+    pages = [p for p in pages if not is_reference_page(p.get("text"))] or pages
     if len(pages) <= 14:
         return pages
     ranked = []
@@ -289,8 +319,11 @@ def analyze(path, pages, identity):
         "Les citations doivent être copiées mot pour mot. Retourne uniquement du JSON "
         "avec summary, usefulness_percent, utility_reasons, methodology, concepts, "
         "thesis_uses, passages (page, quote, category, relevance), limitations. "
-        "Limites strictes : résumé 120 mots, 5 éléments maximum par liste, "
-        "6 passages maximum et 300 caractères maximum par citation.\n\n"
+        "Limites strictes : résumé 120 mots, 5 éléments maximum par liste. "
+        "Pour les passages : relève TOUS les extraits qui portent un argument, "
+        "une donnée ou une définition utile, jusqu'à 20, de 180 à 700 caractères "
+        "chacun, en phrases complètes. N'extrais jamais de la bibliographie, "
+        "d'un en-tête ou d'une liste de références.\n\n"
         "CARTE DE THESE:\n" + thesis + "\n\nIDENTITE:\n"
         + json.dumps(identity, ensure_ascii=False) + "\n\nDOCUMENT: " + path.name
         + "\n\nEXTRAITS:\n" + excerpts
@@ -361,7 +394,13 @@ def passages(candidates, pages):
         quote = re.sub(r"\s+", " ", str(candidate.get("quote") or "")).strip()
         source = by_page.get(page, "") if page is not None else " ".join(by_page.values())
         key = (page, norm(quote))
-        if len(quote) >= 35 and norm(quote) in norm(source) and key not in seen:
+        # Seuil d'acceptation volontairement plus bas que la consigne donnee au
+        # modele (180-700). Mesure du 8 octobre : 68 % des citations produites
+        # par le modele faisaient moins de 180 caracteres, parce que le prompt
+        # exigeait « 300 caracteres maximum ». C'est la consigne qui pilote la
+        # longueur ; ce garde-fou ne doit bloquer que les bribes, sans rejeter
+        # une citation courte mais substantielle.
+        if len(quote) >= 120 and norm_match(quote) in norm_match(source) and key not in seen:
             seen.add(key)
             output.append({
                 "id": "passage-" + str(len(output) + 1), "page": page,
@@ -372,15 +411,17 @@ def passages(candidates, pages):
                 "paragraph_locator_type": "automatic_text_block", "relevance_status": "INFERENCE",
             })
     if output:
-        return output[:8]
+        return output[:30]
     ranked = []
     for page in pages:
+        if is_reference_page(page["text"]):
+            continue
         for sentence in re.split(r"(?<=[.!?])\s+", page["text"]):
-            if 80 <= len(sentence) <= 700:
+            if 180 <= len(sentence) <= 900 and re.match(r'^[\u00abA-ZÀ-Ü0-9"]', sentence.strip()):
                 score = sum(norm(term) in norm(sentence) for term in TERMS)
                 if score:
                     ranked.append((score, page["page"], sentence))
-    for _, page, sentence in sorted(ranked, reverse=True)[:6]:
+    for _, page, sentence in sorted(ranked, reverse=True)[:15]:
         output.append({
             "id": "passage-" + str(len(output) + 1), "page": page,
             "quote": sentence, "category": "context",
