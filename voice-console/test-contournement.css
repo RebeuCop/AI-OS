@@ -1,0 +1,7 @@
+/* Test de contournement -- reutilise les styles de robustesse-detecteurs.css.
+   Ce fichier ne contient que les quelques ajustements propres a cette page,
+   pour eviter de dupliquer une feuille de style quasi identique. */
+#freeWrap textarea{min-height:160px}
+.metric.wide{grid-column:span 2}
+.risk-pill.verdict-detected{color:var(--amber);border-color:var(--amber)}
+.risk-pill.verdict-not_detected{color:var(--green);border-color:var(--green)}

@@ -44,6 +44,7 @@ import {addLongProjectContribution,createLongProject,getLongProject,getLongProje
 import {getCoherenceReport,listCoherenceReports,resolveCoherenceReport,runCoherenceAudit} from './doctoral-manuscript-coherence.mjs';
 import {listModelBenchmarks,runModelBenchmark} from './model-lab.mjs';
 import {createRobustnessLab} from './detector-robustness-lab.mjs';
+import {createSynthidBenchmarkLab} from './synthid-benchmark-lab.mjs';
 import {getDoctoralModelCouncil,listDoctoralModelCouncils,queueDoctoralModelCouncil,resolveDoctoralModelCouncilDocument} from './doctoral-model-council.mjs';
 import {createThesisOutlineStudio} from './thesis-outline-studio.mjs';
 import {readSystemVersion} from './system-version.mjs';
@@ -175,6 +176,7 @@ async function doctoralAnalysisChat({system,user,maxTokens=3200,purpose='synthes
 }
 const thesisOutlineStudio = createThesisOutlineStudio({storagePath:'Z:\\AIOS\\05_PRODUCTIONS\\Manuscrit\\plan-interactif.json'});
 const robustnessLab = createRobustnessLab();
+const synthidBenchmarkLab = createSynthidBenchmarkLab();
 const podcastManager = createPodcastManager({
   chat:podcastChat,
   sourceResolver:input => resolvePodcastSources(input, {endpoint:OLLAMA}),
@@ -810,6 +812,15 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'POST' && (url.pathname === '/api/robustness-lab' || url.pathname === '/voice-api/robustness-lab')) {
     if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,201,{success:true,report:robustnessLab.analyze(await readJson(req))})}catch(error){return reply(res,400,{success:false,error:'analyse défensive refusée ('+error.message+')'})}
+  }
+  if (req.method === 'GET' && (url.pathname === '/test-contournement' || url.pathname === '/test-contournement.html')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès privé requis'});res.writeHead(200,podcastPageHeaders());return fs.createReadStream(path.join(PUBLIC,'test-contournement.html')).pipe(res);
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/test-contournement' || url.pathname === '/voice-api/test-contournement')) {
+    if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});return reply(res,200,{...synthidBenchmarkLab.config(),reports:synthidBenchmarkLab.list()});
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/test-contournement' || url.pathname === '/voice-api/test-contournement')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{error:'accès refusé'});try{return reply(res,201,{success:true,report:await synthidBenchmarkLab.analyze(await readJson(req))})}catch(error){return reply(res,400,{success:false,error:'mesure refusée ('+error.message+')'})}
   }
   if (req.method === 'GET' && (url.pathname === '/api/model-lab' || url.pathname === '/voice-api/model-lab')) {
     if(!trustedPodcastRequest(req))return reply(res,403,{error:'accès refusé'});return reply(res,200,listModelBenchmarks());

@@ -1,0 +1,29 @@
+<!doctype html><html lang="fr" data-aios-context="these"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test de contournement · AIOS</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/aios-design-system.css"><link rel="stylesheet" href="/robustesse-detecteurs.css"><link rel="stylesheet" href="/test-contournement.css"></head><body><main id="aios-main-content" class="shell">
+<header class="hero"><div><div class="eyebrow">Miroir IA · recherche défensive</div><h1>Test de<br>contournement</h1><p class="lead">Mesurer statistiquement si une clé de filigrane de démonstration (projet de recherche externe) survit à une attaque, pour documenter la fragilité des détecteurs de texte IA dans la thèse — jamais pour produire un texte « nettoyé ».</p><nav class="actions"><a class="button" href="/robustesse-detecteurs">← Laboratoire de robustesse</a><a class="button" href="/univers">✦ Mon univers</a></nav></div><div class="orbit" aria-hidden="true"><div class="ring a"></div><div class="ring b"></div><div class="orb-core"></div><i class="node n1"></i><i class="node n2"></i><i class="node n3"></i></div></header>
+
+<section class="safety"><div class="shield">◇</div><div><strong>Mesure, pas contournement</strong><p>Ce test n'évalue que la clé de démonstration du dépôt de recherche claude-awm. Aucun détecteur de production réel (Anthropic, OpenAI, Google, Turnitin…) n'est concerné, et aucun texte « prêt à soumettre » n'est produit.</p></div><div class="safe-tag">STATISTIQUE SEULEMENT</div></section>
+
+<div class="workspace"><section class="panel"><div class="panel-pad"><header class="panel-head"><div><div class="eyebrow">Nouvelle mesure</div><h2>Composer un test</h2></div><span class="step">BÊTA · RECHERCHE</span></header>
+
+<div class="flow" aria-label="Pipeline"><div><b>01 · TEXTE</b>Choisir</div><div><b>02 · ATTAQUE</b>Appliquer</div><div><b>03 · DÉTECTION</b>Mesurer</div><div><b>04 · STATISTIQUE</b>Comparer</div></div>
+
+<div class="form-grid"><label>Source du texte<select id="sourceMode"><option value="sample">Échantillon de démonstration du dépôt</option><option value="free">Texte libre (collé)</option></select></label>
+<label id="sampleWrap">Échantillon<select id="sample"></select></label></div>
+<label id="freeWrap" hidden>Texte libre<textarea id="freeText" placeholder="Collez ici un texte (40 caractères minimum). Rappel : s'il n'a pas été généré avec la clé de démonstration claude-awm, il lira comme « non détecté » — c'est attendu, pas une erreur."></textarea></label>
+
+<label>Attaque à appliquer<select id="attack"></select></label>
+<p id="attackHelp" class="profile-help">Les attaques sont des transformations de texte documentées par le dépôt (caractères invisibles, homoglyphes, markdown, etc.).</p>
+
+<label class="confirm"><input id="confirm" type="checkbox"><span>Je confirme que cette mesure sert une analyse de recherche/statistique pour la thèse, et non à produire un texte dissimulant une origine IA.</span></label>
+<button id="run" class="primary">Lancer la mesure</button>
+<p id="status" class="status" role="status">Prêt pour une nouvelle mesure.</p>
+</div></section>
+
+<aside class="panel"><div class="panel-pad"><header class="history-head"><div><div class="eyebrow">Journal</div><h2>Mesures</h2></div><span id="historyCount" class="counter">0</span></header><div id="history" class="history"><p class="empty">Chargement de l'historique…</p></div></div></aside></div>
+
+<section id="result" class="panel result" hidden><div class="panel-pad"><header class="result-head"><div><div class="eyebrow">Mesure terminée</div><h2 id="reportTitle">Rapport</h2></div><span id="verdictPill" class="risk-pill">VERDICT</span></header>
+<div id="metrics" class="metrics"></div>
+<p id="caveat" class="profile-help"></p>
+</div></section>
+
+</main><script defer src="/test-contournement.js"></script><script defer src="/aios-shell.js"></script></body></html>
