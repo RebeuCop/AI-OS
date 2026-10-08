@@ -10,7 +10,7 @@ assert.match(portal,/applyLibraryClassifications/);
 assert.match(server,/voice-api\/library\/classify/);
 assert.match(server,/voice-api\/library\/reference/);
 assert.match(server,/lecteur-document/);
-assert.match(page,/Classer ce document/);
+assert.match(page,/Modifier le classement proposé par le robot/);
 assert.match(page,/\['reading','À lire'\]/);
 assert.match(page,/Priorité haute/);
 assert.match(page,/suggested_section/);
