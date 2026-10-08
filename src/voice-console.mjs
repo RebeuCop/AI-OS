@@ -46,6 +46,7 @@ import {listModelBenchmarks,runModelBenchmark} from './model-lab.mjs';
 import {createRobustnessLab} from './detector-robustness-lab.mjs';
 import {getDoctoralModelCouncil,listDoctoralModelCouncils,queueDoctoralModelCouncil,resolveDoctoralModelCouncilDocument} from './doctoral-model-council.mjs';
 import {createThesisOutlineStudio} from './thesis-outline-studio.mjs';
+import {readSystemVersion} from './system-version.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'voice-console');
@@ -1290,6 +1291,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && (url.pathname === '/api/library' || url.pathname === '/voice-api/library')) {
     try { return reply(res, 200, listLibrary()); }
     catch (error) { return reply(res, 500, {error: `bibliothèque indisponible (${error.message})`}); }
+  }
+  if (req.method === 'GET' && (url.pathname === '/api/version' || url.pathname === '/voice-api/version')) {
+    try { return reply(res, 200, {success:true, ...readSystemVersion()}); }
+    catch (error) { return reply(res, 500, {success:false, error:'version AIOS indisponible (' + error.message + ')'}); }
   }
   if (await handleZoteroHttpRoute({req, res, url})) return;
   if (req.method === 'GET' && (url.pathname === '/api/library/rag-status' || url.pathname === '/voice-api/library/rag-status')) {

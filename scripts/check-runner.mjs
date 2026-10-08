@@ -21,7 +21,8 @@ const preferredOrder = [
   'check:doctoral-lab',
   'check:quality-center',
   'check:model-council',
-  'check:zotero'
+  'check:zotero',
+  'check:version'
 ];
 const available = preferredOrder.filter((name) => packageJson.scripts?.[name]);
 const args = process.argv.slice(2);

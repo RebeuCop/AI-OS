@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {readSystemVersion} from '../src/system-version.mjs';
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aios-version-')),file=path.join(dir,'VERSION.json');
+fs.writeFileSync(file,JSON.stringify({product:'AIOS',version:'0.9.0',channel:'beta'}),'utf8');
+assert.equal(readSystemVersion(file).version,'0.9.0');
+fs.writeFileSync(file,JSON.stringify({product:'AIOS',version:'invalide'}),'utf8');
+assert.throws(()=>readSystemVersion(file),/invalide/);
+fs.rmSync(dir,{recursive:true,force:true});
+console.log('system-version-contract: OK');

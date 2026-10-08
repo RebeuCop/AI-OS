@@ -1,6 +1,6 @@
 {
   "name": "aios-gateway",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -19,7 +19,10 @@
     "check:model-council": "node --check src/doctoral-model-council.mjs && node --check voice-console/conseil-modeles.js && node --check src/voice-console.mjs && node tests/doctoral-model-council-contract.mjs",
     "check:decisions": "node --check src/doctoral-decision-registry.mjs && node --check src/agent-worker.mjs && node --check src/voice-console.mjs && node tests/doctoral-decision-registry-contract.mjs",
     "check:summary": "node scripts/check-runner.mjs",
-    "check:zotero": "node --check src/zotero-http-routes.mjs && node --check src/voice-console.mjs && node tests/zotero-reading-notes-contract.mjs && node tests/zotero-http-routes-contract.mjs"
+    "check:zotero": "node --check src/zotero-http-routes.mjs && node --check src/voice-console.mjs && node tests/zotero-reading-notes-contract.mjs && node tests/zotero-http-routes-contract.mjs",
+    "version:check": "node scripts/check-aios-version.mjs",
+    "version:set": "node scripts/set-aios-version.mjs",
+    "check:version": "node --check src/system-version.mjs && node --check scripts/check-aios-version.mjs && node --check scripts/set-aios-version.mjs && node tests/system-version-contract.mjs && node scripts/check-aios-version.mjs"
   },
   "engines": {
     "node": ">=22"
