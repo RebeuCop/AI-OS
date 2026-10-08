@@ -16,10 +16,10 @@
 //   choix terminologiques ambigus).
 
 const DEFAULT_ENDPOINT = 'http://127.0.0.1:11434/api/chat';
-// Modele de conversation par defaut : il est maintenu charge en memoire par
-// warm-conversation-model.ps1, ce qui compte dans une boucle de tri ou la
-// traduction est demandee passage apres passage.
-const DEFAULT_MODEL = process.env.AIOS_TRANSLATION_MODEL || 'gemma3:12b-it-q4_K_M';
+// Qwen est utilise par defaut pour cette tache specialisee : il traduit les
+// titres bibliographiques plus regulierement que le modele conversationnel,
+// sans que son mode de reflexion soit necessaire.
+const DEFAULT_MODEL = process.env.AIOS_TRANSLATION_MODEL || 'qwen3.5:9b-q4_K_M';
 const MAX_CHARS = 6000;
 
 const SYSTEM = [
@@ -41,7 +41,7 @@ const SYSTEM = [
 // Detection de langue volontairement grossiere : il ne s'agit pas de
 // classifier, seulement d'eviter de faire tourner un modele sur un passage
 // deja francais. En cas de doute, on traduit.
-const FR = /\b(le|la|les|des|une|dans|qui|que|pour|est|sont|avec|cette|sur|par|aux|leur|plus|entre|ainsi|dont|etre|être|ete|été)\b/gi;
+const FR = /\b(le|la|les|un|une|des|de|du|au|aux|en|et|ou|dans|qui|que|pour|est|sont|avec|ce|ces|cette|sur|par|leur|leurs|selon|plus|entre|ainsi|dont|ils|elles|nous|vous|se|etre|être|ete|été)\b/gi;
 const EN = /\b(the|of|and|to|in|that|is|are|for|with|this|as|by|from|which|their|has|been|between|such)\b/gi;
 
 export function looksFrench(text) {
@@ -89,7 +89,7 @@ export function createPassageTranslator({ endpoint = DEFAULT_ENDPOINT, model = D
           signal: controller.signal,
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            model, stream: false, format: 'json', keep_alive: '10m',
+            model, stream: false, think: false, format: 'json', keep_alive: '10m',
             options: { num_predict: 1600, temperature: 0.1 },
             messages: [
               { role: 'system', content: SYSTEM },
@@ -108,6 +108,19 @@ export function createPassageTranslator({ endpoint = DEFAULT_ENDPOINT, model = D
         }
         const translation = String(parsed.traduction || parsed.translation || '').trim();
         if (!translation) throw new Error('traduction vide');
+
+        // Ne jamais afficher un passage anglais inchange comme une traduction.
+        const comparable = value => String(value).replace(/\s+/g, ' ').trim().toLowerCase();
+        if (!looksFrench(text) && comparable(translation) === comparable(text)) {
+          throw new Error('le modèle a renvoyé le passage sans le traduire');
+        }
+
+        // Controle structurel anti-invention : une traduction ne peut pas
+        // introduire une URL ou un DOI qui n'existe pas dans la source.
+        const references = value => String(value).match(/https?:\/\/[^\s)\]}]+|\b10\.\d{4,9}\/[-._;()/:A-Z0-9]+/gi) || [];
+        const sourceReferences = new Set(references(text).map(value => value.toLowerCase()));
+        const invented = references(translation).filter(value => !sourceReferences.has(value.toLowerCase()));
+        if (invented.length) throw new Error('traduction rejetée : URL ou DOI ajouté par le modèle');
 
         return {
           already_french: false,
