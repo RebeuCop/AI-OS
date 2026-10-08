@@ -79,6 +79,27 @@ button{font:inherit;cursor:pointer}
   border-left:2px solid rgba(185,144,255,.45);background:rgba(185,144,255,.05);
   border-radius:0 12px 12px 0}
 
+/* Traduction : delibérément subordonnée au passage. Sans-serif, plus petite,
+   en retrait — elle aide à lire la source, elle ne la remplace pas et ne se
+   cite pas. Le bandeau de statut est affiché, pas rangé dans un coin. */
+.tr-line{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tr-btn{border:1px solid var(--aios-border,rgba(171,218,239,.16));background:rgba(2,12,22,.5);
+  color:#c8dbe7;border-radius:999px;padding:7px 14px;font-size:.8rem;transition:.16s;
+  display:inline-flex;align-items:center;gap:8px}
+.tr-btn:hover{border-color:var(--aios-accent,#7ce7ff);transform:translateY(-1px)}
+.tr-btn:disabled{opacity:.5;cursor:wait;transform:none}
+.tr-note{font-size:.74rem;color:var(--aios-muted,#9bb7c8)}
+.tr-box{margin-top:14px;border-left:2px solid rgba(124,231,255,.4);
+  background:rgba(124,231,255,.045);border-radius:0 14px 14px 0;padding:14px 17px}
+.tr-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800;
+  color:var(--aios-accent,#7ce7ff);margin-bottom:9px}
+.tr-head .warn{color:#ffd79a;letter-spacing:.06em;text-transform:none;font-weight:600;font-size:.72rem}
+.tr-text{font-size:.98rem;line-height:1.62;color:#dbeaf4;max-width:66ch;overflow-wrap:anywhere}
+.tr-amb{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.tr-amb li{font-size:.78rem;color:var(--aios-muted,#9bb7c8)}
+.tr-amb b{color:#ffd79a;font-weight:700}
+
 .field{margin-top:22px}
 .field > span{display:block;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;
   color:var(--aios-muted,#9bb7c8);font-weight:800;margin-bottom:10px}
@@ -234,6 +255,9 @@ function render() {
       '</div></div>' +
 
       '<p class="quote">' + esc(s.quote || '(passage vide)') + '</p>' +
+      '<div class="tr-line"><button class="tr-btn" id="bTr">Traduire en français <kbd>T</kbd></button>' +
+        '<span class="tr-note">aide à la lecture — la traduction n’est pas la source et n’est enregistrée nulle part</span></div>' +
+      '<div id="trBox"></div>' +
       (c.relevance ? '<p class="why">' + esc(c.relevance) + '</p>' : '') +
 
       '<div class="field"><span>Rattacher à — touches 1 à ' + Object.keys(BUCKETS).length + '</span>' +
@@ -257,9 +281,10 @@ function render() {
     '</article>' +
     '<div class="hints"><span><kbd>1</kbd>…<kbd>' + Object.keys(BUCKETS).length + '</kbd> rattachements</span>' +
       '<span><kbd>A</kbd> retenir</span><span><kbd>C</kbd> corriger</span><span><kbd>R</kbd> écarter</span>' +
-      '<span><kbd>←</kbd> revenir</span></div>';
+      '<span><kbd>T</kbd> traduire</span><span><kbd>←</kbd> revenir</span></div>';
 
   renderChips();
+  $('bTr').onclick = translate;
   $('bOk').onclick = () => decide('accepted');
   $('bFix').onclick = () => openNote(true);
   $('bNo').onclick = () => decide('rejected');
@@ -338,6 +363,49 @@ async function decide(decision) {
   }
 }
 
+// La traduction est demandée à la demande et n'est jamais conservée : elle
+// disparaît au passage suivant, comme le veut son statut (non citable, non
+// enregistrée). Elle n'entre jamais dans la charge utile d'une décision.
+const trCache = new Map();   // id -> rendu, le temps de la session seulement
+
+async function translate() {
+  const c = current(), box = $('trBox'), btn = $('bTr');
+  if (!c || !box) return;
+  if (trCache.has(c.id)) { box.innerHTML = trCache.get(c.id); return; }
+  btn.disabled = true; btn.textContent = 'Traduction en cours…';
+  try {
+    const r = await fetch('/voice-api/passage-translation', {
+      method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({text: (c.source || {}).quote || ''}),
+    });
+    const d = await r.json();
+    // La route de traduction est récente : tant que le gateway n'a pas
+    // redémarré, elle n'existe pas dans le processus en cours.
+    if (r.status === 404) throw new Error("La traduction demande un redémarrage du gateway (la route n'est pas encore chargée) : scripts\\start-voice-console.ps1");
+    if (!r.ok) throw new Error(d.error || 'traduction indisponible');
+    let html;
+    if (d.already_french) {
+      html = '<div class="tr-box"><div class="tr-head">Traduction inutile</div>' +
+        '<div class="tr-text">' + esc(d.note) + '</div></div>';
+    } else {
+      html = '<div class="tr-box"><div class="tr-head">Traduction automatique' +
+        '<span class="warn">· ce n’est pas la source : citez le passage original</span></div>' +
+        '<div class="tr-text">' + esc(d.translation) + '</div>' +
+        ((d.ambiguities || []).length
+          ? '<ul class="tr-amb">' + d.ambiguities.map(a =>
+              '<li><b>' + esc(a.term) + '</b> — ' + esc(a.reason) + '</li>').join('') + '</ul>'
+          : '') +
+        '</div>';
+    }
+    trCache.set(c.id, html);
+    box.innerHTML = html;
+  } catch (e) {
+    say('err', e.message);
+  } finally {
+    btn.disabled = false; btn.innerHTML = 'Traduire en français <kbd>T</kbd>';
+  }
+}
+
 function next() { i += 1; render(); }
 function back() { if (i > 0) { i -= 1; render(); } }
 
@@ -371,6 +439,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'c') { e.preventDefault(); openNote(true); }
   else if (k === 'r') { e.preventDefault(); decide('rejected'); }
   else if (k === 'n') { e.preventDefault(); openNote(false); }
+  else if (k === 't') { e.preventDefault(); translate(); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); back(); }
   else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
 });

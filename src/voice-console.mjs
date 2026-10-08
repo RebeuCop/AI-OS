@@ -45,6 +45,7 @@ import {getCoherenceReport,listCoherenceReports,resolveCoherenceReport,runCohere
 import {listModelBenchmarks,runModelBenchmark} from './model-lab.mjs';
 import {createRobustnessLab} from './detector-robustness-lab.mjs';
 import {createSynthidBenchmarkLab} from './synthid-benchmark-lab.mjs';
+import {createPassageTranslator} from './passage-translation.mjs';
 import {getDoctoralModelCouncil,listDoctoralModelCouncils,queueDoctoralModelCouncil,resolveDoctoralModelCouncilDocument} from './doctoral-model-council.mjs';
 import {createThesisOutlineStudio} from './thesis-outline-studio.mjs';
 import {readSystemVersion} from './system-version.mjs';
@@ -177,6 +178,7 @@ async function doctoralAnalysisChat({system,user,maxTokens=3200,purpose='synthes
 const thesisOutlineStudio = createThesisOutlineStudio({storagePath:'Z:\\AIOS\\05_PRODUCTIONS\\Manuscrit\\plan-interactif.json'});
 const robustnessLab = createRobustnessLab();
 const synthidBenchmarkLab = createSynthidBenchmarkLab();
+const passageTranslator = createPassageTranslator();
 const podcastManager = createPodcastManager({
   chat:podcastChat,
   sourceResolver:input => resolvePodcastSources(input, {endpoint:OLLAMA}),
@@ -1047,6 +1049,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && (url.pathname === '/api/evidence-workshop/decision' || url.pathname === '/voice-api/evidence-workshop/decision')) {
     try { return reply(res, 200, saveEvidenceDecision(await readJson(req))); }
     catch (error) { return reply(res, 400, {error:`validation refusée (${error.message})`}); }
+  }
+  // Traduction de confort d'un passage : ne persiste rien, jamais citable.
+  if (req.method === 'POST' && (url.pathname === '/api/passage-translation' || url.pathname === '/voice-api/passage-translation')) {
+    try { return reply(res, 200, await passageTranslator.translate(await readJson(req))); }
+    catch (error) { return reply(res, 503, {error:`traduction indisponible (${error.message})`}); }
   }
   if (req.method === 'POST' && (url.pathname === '/api/evidence-workshop/manuscript' || url.pathname === '/voice-api/evidence-workshop/manuscript')) {
     try { return reply(res, 200, prepareEvidenceForManuscript(await readJson(req))); }
