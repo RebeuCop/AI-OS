@@ -114,6 +114,9 @@ if (Test-Path -LiteralPath $tailscaleExe) {
     & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale http://127.0.0.1:8787/analyse-doctorale | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale.css http://127.0.0.1:8787/analyse-doctorale.css | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale.js http://127.0.0.1:8787/analyse-doctorale.js | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /test-contournement http://127.0.0.1:8787/test-contournement | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /test-contournement.css http://127.0.0.1:8787/test-contournement.css | Out-Null
+    & $tailscaleExe serve --bg --yes --set-path /test-contournement.js http://127.0.0.1:8787/test-contournement.js | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-outline http://127.0.0.1:8787/voice-api/thesis-outline | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-outline/content http://127.0.0.1:8787/voice-api/thesis-outline/content | Out-Null
     & $tailscaleExe serve --bg --yes --set-path /controle http://127.0.0.1:8787/controle | Out-Null

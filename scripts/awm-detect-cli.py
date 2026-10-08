@@ -39,6 +39,16 @@ import json
 import os
 import sys
 
+# Windows lance parfois ce connecteur avec une console cp1252. Les attaques
+# contiennent volontairement des caracteres Unicode invisibles : la sortie
+# JSON doit donc toujours rester UTF-8, independamment de la page de codes.
+if hasattr(sys.stdin, "reconfigure"):
+    sys.stdin.reconfigure(encoding="utf-8")
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8")
+
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
