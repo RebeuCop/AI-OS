@@ -1,4 +1,4 @@
-param(
+﻿param(
   [int]$IntervalSeconds = 45,
   [int]$InitialDelaySeconds = 10,
   [switch]$Headless
@@ -90,6 +90,26 @@ function Stop-AiosNodeListener([int]$Port) {
     Stop-Process -Id $process.Id -Force
     Start-Sleep -Milliseconds 700
   }
+}
+
+# Mode concentration : pendant une analyse documentaire longue, les cerveaux
+# autres que la these sont mis en pause. Ollama tourne avec
+# OLLAMA_MAX_LOADED_MODELS=1 : toute sollicitation d'un autre cerveau evince le
+# modele d'analyse (14 Go) et impose son rechargement complet au document
+# suivant. Le superviseur doit donc cesser de relancer ces services tant que la
+# pause dure, sinon il defait la mise en pause dans la minute.
+# Relu a chaque tour de boucle : activer ou lever la pause ne demande pas de
+# redemarrer le superviseur.
+$pausePath = 'Z:\AIOS\09_LOGS\supervision-pause.json'
+
+function Get-PausedServices {
+  if (-not (Test-Path -LiteralPath $pausePath)) { return @() }
+  try {
+    $value = Get-Content -LiteralPath $pausePath -Raw | ConvertFrom-Json
+    if ($value.services) { return @($value.services) }
+    return @()
+  }
+  catch { return @() }
 }
 
 function Repair-Service([string]$ServiceId) {
@@ -215,6 +235,7 @@ Write-JsonAtomic $statePath ([ordered]@{
 try {
   if ($InitialDelaySeconds -gt 0) { Start-Sleep -Seconds $InitialDelaySeconds }
   while ($true) {
+    $pausedIds = Get-PausedServices
     $serviceStates = @()
     foreach ($spec in $specs) {
       $online = Test-HttpReachable $spec.url
@@ -234,7 +255,7 @@ try {
           $attempts = @(Recent-RepairAttempts $spec.id)
           $lastAttempt = $attempts | Sort-Object at -Descending | Select-Object -First 1
           $cooldownElapsed = (-not $lastAttempt) -or (((Get-Date).ToUniversalTime() - [datetime]$lastAttempt.at).TotalSeconds -ge $cooldownSeconds)
-          if ($spec.auto_repair -and $attempts.Count -lt $maxAttempts -and $cooldownElapsed) {
+          if ($spec.auto_repair -and ($pausedIds -notcontains $spec.id) -and $attempts.Count -lt $maxAttempts -and $cooldownElapsed) {
             $attemptNumber = $attempts.Count + 1
             try {
               if (Repair-Service $spec.id) {
@@ -260,7 +281,7 @@ try {
         label = $spec.label
         status = $status
         required = $spec.required
-        expected = $spec.expected
+        expected = ($spec.expected -and ($pausedIds -notcontains $spec.id))
         auto_repair = $spec.auto_repair
         consecutive_failures = [int]$failures[$spec.id]
         repair_attempts_30m = @(Recent-RepairAttempts $spec.id).Count
