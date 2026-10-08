@@ -18,17 +18,65 @@
   color-scheme: dark;
 }
 
+
+/* ---------------------------------------------------------------------------
+   Palette unique — couche de compatibilite.
+
+   Les 39 pages chargent ce fichier, mais 27 redeclaraient leur propre :root
+   par-dessus : 16 valeurs differentes pour --bg, 21 pour --muted, 21 pour
+   --line, 19 pour --cyan. Des ecarts invisibles page par page, qui
+   empechaient l'ensemble de se lire comme un seul objet.
+
+   Les noms courts historiques sont donc definis ici une fois, a partir des
+   jetons --aios-*, et les :root locaux ont ete retires des pages.
+
+   Sur :root et non sur body.aios-shell-ready : cette derniere classe est
+   posee par aios-shell.js, donc apres le premier rendu. Les variables
+   doivent exister avant que le JS ne tourne.
+
+   --cyan pointe sur l'accent de BASE, pas sur --aios-accent : en contexte
+   these --aios-accent devient violet, et une page utilisant --cyan et
+   --violet ensemble y perdrait tout contraste. Le theme par contexte reste
+   disponible via --accent.
+   --------------------------------------------------------------------------- */
+:root {
+  --aios-accent-base: #7ce7ff;
+
+  --bg: var(--aios-bg);
+  --panel: var(--aios-surface);
+  --panel2: var(--aios-surface-strong);
+  --surface: var(--aios-surface);
+  --line: var(--aios-border);
+
+  --text: var(--aios-text);
+  --ink: var(--aios-text);
+  --muted: var(--aios-muted);
+
+  --cyan: var(--aios-accent-base);
+  --accent: var(--aios-accent);
+  --violet: var(--aios-thesis);
+  --purple: var(--aios-thesis);
+  --blue: var(--aios-english);
+
+  --green: var(--aios-success);
+  --ok: var(--aios-success);
+  --amber: var(--aios-school);
+  --warn: var(--aios-school);
+  --orange: var(--aios-school);
+  --yellow: var(--aios-school);
+  --red: var(--aios-danger);
+  --danger: var(--aios-danger);
+
+  --radius: var(--aios-radius);
+  --shadow: var(--aios-shadow);
+}
+
 html[data-aios-context="these"] { --aios-accent: var(--aios-thesis); --aios-accent-rgb: 185, 144, 255; }
 html[data-aios-context="enseignement"] { --aios-accent: var(--aios-school); --aios-accent-rgb: 255, 179, 95; }
 html[data-aios-context="personnel"] { --aios-accent: var(--aios-personal); --aios-accent-rgb: 93, 224, 170; }
 html[data-aios-context="anglais"] { --aios-accent: var(--aios-english); --aios-accent-rgb: 85, 200, 255; }
 
 body.aios-shell-ready {
-  --cyan: var(--aios-accent);
-  --violet: var(--aios-thesis);
-  --green: var(--aios-success);
-  --text: var(--aios-text);
-  --muted: var(--aios-muted);
   padding-bottom: 86px !important;
   background-color: var(--aios-bg);
 }

@@ -46,6 +46,7 @@ import {listModelBenchmarks,runModelBenchmark} from './model-lab.mjs';
 import {createRobustnessLab} from './detector-robustness-lab.mjs';
 import {createSynthidBenchmarkLab} from './synthid-benchmark-lab.mjs';
 import {createPassageTranslator} from './passage-translation.mjs';
+import {createGatewayRestart} from './gateway-restart.mjs';
 import {getDoctoralModelCouncil,listDoctoralModelCouncils,queueDoctoralModelCouncil,resolveDoctoralModelCouncilDocument} from './doctoral-model-council.mjs';
 import {createThesisOutlineStudio} from './thesis-outline-studio.mjs';
 import {readSystemVersion} from './system-version.mjs';
@@ -179,6 +180,7 @@ const thesisOutlineStudio = createThesisOutlineStudio({storagePath:'Z:\\AIOS\\05
 const robustnessLab = createRobustnessLab();
 const synthidBenchmarkLab = createSynthidBenchmarkLab();
 const passageTranslator = createPassageTranslator();
+const gatewayRestart = createGatewayRestart();
 const podcastManager = createPodcastManager({
   chat:podcastChat,
   sourceResolver:input => resolvePodcastSources(input, {endpoint:OLLAMA}),
@@ -904,6 +906,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && (url.pathname === '/api/control-center' || url.pathname === '/voice-api/control-center')) {
     try { return reply(res, 200, await buildControlCenterState()); }
     catch (error) { return reply(res, 500, {error:'centre de contrôle indisponible ('+error.message+')'}); }
+  }
+  // Redemarrage declenche depuis le centre de controle. La reponse part
+  // avant l'arret : le module differe le declenchement.
+  if (req.method === 'POST' && (url.pathname === '/api/control-center/restart' || url.pathname === '/voice-api/control-center/restart')) {
+    try { return reply(res, 202, {success:true, ...gatewayRestart.request(await readJson(req))}); }
+    catch (error) { return reply(res, 400, {success:false, error:'redémarrage refusé ('+error.message+')'}); }
   }
   if (req.method === 'GET' && (url.pathname === '/ecriture' || url.pathname === '/writing-studio' || url.pathname === '/ecriture.html')) {
     res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'ecriture.html')).pipe(res);
