@@ -35,7 +35,7 @@ export function guard(ctx) {
   return `index de fixture écrit (${RECORDS.length} passages) dans ${indexPath}`;
 }
 
-const retrieve = () => retrievePassages("appropriation des outils génératifs", { indexPaths: [indexPath], limit: 5 });
+const retrieve = () => retrievePassages("appropriation des outils génératifs", { indexPaths: [indexPath], limit: 5, endpoint: "http://127.0.0.1:1" });
 
 export const cases = [
   {

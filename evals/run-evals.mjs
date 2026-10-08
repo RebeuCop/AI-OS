@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CASES_DIR = path.join(__dirname, 'cases');
@@ -47,7 +47,9 @@ process.env.AIOS_RAG_INDEXES = path.join(tmpDir, 'provenance-index.jsonl');
 
 function gitCommit() {
   try {
-    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: __dirname, encoding: 'utf8' }).trim();
+    const repoRoot = path.resolve(__dirname, '../../../..');
+    const safeRoot = repoRoot.replace(/\\/g, '/');
+    return execFileSync('git', ['-c', `safe.directory=${safeRoot}`, 'rev-parse', '--short', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
   } catch {
     return null;
   }
@@ -63,7 +65,7 @@ async function main() {
   const suites = [];
 
   for (const file of files) {
-    const mod = await import(path.join(CASES_DIR, file).replace(/\\/g, '/'));
+    const mod = await import(pathToFileURL(path.join(CASES_DIR, file)).href);
     const suite = {
       file,
       module_under_test: mod.module_under_test || file,
