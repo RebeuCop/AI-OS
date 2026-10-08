@@ -73,11 +73,33 @@ export function markEvidenceManuscriptState(input={}){
 
 export function getEvidenceWorkshopState(){const store=read();const items=[...store.items].sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)));return {generated_at:new Date().toISOString(),items,manuscript_queue:[...store.manuscript_queue].reverse(),buckets:EVIDENCE_BUCKETS,counts:{total:items.length,accepted:items.filter(item=>item.decision==='accepted').length,corrected:items.filter(item=>item.decision==='corrected').length,rejected:items.filter(item=>item.decision==='rejected').length,prepared:store.manuscript_queue.length},policy:{local_storage:true,human_confirmation_required:true,automatic_manuscript_insertion:false,relation_status:'INFERENCE',model_consensus_is_evidence:false,raw_participant_data_forbidden:true}}}
 
+// Qualite d un passage candidat.
+//
+// L extraction PDF en amont (pypdf) entrelace les colonnes des articles en
+// deux colonnes et tranche les phrases : une part des candidats sont des
+// fragments inutilisables, qui ne peuvent pas etre juges. On les qualifie
+// plutot que de les supprimer : l atelier les masque par defaut mais en
+// affiche le compte, pour que le defaut d extraction reste visible au lieu
+// d etre dissimule par un filtre silencieux.
+const BIBLIO_MARKERS=/(University Press|Presses|Routledge|Springer|Gallimard|La Decouverte|La Découverte|PUF|Seuil|doi:|In:|pp?\.\s*\d|ISBN|ISSN)/i;
+const HAS_VERB=/\b(est|sont|etait|était|ont|a |peut|doit|permet|montre|produit|revele|révèle|conduit|implique|suppose|constitue|is|are|was|were|has|have|shows|suggests|argues|demonstrates)\b/i;
+export function passageQuality(quote){
+  const t=String(quote||'').trim();
+  if(!t) return {level:'fragment',reason:'passage vide'};
+  if((t.match(/\((?:19|20)\d{2}[a-z]?\)/g)||[]).length>=2||(/\((?:19|20)\d{2}[a-z]?\)/.test(t)&&BIBLIO_MARKERS.test(t)))
+    return {level:'bibliographie',reason:'ligne de references, pas un argument'};
+  if(t.length<180) return {level:'fragment',reason:'trop court pour etre juge ('+t.length+' caracteres)'};
+  if(!HAS_VERB.test(t)) return {level:'fragment',reason:'aucun verbe conjugue : extrait tronque'};
+  if(!/^[\u00ab\"A-ZÀ-Ü0-9]/.test(t)) return {level:'fragment',reason:'commence au milieu d une phrase'};
+  if(!/[.!?\u00bb\"]\s*$/.test(t)) return {level:'fragment',reason:'se termine au milieu d une phrase'};
+  return {level:'exploitable',reason:''};
+}
 export function listEvidenceCandidates({limit=160,libraryProvider=listLibrary,reportLoader=getDocumentReport,libraryIdResolver=libraryIdForPath}={}){
   const decisions=new Map(read().items.map(item=>[`${item.source.report_id}:${item.source.passage_id}`,item]));const candidates=[];
   const files=libraryProvider({limit:600}).files.filter(file=>file.report_id&&!file.virtual_reference).sort((a,b)=>String(b.modified_at).localeCompare(String(a.modified_at)));
-  for(const file of files){if(candidates.length>=limit)break;let report;try{report=reportLoader(file.report_id)}catch{continue}for(const passage of report.evidence_passages||[]){const source=sourceFrom(report,file.report_id,passage,libraryIdResolver);const existing=decisions.get(`${file.report_id}:${passage.id}`);candidates.push({id:evidenceId(file.report_id,passage.id),source,relevance:text(passage.relevance,2000),suggested_hypotheses:(report.thesis_relevance?.hypothesis_links||[]).map(link=>link.hypothesis).filter(Boolean),suggested_concepts:(report.thesis_relevance?.concepts||[]).slice(0,10),usefulness_percent:Number(report.thesis_relevance?.usefulness_percent||0),decision:existing?.decision||'pending',buckets:existing?.buckets||[],researcher_note:existing?.researcher_note||'',corrected_relevance:existing?.corrected_relevance||'',citation_draft:existing?.citation_draft||citationDraft(source)});if(candidates.length>=limit)break}}
-  return {generated_at:new Date().toISOString(),candidates,buckets:EVIDENCE_BUCKETS};
+  for(const file of files){if(candidates.length>=limit)break;let report;try{report=reportLoader(file.report_id)}catch{continue}for(const passage of report.evidence_passages||[]){const source=sourceFrom(report,file.report_id,passage,libraryIdResolver);const existing=decisions.get(`${file.report_id}:${passage.id}`);candidates.push({id:evidenceId(file.report_id,passage.id),source,relevance:text(passage.relevance,2000),suggested_hypotheses:(report.thesis_relevance?.hypothesis_links||[]).map(link=>link.hypothesis).filter(Boolean),suggested_concepts:(report.thesis_relevance?.concepts||[]).slice(0,10),usefulness_percent:Number(report.thesis_relevance?.usefulness_percent||0),decision:existing?.decision||'pending',buckets:existing?.buckets||[],researcher_note:existing?.researcher_note||'',corrected_relevance:existing?.corrected_relevance||'',citation_draft:existing?.citation_draft||citationDraft(source),quality:passageQuality(source.quote)});if(candidates.length>=limit)break}}
+  const quality_summary=candidates.reduce((acc,c)=>{acc[c.quality.level]=(acc[c.quality.level]||0)+1;return acc},{});
+  return {generated_at:new Date().toISOString(),candidates,buckets:EVIDENCE_BUCKETS,quality_summary};
 }
 
 export const __test={citationDraft,evidenceId,reportPassage};

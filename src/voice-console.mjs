@@ -47,6 +47,7 @@ import {createRobustnessLab} from './detector-robustness-lab.mjs';
 import {createSynthidBenchmarkLab} from './synthid-benchmark-lab.mjs';
 import {createPassageTranslator} from './passage-translation.mjs';
 import {createGatewayRestart} from './gateway-restart.mjs';
+import {createThesisHypotheses} from './thesis-hypotheses.mjs';
 import {getDoctoralModelCouncil,listDoctoralModelCouncils,queueDoctoralModelCouncil,resolveDoctoralModelCouncilDocument} from './doctoral-model-council.mjs';
 import {createThesisOutlineStudio} from './thesis-outline-studio.mjs';
 import {readSystemVersion} from './system-version.mjs';
@@ -181,6 +182,7 @@ const robustnessLab = createRobustnessLab();
 const synthidBenchmarkLab = createSynthidBenchmarkLab();
 const passageTranslator = createPassageTranslator();
 const gatewayRestart = createGatewayRestart();
+const thesisHypotheses = createThesisHypotheses();
 const podcastManager = createPodcastManager({
   chat:podcastChat,
   sourceResolver:input => resolvePodcastSources(input, {endpoint:OLLAMA}),
@@ -1053,6 +1055,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && (url.pathname === '/api/evidence-workshop/candidates' || url.pathname === '/voice-api/evidence-workshop/candidates')) {
     try { return reply(res, 200, listEvidenceCandidates({limit:url.searchParams.get('limit')||160})); }
     catch (error) { return reply(res, 500, {error:`passages indisponibles (${error.message})`}); }
+  }
+  // Hypotheses lues dans le projet de recherche V4, pour l'atelier de preuves.
+  if (req.method === 'GET' && (url.pathname === '/api/thesis-hypotheses' || url.pathname === '/voice-api/thesis-hypotheses')) {
+    try { return reply(res, 200, thesisHypotheses.read()); }
+    catch (error) { return reply(res, 500, {error:'hypothèses indisponibles ('+error.message+')'}); }
   }
   if (req.method === 'POST' && (url.pathname === '/api/evidence-workshop/decision' || url.pathname === '/voice-api/evidence-workshop/decision')) {
     try { return reply(res, 200, saveEvidenceDecision(await readJson(req))); }

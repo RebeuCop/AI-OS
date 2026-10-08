@@ -7,167 +7,150 @@
 <link rel="stylesheet" href="/aios-design-system.css">
 <style>
 /* Atelier de preuves — instrument de tri au volume.
-   La page ne gere qu'une chose : un passage a l'ecran, une decision, le
-   suivant. Tout le reste (filtres, listes, tableaux) a ete retire : avec
-   160 candidats en file, une liste produit de la lecture sans decision.
-   La direction artistique reprend le design system AIOS (contexte these,
-   accent violet) au lieu de la palette locale qu'utilisait cette page. */
+   Un passage a l'ecran, une decision, le suivant. A droite, la chaine des
+   hypotheses avec leur enonce et leur condition de refutation : c'est en
+   voyant ce qui ferait tomber une hypothese qu'on sait si un passage la
+   concerne. Les hypotheses sont lues dans le projet de recherche V4, jamais
+   recopiees ici. */
 *{box-sizing:border-box}
 body{margin:0;background:
   radial-gradient(1100px 620px at 78% -8%, rgba(185,144,255,.16), transparent 62%),
   radial-gradient(900px 520px at 10% 4%, rgba(124,231,255,.08), transparent 58%),
-  var(--aios-bg,#040811);
-  color:var(--aios-text,#edfaff);
-  font:15px/1.55 Inter,"Segoe UI",system-ui,sans-serif;
-  min-height:100vh}
+  var(--bg);
+  color:var(--text);font:15px/1.55 Inter,"Segoe UI",system-ui,sans-serif;min-height:100vh}
 a{color:inherit}
 button{font:inherit;cursor:pointer}
 
-/* ---- rail de progression ---- */
 .rail{position:sticky;top:0;z-index:6;backdrop-filter:blur(16px);
-  background:linear-gradient(180deg,rgba(4,8,17,.94),rgba(4,8,17,.72));
-  border-bottom:1px solid var(--aios-border,rgba(171,218,239,.16))}
-.rail-in{max-width:1080px;margin:auto;padding:15px 24px 13px;
-  display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+  background:linear-gradient(180deg,rgba(4,8,17,.94),rgba(4,8,17,.72));border-bottom:1px solid var(--line)}
+.rail-in{max-width:1340px;margin:auto;padding:15px 24px 13px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
 .rail h1{font-size:1rem;margin:0;letter-spacing:-.01em;font-weight:700;white-space:nowrap}
-.rail .kicker{display:block;font-size:.66rem;letter-spacing:.17em;text-transform:uppercase;
-  color:var(--aios-thesis,#b990ff);font-weight:800;margin-bottom:3px}
-.track{flex:1;min-width:190px;height:5px;border-radius:999px;
-  background:rgba(171,218,239,.13);overflow:hidden}
-.track i{display:block;height:100%;width:0;border-radius:999px;
-  background:linear-gradient(90deg,var(--aios-thesis,#b990ff),var(--aios-accent,#7ce7ff));
-  transition:width .45s cubic-bezier(.22,.61,.36,1)}
-.count{font-variant-numeric:tabular-nums;color:var(--aios-muted,#9bb7c8);font-size:.85rem;white-space:nowrap}
-.count b{color:var(--aios-text,#edfaff);font-size:1.05rem}
+.rail .kicker{display:block;font-size:.66rem;letter-spacing:.17em;text-transform:uppercase;color:var(--violet);font-weight:800;margin-bottom:3px}
+.track{flex:1;min-width:170px;height:5px;border-radius:999px;background:rgba(171,218,239,.13);overflow:hidden}
+.track i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .45s cubic-bezier(.22,.61,.36,1)}
+.count{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.85rem;white-space:nowrap}
+.count b{color:var(--text);font-size:1.05rem}
 .tally{display:flex;gap:7px}
-.tally span{font-size:.72rem;padding:4px 9px;border-radius:999px;border:1px solid var(--aios-border,rgba(171,218,239,.16));
-  color:var(--aios-muted,#9bb7c8);font-variant-numeric:tabular-nums}
-.tally b{color:var(--aios-text,#edfaff)}
+.tally span{font-size:.72rem;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
+.tally b{color:var(--text)}
 
-/* ---- scene ---- */
-/* la marge basse dégage le dock système fixe d'aios-shell.js */
-.scene{max-width:1080px;margin:auto;padding:34px 24px 190px}
-.card{position:relative;border:1px solid var(--aios-border,rgba(171,218,239,.16));
-  border-radius:26px;padding:34px 38px 30px;
+.scene{max-width:1340px;margin:auto;padding:28px 24px 190px;
+  display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:20px;align-items:start}
+.card{position:relative;border:1px solid var(--line);border-radius:26px;padding:32px 36px 28px;
   background:linear-gradient(160deg,rgba(14,30,50,.92),rgba(6,15,27,.95));
-  box-shadow:0 26px 90px rgba(0,0,0,.42), 0 0 0 1px rgba(185,144,255,.05) inset;
-  animation:rise .4s cubic-bezier(.22,.61,.36,1)}
+  box-shadow:var(--shadow);animation:rise .4s cubic-bezier(.22,.61,.36,1)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.card{animation:none}.track i{transition:none}}
 
-.src{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;
-  padding-bottom:16px;border-bottom:1px solid rgba(171,218,239,.11)}
+.src{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;padding-bottom:16px;border-bottom:1px solid rgba(171,218,239,.11)}
 .src .who{font-size:.92rem;color:#cfe3ef;font-weight:600}
-.src .doc{font-size:.8rem;color:var(--aios-muted,#9bb7c8);margin-top:4px;
-  overflow-wrap:anywhere}
-.src a{color:var(--aios-accent,#7ce7ff);text-decoration:none;border-bottom:1px solid rgba(124,231,255,.3)}
+.src .doc{font-size:.8rem;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.src a{color:var(--cyan);text-decoration:none;border-bottom:1px solid rgba(124,231,255,.3)}
 .marks{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
-.mark{font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;font-weight:800;
-  padding:5px 10px;border-radius:999px;border:1px solid}
+.mark{font-size:.66rem;letter-spacing:.09em;text-transform:uppercase;font-weight:800;padding:5px 10px;border-radius:999px;border:1px solid}
 .m-verified{color:#8ff0c4;border-color:rgba(105,229,172,.42);background:rgba(105,229,172,.09)}
 .m-partial{color:#ffd79a;border-color:rgba(255,179,95,.42);background:rgba(255,179,95,.09)}
 .m-inference{color:#d4bcff;border-color:rgba(185,144,255,.42);background:rgba(185,144,255,.1)}
-.m-use{color:var(--aios-muted,#9bb7c8);border-color:var(--aios-border,rgba(171,218,239,.16))}
+.m-use{color:var(--muted);border-color:var(--line)}
 
-/* le passage est le sujet de la page : serif, large, aere */
 .quote{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
-  font-size:1.3rem;line-height:1.66;margin:26px 0 8px;max-width:64ch;
-  color:#f3fbff;overflow-wrap:anywhere}
-.quote:before{content:"«";color:var(--aios-thesis,#b990ff);margin-right:.25em;opacity:.75}
-.quote:after{content:"»";color:var(--aios-thesis,#b990ff);margin-left:.25em;opacity:.75}
-.why{font-size:.84rem;color:var(--aios-muted,#9bb7c8);margin:18px 0 0;padding:11px 14px;
-  border-left:2px solid rgba(185,144,255,.45);background:rgba(185,144,255,.05);
-  border-radius:0 12px 12px 0}
+  font-size:1.26rem;line-height:1.66;margin:24px 0 8px;max-width:62ch;color:#f3fbff;overflow-wrap:anywhere}
+.quote:before{content:"«";color:var(--violet);margin-right:.25em;opacity:.75}
+.quote:after{content:"»";color:var(--violet);margin-left:.25em;opacity:.75}
+.why{font-size:.84rem;color:var(--muted);margin:16px 0 0;padding:11px 14px;
+  border-left:2px solid rgba(185,144,255,.45);background:rgba(185,144,255,.05);border-radius:0 12px 12px 0}
 
-/* Traduction : delibérément subordonnée au passage. Sans-serif, plus petite,
-   en retrait — elle aide à lire la source, elle ne la remplace pas et ne se
-   cite pas. Le bandeau de statut est affiché, pas rangé dans un coin. */
 .tr-line{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.tr-btn{border:1px solid var(--aios-border,rgba(171,218,239,.16));background:rgba(2,12,22,.5);
-  color:#c8dbe7;border-radius:999px;padding:7px 14px;font-size:.8rem;transition:.16s;
-  display:inline-flex;align-items:center;gap:8px}
-.tr-btn:hover{border-color:var(--aios-accent,#7ce7ff);transform:translateY(-1px)}
+.tr-btn{border:1px solid var(--line);background:rgba(2,12,22,.5);color:#c8dbe7;border-radius:999px;
+  padding:7px 14px;font-size:.8rem;transition:.16s;display:inline-flex;align-items:center;gap:8px}
+.tr-btn:hover{border-color:var(--cyan);transform:translateY(-1px)}
 .tr-btn:disabled{opacity:.5;cursor:wait;transform:none}
-.tr-note{font-size:.74rem;color:var(--aios-muted,#9bb7c8)}
-.tr-box{margin-top:14px;border-left:2px solid rgba(124,231,255,.4);
-  background:rgba(124,231,255,.045);border-radius:0 14px 14px 0;padding:14px 17px}
-.tr-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;
-  font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800;
-  color:var(--aios-accent,#7ce7ff);margin-bottom:9px}
+.tr-note{font-size:.74rem;color:var(--muted)}
+.tr-box{margin-top:14px;border-left:2px solid rgba(124,231,255,.4);background:rgba(124,231,255,.045);
+  border-radius:0 14px 14px 0;padding:14px 17px}
+.tr-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:.64rem;letter-spacing:.14em;
+  text-transform:uppercase;font-weight:800;color:var(--cyan);margin-bottom:9px}
 .tr-head .warn{color:#ffd79a;letter-spacing:.06em;text-transform:none;font-weight:600;font-size:.72rem}
 .tr-text{font-size:.98rem;line-height:1.62;color:#dbeaf4;max-width:66ch;overflow-wrap:anywhere}
 .tr-amb{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
-.tr-amb li{font-size:.78rem;color:var(--aios-muted,#9bb7c8)}
+.tr-amb li{font-size:.78rem;color:var(--muted)}
 .tr-amb b{color:#ffd79a;font-weight:700}
 
-.field{margin-top:22px}
-.field > span{display:block;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;
-  color:var(--aios-muted,#9bb7c8);font-weight:800;margin-bottom:10px}
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chip{border:1px solid var(--aios-border,rgba(171,218,239,.16));background:rgba(2,12,22,.5);
-  color:#c8dbe7;border-radius:999px;padding:9px 15px;font-size:.85rem;transition:.16s;
-  display:inline-flex;align-items:center;gap:8px}
-.chip:hover{border-color:rgba(185,144,255,.5);transform:translateY(-1px)}
-.chip[aria-pressed="true"]{border-color:var(--aios-thesis,#b990ff);color:#fff;
-  background:rgba(185,144,255,.16);box-shadow:0 0 0 1px rgba(185,144,255,.3)}
-.chip em{font-style:normal;font-size:.64rem;opacity:.55;font-variant-numeric:tabular-nums}
-.chip.sug:after{content:"suggéré";font-size:.6rem;letter-spacing:.07em;text-transform:uppercase;
-  color:var(--aios-thesis,#b990ff);opacity:.85}
+textarea{width:100%;color:var(--text);background:#061522;border:1px solid rgba(171,218,239,.22);
+  border-radius:14px;padding:13px 15px;outline:0;font:inherit;min-height:84px;resize:vertical}
+textarea:focus{border-color:var(--violet);box-shadow:0 0 0 3px rgba(185,144,255,.13)}
+.field{margin-top:20px}
+.field > span{display:block;font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800;margin-bottom:10px}
 
-textarea{width:100%;color:var(--aios-text,#edfaff);background:#061522;
-  border:1px solid rgba(171,218,239,.22);border-radius:14px;padding:13px 15px;outline:0;
-  font:inherit;min-height:84px;resize:vertical}
-textarea:focus{border-color:var(--aios-thesis,#b990ff);box-shadow:0 0 0 3px rgba(185,144,255,.13)}
-
-/* ---- actions ---- */
-.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px}
-.act{border:1px solid;border-radius:17px;padding:15px 14px;background:rgba(2,12,22,.45);
-  color:var(--aios-text,#edfaff);text-align:center;transition:.16s;display:grid;gap:5px;justify-items:center}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px}
+.act{border:1px solid;border-radius:17px;padding:15px 14px;background:rgba(2,12,22,.45);color:var(--text);
+  text-align:center;transition:.16s;display:grid;gap:5px;justify-items:center}
 .act:hover{transform:translateY(-2px)}
 .act strong{font-size:.97rem;font-weight:700}
-.act small{font-size:.72rem;color:var(--aios-muted,#9bb7c8)}
-.act:disabled{opacity:.45;transform:none;cursor:not-allowed}
-.a-ok{border-color:rgba(105,229,172,.4)}.a-ok:hover{border-color:#69e5ac;box-shadow:0 10px 30px rgba(105,229,172,.14)}
-.a-fix{border-color:rgba(255,179,95,.4)}.a-fix:hover{border-color:#ffb35f;box-shadow:0 10px 30px rgba(255,179,95,.14)}
-.a-no{border-color:rgba(255,143,156,.36)}.a-no:hover{border-color:#ff8f9c;box-shadow:0 10px 30px rgba(255,143,156,.12)}
+.act small{font-size:.72rem;color:var(--muted)}
+.a-ok{border-color:rgba(105,229,172,.4)}.a-ok:hover{border-color:var(--green);box-shadow:0 10px 30px rgba(105,229,172,.14)}
+.a-fix{border-color:rgba(255,179,95,.4)}.a-fix:hover{border-color:var(--amber);box-shadow:0 10px 30px rgba(255,179,95,.14)}
+.a-no{border-color:rgba(255,143,156,.36)}.a-no:hover{border-color:var(--red);box-shadow:0 10px 30px rgba(255,143,156,.12)}
 
-kbd{font:600 .68rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;
-  border:1px solid rgba(171,218,239,.3);border-bottom-width:2px;border-radius:6px;
-  padding:4px 6px;color:#cfe3ef;background:rgba(255,255,255,.04);display:inline-block}
+kbd{font:600 .68rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid rgba(171,218,239,.3);
+  border-bottom-width:2px;border-radius:6px;padding:4px 6px;color:#cfe3ef;background:rgba(255,255,255,.04);display:inline-block}
 
-.nav{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:18px;flex-wrap:wrap}
-.ghost{background:none;border:0;color:var(--aios-muted,#9bb7c8);font-size:.82rem;
-  padding:7px 10px;border-radius:10px}
-.ghost:hover{color:var(--aios-text,#edfaff);background:rgba(255,255,255,.05)}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:16px;flex-wrap:wrap}
+.ghost{background:none;border:0;color:var(--muted);font-size:.82rem;padding:7px 10px;border-radius:10px}
+.ghost:hover{color:var(--text);background:rgba(255,255,255,.05)}
 .ghost:disabled{opacity:.35;cursor:not-allowed}
-
-.msg{margin-top:16px;padding:12px 15px;border-radius:13px;font-size:.87rem;display:none}
+.msg{margin-top:14px;padding:12px 15px;border-radius:13px;font-size:.87rem;display:none}
 .msg.show{display:block}
 .msg.err{color:#ffc3ca;border:1px solid rgba(255,143,156,.4);background:rgba(255,143,156,.08)}
 .msg.ok{color:#a9f2d1;border:1px solid rgba(105,229,172,.35);background:rgba(105,229,172,.07)}
+.hints{margin-top:20px;text-align:center;color:var(--muted);font-size:.78rem;display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
 
-.hints{margin-top:26px;text-align:center;color:var(--aios-muted,#9bb7c8);font-size:.78rem;
-  display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+/* ---- colonne des hypotheses ---- */
+.aside{position:sticky;top:84px;display:grid;gap:12px}
+.aside-head{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.chain{font-size:.76rem;color:var(--muted);line-height:1.5;padding:11px 13px;border-radius:13px;
+  background:rgba(185,144,255,.06);border:1px solid rgba(185,144,255,.18)}
+.hyp{text-align:left;border:1px solid var(--line);border-radius:17px;padding:13px 15px;
+  background:rgba(2,12,22,.5);color:#c8dbe7;transition:.16s;display:block;width:100%}
+.hyp:hover{border-color:rgba(185,144,255,.5);transform:translateY(-1px)}
+.hyp[aria-pressed="true"]{border-color:var(--violet);background:rgba(185,144,255,.14);box-shadow:0 0 0 1px rgba(185,144,255,.28)}
+.hyp-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.hyp-num{font:800 .64rem/1 ui-monospace,monospace;border:1px solid rgba(171,218,239,.3);border-radius:6px;padding:4px 6px;color:var(--muted)}
+.hyp[aria-pressed="true"] .hyp-num{color:var(--violet);border-color:var(--violet)}
+.hyp-id{font-weight:800;color:var(--violet);font-size:.82rem;letter-spacing:.04em}
+.hyp-role{font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.hyp-title{font-size:.86rem;font-weight:700;color:#e4f1f9;line-height:1.38}
+.hyp-txt{font-size:.78rem;color:var(--muted);line-height:1.5;margin-top:7px}
+.hyp-ref{font-size:.75rem;color:#ffd79a;line-height:1.48;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,179,95,.25)}
+.hyp-ref b{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:.62rem;display:block;margin-bottom:3px;opacity:.85}
+.aside .chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:rgba(2,12,22,.5);color:#c8dbe7;border-radius:999px;
+  padding:8px 13px;font-size:.8rem;transition:.16s;display:inline-flex;align-items:center;gap:7px}
+.chip:hover{border-color:rgba(185,144,255,.5)}
+.chip[aria-pressed="true"]{border-color:var(--violet);color:#fff;background:rgba(185,144,255,.16)}
+.chip em{font-style:normal;font-size:.62rem;opacity:.55}
 
-/* ---- etats vides / fin ---- */
-.state{text-align:center;padding:72px 24px}
+.quality{font-size:.75rem;color:var(--muted);padding:10px 13px;border-radius:12px;border:1px solid var(--line);background:rgba(2,12,22,.4)}
+.quality b{color:#ffd79a}
+.quality button{background:none;border:0;color:var(--cyan);font-size:.75rem;padding:0;text-decoration:underline;cursor:pointer}
+
+.state{text-align:center;padding:70px 24px;grid-column:1/-1}
 .state h2{font-size:1.9rem;margin:.3rem 0 .6rem;letter-spacing:-.03em}
-.state p{color:var(--aios-muted,#9bb7c8);max-width:52ch;margin:0 auto 22px}
+.state p{color:var(--muted);max-width:52ch;margin:0 auto 22px}
 .state .orb{width:62px;height:62px;border-radius:50%;margin:0 auto 20px;
-  background:radial-gradient(circle at 34% 30%,var(--aios-thesis,#b990ff),rgba(124,231,255,.25) 62%,transparent 72%);
+  background:radial-gradient(circle at 34% 30%,var(--violet),rgba(124,231,255,.25) 62%,transparent 72%);
   box-shadow:0 0 54px rgba(185,144,255,.42)}
-.state .button{display:inline-flex;align-items:center;gap:8px;text-decoration:none;
-  border:1px solid var(--aios-border,rgba(171,218,239,.16));border-radius:999px;
-  padding:11px 18px;background:rgba(7,21,34,.7);transition:.18s}
-.state .button:hover{border-color:var(--aios-thesis,#b990ff);transform:translateY(-1px)}
+.state .button{display:inline-flex;align-items:center;gap:8px;text-decoration:none;border:1px solid var(--line);
+  border-radius:999px;padding:11px 18px;background:rgba(7,21,34,.7);transition:.18s}
+.state .button:hover{border-color:var(--violet);transform:translateY(-1px)}
 
+@media(max-width:1100px){.scene{grid-template-columns:1fr}.aside{position:static}}
 @media(max-width:720px){
-  .scene{padding:22px 14px 200px}
-  .card{padding:24px 20px 22px;border-radius:20px}
-  .quote{font-size:1.14rem}
+  .scene{padding:20px 14px 200px}
+  .card{padding:22px 18px 20px;border-radius:20px}
+  .quote{font-size:1.1rem}
   .acts{grid-template-columns:1fr}
-  .src{flex-direction:column}
-  .marks{justify-content:flex-start}
+  .src{flex-direction:column}.marks{justify-content:flex-start}
 }
 </style>
 </head>
@@ -189,7 +172,7 @@ kbd{font:600 .68rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;
 
 <div class="scene" id="scene">
   <div class="state"><div class="orb"></div><h2>Chargement de la file…</h2>
-  <p>Lecture des passages candidats issus de la bibliothèque.</p></div>
+  <p>Lecture des passages candidats et des hypothèses du projet de recherche.</p></div>
 </div>
 
 </main>
@@ -198,30 +181,88 @@ const $ = id => document.getElementById(id);
 const API = '/voice-api/evidence-workshop';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let QUEUE = [], BUCKETS = {}, i = 0, picked = new Set(), noteOpen = false, busy = false;
+let ALL = [], QUEUE = [], BUCKETS = {}, HYP = [], CHAIN_NOTE = '', QSUM = {};
+let i = 0, picked = new Set(), noteOpen = false, busy = false, showFragments = false;
 const tally = {accepted:0, corrected:0, rejected:0};
-const done = new Map();           // id -> décision déjà prise dans cette session
+const done = new Map();
+const trCache = new Map();
 const current = () => QUEUE[i];
+
+// Les hypotheses occupent les touches 1 a 4 dans l'ordre de la chaine ; les
+// rattachements restants (methodologie, problematique) suivent.
+function bucketOrder() {
+  const ids = HYP.map(h => h.id).filter(id => id in BUCKETS);
+  return [...ids, ...Object.keys(BUCKETS).filter(k => !ids.includes(k))];
+}
 
 async function load() {
   try {
-    const r = await fetch(API + '/candidates');
-    const d = await r.json();
-    BUCKETS = d.buckets || {H1:'H1',H2:'H2',H3:'H3',H4:'H4',methodology:'Méthodologie',problematic:'Problématique'};
-    const all = d.candidates || [];
-    const already = all.filter(c => c.decision && c.decision !== 'pending').length;
-    QUEUE = all.filter(c => !c.decision || c.decision === 'pending');
-    $('total').textContent = '/ ' + QUEUE.length + (already ? ' · ' + already + ' déjà triés' : '');
-    i = 0;
-    render();
+    const [cRes, hRes] = await Promise.all([
+      fetch(API + '/candidates'),
+      fetch('/voice-api/thesis-hypotheses').catch(() => null),
+    ]);
+    const d = await cRes.json();
+    BUCKETS = d.buckets || {};
+    QSUM = d.quality_summary || {};
+    ALL = d.candidates || [];
+    if (hRes && hRes.ok) {
+      const h = await hRes.json();
+      HYP = h.hypotheses || [];
+      CHAIN_NOTE = h.chain_note || '';
+    }
+    rebuild();
   } catch (e) {
     $('scene').innerHTML = '<div class="state"><h2>File indisponible</h2><p>' + esc(e.message) + '</p></div>';
   }
 }
 
+function rebuild() {
+  const pending = ALL.filter(c => !c.decision || c.decision === 'pending');
+  QUEUE = pending.filter(c => showFragments || !c.quality || c.quality.level === 'exploitable');
+  const hidden = pending.length - QUEUE.length;
+  $('total').textContent = '/ ' + QUEUE.length + (hidden ? ' · ' + hidden + ' masqués' : '');
+  i = 0;
+  render();
+}
+
 function suggestedFor(c) {
   const ok = new Set(Object.keys(BUCKETS));
   return (c.suggested_hypotheses || []).filter(h => ok.has(h));
+}
+
+function asideHtml() {
+  const order = bucketOrder();
+  const extras = order.filter(k => !HYP.some(h => h.id === k));
+  const hyp = HYP.length
+    ? HYP.map(h => {
+        const n = order.indexOf(h.id) + 1;
+        return '<button class="hyp" data-k="' + esc(h.id) + '" aria-pressed="' + (picked.has(h.id) ? 'true' : 'false') + '">'
+          + '<div class="hyp-top"><span class="hyp-num">' + n + '</span><span class="hyp-id">' + esc(h.id) + '</span>'
+          + '<span class="hyp-role">' + esc(h.role || '') + '</span></div>'
+          + '<div class="hyp-title">' + esc(h.title) + '</div>'
+          + (h.statement ? '<div class="hyp-txt">' + esc(h.statement) + '</div>' : '')
+          + (h.refutation ? '<div class="hyp-ref"><b>Elle tombe si</b>' + esc(h.refutation.replace(/^H[1-4]\s+tombe\s+si\s*/i, '')) + '</div>' : '')
+          + '</button>';
+      }).join('')
+    : '<div class="quality">Hypothèses non chargées : le projet de recherche V4 n’a pas pu être lu. Les rattachements restent disponibles ci-dessous.</div>';
+
+  const chips = extras.map(k => '<button class="chip" data-k="' + esc(k) + '" aria-pressed="' + (picked.has(k) ? 'true' : 'false') + '">'
+    + '<em>' + (order.indexOf(k) + 1) + '</em>' + esc(BUCKETS[k]) + '</button>').join('');
+
+  const frag = (QSUM.fragment || 0) + (QSUM.bibliographie || 0);
+  const quality = frag
+    ? '<div class="quality"><b>' + frag + ' passages écartés</b> comme inexploitables : trop courts, tronqués en milieu de phrase, ou lignes de bibliographie. '
+      + 'Cause connue : l’extraction PDF entrelace les colonnes. '
+      + '<button id="toggleFrag">' + (showFragments ? 'les masquer' : 'les afficher quand même') + '</button></div>'
+    : '';
+
+  return '<aside class="aside">'
+    + '<div class="aside-head">Où ranger ce passage</div>'
+    + (CHAIN_NOTE ? '<div class="chain">' + esc(CHAIN_NOTE) + '</div>' : '')
+    + hyp
+    + (chips ? '<div class="chips">' + chips + '</div>' : '')
+    + quality
+    + '</aside>';
 }
 
 function render() {
@@ -232,11 +273,8 @@ function render() {
 
   if (!QUEUE.length || i >= QUEUE.length) return renderEnd();
 
-  // Les hypothèses suggérées sont pré-cochées : accepter doit coûter une touche.
-  // Elles restent décochables — la suggestion est une proposition, pas une décision.
   picked = new Set(done.has(c.id) ? (done.get(c.id).buckets || []) : suggestedFor(c));
   noteOpen = false;
-
   const s = c.source || {};
   const authors = (s.authors || []).slice(0, 3).join(', ') + ((s.authors || []).length > 3 ? ' et al.' : '');
   const pstatus = s.passage_status === 'VERIFIED' ? 'm-verified' : 'm-partial';
@@ -247,43 +285,35 @@ function render() {
         '<div class="who">' + esc(authors || 'Auteur non identifié') + (s.year ? ' · ' + esc(s.year) : '') + '</div>' +
         '<div class="doc">' + esc(s.title || 'document sans titre') + (s.page ? ' · p. ' + esc(s.page) : '') +
           (s.url ? ' · <a href="' + esc(s.url) + '" target="_blank" rel="noopener">source</a>' : '') +
-        '</div>' +
-      '</div><div class="marks">' +
+        '</div></div><div class="marks">' +
         '<span class="mark ' + pstatus + '">passage ' + esc(s.passage_status || 'UNVERIFIED') + '</span>' +
         '<span class="mark m-inference">lien ' + esc(s.relevance_status || 'INFERENCE') + '</span>' +
         (c.usefulness_percent ? '<span class="mark m-use">utilité ' + esc(c.usefulness_percent) + ' %</span>' : '') +
       '</div></div>' +
-
       '<p class="quote">' + esc(s.quote || '(passage vide)') + '</p>' +
       '<div class="tr-line"><button class="tr-btn" id="bTr">Traduire en français <kbd>T</kbd></button>' +
         '<span class="tr-note">aide à la lecture — la traduction n’est pas la source et n’est enregistrée nulle part</span></div>' +
       '<div id="trBox"></div>' +
       (c.relevance ? '<p class="why">' + esc(c.relevance) + '</p>' : '') +
-
-      '<div class="field"><span>Rattacher à — touches 1 à ' + Object.keys(BUCKETS).length + '</span>' +
-        '<div class="chips" id="chips"></div></div>' +
-
       '<div class="field" id="noteWrap" hidden><span>Justification ou correction de pertinence</span>' +
         '<textarea id="note" placeholder="Pourquoi ce passage compte, ou ce que la pertinence proposée a mal compris."></textarea></div>' +
-
       '<div class="acts">' +
         '<button class="act a-ok" id="bOk"><strong>Retenir</strong><small><kbd>A</kbd> accepter la preuve</small></button>' +
         '<button class="act a-fix" id="bFix"><strong>Corriger</strong><small><kbd>C</kbd> justification requise</small></button>' +
         '<button class="act a-no" id="bNo"><strong>Écarter</strong><small><kbd>R</kbd> hors sujet ou bruit</small></button>' +
       '</div>' +
-
       '<div class="nav">' +
         '<button class="ghost" id="bPrev"' + (i ? '' : ' disabled') + '>← précédent</button>' +
         '<button class="ghost" id="bNote">note libre <kbd>N</kbd></button>' +
         '<button class="ghost" id="bSkip">passer sans décider →</button>' +
       '</div>' +
       '<div class="msg" id="msg"></div>' +
-    '</article>' +
-    '<div class="hints"><span><kbd>1</kbd>…<kbd>' + Object.keys(BUCKETS).length + '</kbd> rattachements</span>' +
-      '<span><kbd>A</kbd> retenir</span><span><kbd>C</kbd> corriger</span><span><kbd>R</kbd> écarter</span>' +
-      '<span><kbd>T</kbd> traduire</span><span><kbd>←</kbd> revenir</span></div>';
+      '<div class="hints"><span><kbd>1</kbd>…<kbd>' + bucketOrder().length + '</kbd> rattachements</span>' +
+        '<span><kbd>A</kbd> retenir</span><span><kbd>C</kbd> corriger</span><span><kbd>R</kbd> écarter</span>' +
+        '<span><kbd>T</kbd> traduire</span><span><kbd>←</kbd> revenir</span></div>' +
+    '</article>' + asideHtml();
 
-  renderChips();
+  bindAside();
   $('bTr').onclick = translate;
   $('bOk').onclick = () => decide('accepted');
   $('bFix').onclick = () => openNote(true);
@@ -293,17 +323,16 @@ function render() {
   $('bNote').onclick = () => openNote(false);
 }
 
-function renderChips() {
-  const c = current(), sug = new Set(suggestedFor(c));
-  $('chips').innerHTML = Object.entries(BUCKETS).map(([key, label], n) =>
-    '<button class="chip' + (sug.has(key) ? ' sug' : '') + '" data-k="' + esc(key) + '" aria-pressed="' +
-    (picked.has(key) ? 'true' : 'false') + '"><em>' + (n + 1) + '</em>' + esc(label) + '</button>').join('');
-  $('chips').querySelectorAll('.chip').forEach(b => b.onclick = () => toggle(b.dataset.k));
+function bindAside() {
+  document.querySelectorAll('.hyp, .chip').forEach(b => b.onclick = () => toggle(b.dataset.k));
+  const t = $('toggleFrag');
+  if (t) t.onclick = () => { showFragments = !showFragments; rebuild(); };
 }
 
 function toggle(key) {
+  if (!key) return;
   picked.has(key) ? picked.delete(key) : picked.add(key);
-  $('chips').querySelectorAll('.chip').forEach(b =>
+  document.querySelectorAll('.hyp, .chip').forEach(b =>
     b.setAttribute('aria-pressed', picked.has(b.dataset.k) ? 'true' : 'false'));
 }
 
@@ -311,62 +340,10 @@ function openNote(forCorrection) {
   noteOpen = true;
   $('noteWrap').hidden = false;
   $('note').focus();
-  if (forCorrection) {
-    say('ok', 'Décrivez la correction, puis Ctrl+Entrée pour enregistrer.');
-    $('note').dataset.mode = 'corrected';
-  }
+  if (forCorrection) { say('ok', 'Décrivez la correction, puis Ctrl+Entrée pour enregistrer.'); $('note').dataset.mode = 'corrected'; }
 }
 
-function say(kind, text) {
-  const m = $('msg');
-  m.className = 'msg show ' + kind;
-  m.textContent = text;
-}
-
-async function decide(decision) {
-  if (busy) return;
-  const c = current(), s = c.source || {};
-  const note = noteOpen && $('note') ? $('note').value.trim() : '';
-
-  // Garde-fous repris du module : on prévient avant l'appel plutôt que de
-  // laisser l'API refuser, mais c'est bien l'API qui fait autorité.
-  if (decision !== 'rejected' && !picked.size) {
-    return say('err', "Rattachez ce passage à au moins une hypothèse ou section (touches 1 à " + Object.keys(BUCKETS).length + ") : aucune preuve ne flotte hors du cadre.");
-  }
-  if (decision === 'corrected' && !note) {
-    openNote(true);
-    return say('err', 'Une correction demande une justification écrite.');
-  }
-
-  busy = true;
-  try {
-    const r = await fetch(API + '/decision', {
-      method: 'POST', headers: {'content-type': 'application/json'},
-      body: JSON.stringify({
-        human_confirmation: true,
-        report_id: s.report_id, passage_id: s.passage_id,
-        decision,
-        buckets: decision === 'rejected' ? [] : [...picked],
-        researcher_note: note,
-        corrected_relevance: decision === 'corrected' ? note : '',
-      }),
-    });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'décision refusée');
-    if (!done.has(c.id)) tally[decision] = (tally[decision] || 0) + 1;
-    done.set(c.id, {decision, buckets: [...picked]});
-    next();
-  } catch (e) {
-    say('err', e.message);
-  } finally {
-    busy = false;
-  }
-}
-
-// La traduction est demandée à la demande et n'est jamais conservée : elle
-// disparaît au passage suivant, comme le veut son statut (non citable, non
-// enregistrée). Elle n'entre jamais dans la charge utile d'une décision.
-const trCache = new Map();   // id -> rendu, le temps de la session seulement
+function say(kind, text) { const m = $('msg'); m.className = 'msg show ' + kind; m.textContent = text; }
 
 async function translate() {
   const c = current(), box = $('trBox'), btn = $('bTr');
@@ -379,31 +356,45 @@ async function translate() {
       body: JSON.stringify({text: (c.source || {}).quote || ''}),
     });
     const d = await r.json();
-    // La route de traduction est récente : tant que le gateway n'a pas
-    // redémarré, elle n'existe pas dans le processus en cours.
-    if (r.status === 404) throw new Error("La traduction demande un redémarrage du gateway (la route n'est pas encore chargée) : scripts\\start-voice-console.ps1");
+    if (r.status === 404) throw new Error("La traduction demande un redémarrage du gateway : scripts\\restart-voice-console.ps1");
     if (!r.ok) throw new Error(d.error || 'traduction indisponible');
-    let html;
-    if (d.already_french) {
-      html = '<div class="tr-box"><div class="tr-head">Traduction inutile</div>' +
-        '<div class="tr-text">' + esc(d.note) + '</div></div>';
-    } else {
-      html = '<div class="tr-box"><div class="tr-head">Traduction automatique' +
-        '<span class="warn">· ce n’est pas la source : citez le passage original</span></div>' +
-        '<div class="tr-text">' + esc(d.translation) + '</div>' +
-        ((d.ambiguities || []).length
-          ? '<ul class="tr-amb">' + d.ambiguities.map(a =>
-              '<li><b>' + esc(a.term) + '</b> — ' + esc(a.reason) + '</li>').join('') + '</ul>'
-          : '') +
-        '</div>';
-    }
+    const html = d.already_french
+      ? '<div class="tr-box"><div class="tr-head">Traduction inutile</div><div class="tr-text">' + esc(d.note) + '</div></div>'
+      : '<div class="tr-box"><div class="tr-head">Traduction automatique<span class="warn">· ce n’est pas la source : citez le passage original</span></div>'
+        + '<div class="tr-text">' + esc(d.translation) + '</div>'
+        + ((d.ambiguities || []).length ? '<ul class="tr-amb">' + d.ambiguities.map(a => '<li><b>' + esc(a.term) + '</b> — ' + esc(a.reason) + '</li>').join('') + '</ul>' : '')
+        + '</div>';
     trCache.set(c.id, html);
     box.innerHTML = html;
-  } catch (e) {
-    say('err', e.message);
-  } finally {
-    btn.disabled = false; btn.innerHTML = 'Traduire en français <kbd>T</kbd>';
+  } catch (e) { say('err', e.message); }
+  finally { btn.disabled = false; btn.innerHTML = 'Traduire en français <kbd>T</kbd>'; }
+}
+
+async function decide(decision) {
+  if (busy) return;
+  const c = current(), s = c.source || {};
+  const note = noteOpen && $('note') ? $('note').value.trim() : '';
+  if (decision !== 'rejected' && !picked.size) {
+    return say('err', "Rattachez ce passage à au moins une hypothèse ou section : aucune preuve ne flotte hors du cadre.");
   }
+  if (decision === 'corrected' && !note) { openNote(true); return say('err', 'Une correction demande une justification écrite.'); }
+  busy = true;
+  try {
+    const r = await fetch(API + '/decision', {
+      method: 'POST', headers: {'content-type': 'application/json'},
+      body: JSON.stringify({
+        human_confirmation: true, report_id: s.report_id, passage_id: s.passage_id, decision,
+        buckets: decision === 'rejected' ? [] : [...picked],
+        researcher_note: note, corrected_relevance: decision === 'corrected' ? note : '',
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'décision refusée');
+    if (!done.has(c.id)) tally[decision] = (tally[decision] || 0) + 1;
+    done.set(c.id, {decision, buckets: [...picked]});
+    next();
+  } catch (e) { say('err', e.message); }
+  finally { busy = false; }
 }
 
 function next() { i += 1; render(); }
@@ -417,23 +408,19 @@ function renderEnd() {
          ' : ' + tally.accepted + ' retenu' + (tally.accepted > 1 ? 's' : '') + ', ' + tally.corrected +
          ' corrigé' + (tally.corrected > 1 ? 's' : '') + ', ' + tally.rejected + ' écarté' + (tally.rejected > 1 ? 's' : '') +
          '. Les preuves retenues sont désormais rattachables à une affirmation du registre.</p>'
-       : '<h2>Aucun passage en attente</h2><p>Rien à trancher pour le moment. De nouveaux candidats apparaîtront à mesure que la bibliothèque est analysée.</p>') +
-    '<a class="button" href="/affirmations">◉ Registre des affirmations</a> ' +
-    '<a class="button" href="/univers">✦ Mon univers</a></div>';
+       : '<h2>Aucun passage exploitable en attente</h2><p>Rien à trancher pour le moment.</p>') +
+    '<a class="button" href="/affirmations">◉ Registre des affirmations</a> <a class="button" href="/univers">✦ Mon univers</a></div>';
 }
 
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'TEXTAREA') {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      decide($('note').dataset.mode === 'corrected' ? 'corrected' : 'accepted');
-    }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); decide($('note').dataset.mode === 'corrected' ? 'corrected' : 'accepted'); }
     if (e.key === 'Escape') { e.preventDefault(); $('note').blur(); }
     return;
   }
   if (!current()) return;
-  const keys = Object.keys(BUCKETS);
-  if (/^[1-9]$/.test(e.key) && keys[+e.key - 1]) { e.preventDefault(); return toggle(keys[+e.key - 1]); }
+  const order = bucketOrder();
+  if (/^[1-9]$/.test(e.key) && order[+e.key - 1]) { e.preventDefault(); return toggle(order[+e.key - 1]); }
   const k = e.key.toLowerCase();
   if (k === 'a') { e.preventDefault(); decide('accepted'); }
   else if (k === 'c') { e.preventDefault(); openNote(true); }
