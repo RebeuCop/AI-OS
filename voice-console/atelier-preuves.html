@@ -180,6 +180,9 @@ kbd{font:600 .68rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px sol
 const $ = id => document.getElementById(id);
 const API = '/voice-api/evidence-workshop';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FOCUS = new URLSearchParams(location.search);
+const FOCUS_REPORT = FOCUS.get('report') || '';
+const FOCUS_PASSAGE = FOCUS.get('passage') || '';
 
 let ALL = [], QUEUE = [], BUCKETS = {}, HYP = [], CHAIN_NOTE = '', QSUM = {};
 let i = 0, picked = new Set(), noteOpen = false, busy = false, showFragments = false;
@@ -219,6 +222,10 @@ async function load() {
 function rebuild() {
   const pending = ALL.filter(c => !c.decision || c.decision === 'pending');
   QUEUE = pending.filter(c => showFragments || !c.quality || c.quality.level === 'exploitable');
+  if (FOCUS_REPORT && FOCUS_PASSAGE) {
+    const focused = QUEUE.findIndex(c => c.source?.report_id === FOCUS_REPORT && c.source?.passage_id === FOCUS_PASSAGE);
+    if (focused > 0) QUEUE.unshift(...QUEUE.splice(focused, 1));
+  }
   const hidden = pending.length - QUEUE.length;
   $('total').textContent = '/ ' + QUEUE.length + (hidden ? ' · ' + hidden + ' masqués' : '');
   i = 0;
