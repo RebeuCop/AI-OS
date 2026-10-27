@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Podcast Lab · AIOS</title>
   <link rel="stylesheet" href="/aios-design-system.css">
-  <link rel="stylesheet" href="/podcasts.css?v=20260912-profiles-editor">
+  <link rel="stylesheet" href="/podcasts.css?v=20261022-road-playlist">
 </head>
 <body>
   <main id="aios-main-content" class="podcast-shell">
@@ -19,6 +19,7 @@
         <a class="button ghost" href="/univers">← Mon univers</a>
         <a class="button ghost" href="/bibliotheque">Bibliothèque</a>
         <a class="button ghost" href="/validation-scientifique">File scientifique</a>
+        <a class="button ghost" href="/hypotheses">Apprendre mes hypothèses</a>
       </div>
     </header>
 
@@ -39,8 +40,8 @@
         <div class="field-grid">
           <label>Sources
             <select id="sourceMode" name="source_mode">
-              <option value="library">Rechercher dans ma bibliothèque</option>
-              <option value="selected">Documents sélectionnés</option>
+              <option value="library">Toute la bibliothèque · sélection automatique</option>
+              <option value="selected">Choisir mes sources dans la bibliothèque</option>
               <option value="none">Aucune source documentaire</option>
             </select>
           </label>
@@ -69,13 +70,27 @@
             <select id="provider" name="tts_provider"></select>
           </label>
         </div>
+        <p id="carPackNote" class="privacy-note hidden"><strong>Pack voiture :</strong> sélectionnez exactement un article. AIOS préparera une introduction, la lecture intégrale locale découpée en chapitres et un débrief doctoral. Le statut restera « écouté, non lu » jusqu’à votre validation humaine.</p>
 
         <fieldset id="sourcePicker" class="source-picker">
-          <legend>Choisir les documents</legend>
+          <legend>Choisir dans la bibliothèque scientifique</legend>
           <div class="source-tools">
             <input id="sourceSearch" type="search" placeholder="Rechercher titre, auteur, concept…">
-            <span id="sourceCount">0 sélectionné</span>
+            <select id="sourceScope" aria-label="Filtrer les sources">
+              <option value="scientific">Sources scientifiques</option>
+              <option value="with_report">Sources avec rapport</option>
+              <option value="with_translation">Sources avec traduction</option>
+              <option value="all">Toutes les ressources</option>
+            </select>
+            <select id="sourceSort" aria-label="Trier les sources">
+              <option value="usefulness">Utilité thèse ↓</option>
+              <option value="priority">Priorité ↓</option>
+              <option value="recent">Ajout récent</option>
+              <option value="title">Titre A–Z</option>
+            </select>
           </div>
+          <p id="sourceModeHelp" class="source-mode-help">AIOS peut rechercher dans toute la bibliothèque. Cochez un document pour passer automatiquement en sélection manuelle.</p>
+          <div class="source-summary"><span id="sourceInventory">Chargement de la bibliothèque…</span><strong id="sourceCount">0 sélectionné</strong></div>
           <div id="sourceList" class="source-list" aria-live="polite"></div>
         </fieldset>
 
@@ -93,8 +108,11 @@
             <label><input id="finalSummary" type="checkbox" checked> Résumé final</label>
             <label><input id="bibliography" type="checkbox" checked> Bibliographie de l’épisode</label>
             <label><input id="speakSourceIds" type="checkbox"> Prononcer les repères RAG dans l’audio</label>
+            <label><input id="immersiveListener" type="checkbox" checked> Discussion immersive : les intervenants s’adressent directement à Elyes et lui posent des questions</label>
+            <label><input id="pedagogicalReservations" type="checkbox" checked> Mode compréhension orale : transformer les points non démontrés en questions et réserves explicites</label>
+            <label><input id="autoGenerateAudio" type="checkbox"> File automatique : après un audit pédagogique acceptable, générer l’audio local sans nouvelle validation</label>
           </div>
-          <p class="muted">Désactivé par défaut : les repères RAG restent dans la transcription et les sources, mais les voix ne les prononcent pas.</p>
+          <p class="muted">Les repères RAG restent dans la transcription mais ne sont pas prononcés. La file automatique est réservée à l’apprentissage oral et au moteur vocal local. Pour préparer un écrit doctoral, décochez les deux options pédagogiques : toute affirmation non soutenue restera alors bloquante.</p>
         </details>
 
         <div class="estimate-card" id="estimateCard">
@@ -105,7 +123,7 @@
         </div>
         <label id="costConfirmation" class="cost-confirm hidden"><input id="confirmCost" type="checkbox"> Je prévois d’utiliser ce moteur payant. La confirmation définitive sera demandée après contrôle du script.</label>
 
-        <p class="privacy-note">Les documents et passages restent dans AIOS. Seuls les segments du script sont envoyés au moteur vocal choisi. N’utilisez pas ici de données de terrain identifiantes.</p>
+        <p class="privacy-note">Les documents et passages restent dans AIOS. Pour le Pack voiture, le moteur vocal local est imposé : le texte intégral ne quitte pas le PC. N’utilisez pas ici de données de terrain identifiantes.</p>
         <button class="primary-action" id="generateButton" type="submit">Préparer le plan et le script</button>
         <p class="form-message" id="formMessage" role="status"></p>
       </form>
@@ -160,6 +178,35 @@
       <p class="analytics-note">Les scores mesurent ton entraînement à partir des épisodes. Ils ne valident pas scientifiquement une hypothèse, un concept ou un auteur.</p>
     </section>
 
+    <section class="panel road-playlist-panel" id="roadPlaylistPanel">
+      <div class="section-heading road-heading">
+        <div><p class="eyebrow">Mode déplacement</p><h2>Playlist voiture</h2></div>
+        <span id="roadPlaylistDuration" class="road-duration">0 min préparée</span>
+      </div>
+      <p class="muted">AIOS compose un parcours avec les épisodes non écoutés en priorité, au plus près de votre temps de trajet. La lecture passe automatiquement à l’épisode suivant.</p>
+      <div class="road-controls">
+        <label>Temps disponible
+          <select id="roadTarget">
+            <option value="60">1 heure</option>
+            <option value="120">2 heures</option>
+            <option value="180">3 heures</option>
+            <option value="240" selected>4 heures</option>
+            <option value="360">6 heures</option>
+          </select>
+        </label>
+        <label class="road-check"><input id="roadUnlistened" type="checkbox" checked> Priorité aux épisodes non écoutés</label>
+        <button class="button ghost" id="buildRoadPlaylist" type="button">Composer le trajet</button>
+        <button class="button ghost" id="downloadRoadPlaylist" type="button" disabled>Télécharger la sélection</button>
+      </div>
+      <div id="roadNowPlaying" class="road-now-playing hidden">
+        <p class="eyebrow">En cours</p><h3 id="roadNowTitle">—</h3>
+        <audio id="roadAudio" controls preload="metadata"></audio>
+        <div class="road-player-actions"><button class="button ghost" id="roadPrevious" type="button">← Précédent</button><button class="button ghost" id="roadNext" type="button">Suivant →</button></div>
+      </div>
+      <ol id="roadPlaylist" class="road-playlist"><li class="muted">Composez une playlist à partir des podcasts terminés.</li></ol>
+      <p id="roadMessage" class="muted"></p>
+    </section>
+
     <section class="library-section">
       <div class="section-heading">
         <div><p class="eyebrow">Archives audio</p><h2>Bibliothèque de podcasts</h2></div>
@@ -168,7 +215,9 @@
       <div id="episodeList" class="episode-grid" aria-live="polite"></div>
     </section>
   </main>
-  <script defer src="/podcasts.js?v=20260912-profiles-editor"></script>
+  <script defer src="/podcasts.js?v=20261022-road-playlist"></script>
+  <link rel="stylesheet" href="/podcast-library-links.css?v=20261021">
+  <script defer src="/podcast-library-links.js?v=20261021"></script>
   <script defer src="/aios-shell.js"></script>
 </body>
 </html>

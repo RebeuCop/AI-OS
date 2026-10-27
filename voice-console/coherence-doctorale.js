@@ -6,7 +6,7 @@ function tags(values){const root=el('div',undefined,'tags');for(const value of v
 function card(item){
   const root=el('article',undefined,'hypothesis'),head=el('div',undefined,'card-head'),title=el('div'),status=el('span',item.readiness,'badge '+(item.workflow_score>=75?'good':'warn'));
   title.append(el('div',item.hypothesis_status,'eyebrow'),el('h2',item.label));head.append(title,status);root.append(head);
-  const bar=el('div',undefined,'bar'),fill=el('span');fill.style.width=item.workflow_score+'%';bar.append(fill);root.append(bar);
+  const bar=el('div',undefined,'bar'),fill=el('span');const width=Math.max(0,Math.min(100,Math.round(Number(item.workflow_score||0)/5)*5));fill.className='width-'+width;bar.append(fill);root.append(bar);
   const measures=el('div',undefined,'metrics'),c=item.counts;measures.append(metric(c.claims,'affirmations'),metric(c.evidence,'preuves'),metric(c.verified_evidence,'VERIFIED'),metric(c.counter_evidence,'contre-preuves'),metric(c.chapters,'chapitres'));root.append(measures);
   const columns=el('div',undefined,'columns'),concepts=el('div',undefined,'column'),claims=el('div',undefined,'column');concepts.append(el('h3','Concepts reliés'),tags(item.concepts),el('h3','Chapitres'),tags(item.chapters));claims.append(el('h3','Affirmations'));
   const claimList=el('div',undefined,'claims');for(const claim of item.claims||[]){const line=el('div',claim.statement,'claim');line.title=claim.status+' · '+claim.evidence_count+' preuve(s)';claimList.append(line)}if(!claimList.children.length)claimList.append(el('div','Aucune affirmation structurée.','muted'));claims.append(claimList);columns.append(concepts,claims);root.append(columns);

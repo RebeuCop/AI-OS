@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {createLearningSourceConsolidator} from '../src/learning-source-consolidation.mjs';
+let saved=null;
+const concept={id:'c1',name:'Appropriation',kind:'concept',linked_concepts:['usages'],linked_hypotheses:['H1'],source:{status:'UNVERIFIED'},mastery:{observed:0},review:{}};
+const report={source:{name:'Article test.pdf'},thesis_relevance:{concepts:['Appropriation des technologies'],hypothesis_links:[{hypothesis:'H1'}]},evidence_passages:[{id:'p1',page:12,quote:'Le processus d’appropriation transforme progressivement les usages.',relevance:'Appropriation et usages.',verification_level:'VERIFIED_ROBOT'}]};
+const library={files:[{id:'d1',name:'Article test.pdf',asset_kind:'scientific_source',canonical_source:true,report_id:'r1',authors:['A. Test'],year:'2025',linked_hypotheses:['H1']}]};
+const service=createLearningSourceConsolidator({learningProvider:()=>({concepts:[concept]}),libraryProvider:()=>library,reportProvider:()=>report,conceptUpdater:value=>(saved=value)});
+const state=service.build();assert.equal(state.summary.concepts,1);assert.equal(state.summary.with_proposals,1);assert.ok(state.concepts[0].proposals[0].score>=70);assert.equal(state.policy.automatic_verified_forbidden,true);
+assert.throws(()=>service.adopt({concept_id:'c1',proposal_id:state.concepts[0].proposals[0].id}),/confirmation humaine/);
+const adopted=service.adopt({concept_id:'c1',proposal_id:state.concepts[0].proposals[0].id,human_confirmation:true});assert.equal(adopted.success,true);assert.equal(saved.source_status,'PARTIAL');assert.notEqual(saved.source_status,'VERIFIED');assert.equal(saved.source_page,'12');
+console.log('learning-source-consolidation-contract: OK');

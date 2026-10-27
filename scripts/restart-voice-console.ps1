@@ -81,6 +81,20 @@ if ($online) {
       Write-Host ("  {0} -> echec ({1})" -f $path, $_.Exception.Message)
     }
   }
+
+  # Recharge aussi le superviseur lorsqu'une mise à jour de résilience a été
+  # installée. En session non élevée, l'ancien superviseur reste intact et son
+  # mutex empêche simplement le doublon. En administrateur, la nouvelle
+  # version prend effet immédiatement sans attendre un redémarrage du PC.
+  $watcher = Join-Path $PSScriptRoot 'watch-aios.ps1'
+  if (Test-Path -LiteralPath $watcher) {
+    foreach ($watcherProcess in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like '*watch-aios.ps1*' })) {
+      try { Stop-Process -Id $watcherProcess.ProcessId -Force -ErrorAction Stop; Start-Sleep -Milliseconds 500 }
+      catch { Write-Host 'Superviseur existant conservé (droits administrateur requis pour le remplacer).' }
+    }
+    Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$watcher`" -Headless" -WindowStyle Hidden | Out-Null
+    Write-Host 'Superviseur AIOS sollicité avec la nouvelle politique de récupération.'
+  }
 }
 else {
   Write-Warning "Le gateway n'a pas repondu sur le port $Port apres $TimeoutSeconds secondes."

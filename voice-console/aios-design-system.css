@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --aios-bg: #040811;
   --aios-surface: rgba(9, 20, 35, .92);
   --aios-surface-strong: #0b192a;
@@ -265,6 +265,8 @@ body.aios-menu-open .aios-command-drawer { transform: translateX(0); }
 .aios-drawer-section { margin-top: 25px; }
 .aios-drawer-section > strong { display: block; margin-bottom: 9px; color: var(--aios-muted); font-size: 12px; letter-spacing: .11em; text-transform: uppercase; }
 .aios-brain-list, .aios-workspace-list { display: grid; gap: 8px; }
+.aios-workspace-search{width:100%;margin:0 0 14px;padding:11px 13px;border:1px solid rgba(var(--aios-accent-rgb),.42);border-radius:12px;background:rgba(4,13,22,.86);color:var(--aios-text);font:inherit;outline:none}.aios-workspace-search:focus{border-color:var(--aios-accent);box-shadow:0 0 0 3px rgba(var(--aios-accent-rgb),.12)}
+.aios-workspace-list{gap:17px}.aios-workspace-group{display:grid;gap:7px}.aios-workspace-group[hidden],.aios-workspace-link[hidden]{display:none!important}.aios-workspace-group-title{margin:0;color:#d9f7ff;font-size:.78rem;letter-spacing:.045em}.aios-workspace-group-grid{display:grid;gap:7px}.aios-workspace-text{display:grid;gap:2px;min-width:0}.aios-workspace-text b{font-size:.88rem}.aios-workspace-text small{color:var(--aios-muted);font-size:.7rem;line-height:1.25}.aios-workspace-link{align-items:flex-start!important}
 .aios-brain-list { grid-template-columns: 1fr 1fr; }
 .aios-brain-link, .aios-workspace-link, .aios-mode-button {
   display: flex;
@@ -378,3 +380,88 @@ html[data-aios-view="focus"] .aios-command-drawer { backdrop-filter: none; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
+
+
+/* Couleurs d'action, moniteur système et séance de travail */
+[data-tone="violet"] { --item-color: #bd91ff; }
+[data-tone="rose"] { --item-color: #ff83bd; }
+[data-tone="orange"] { --item-color: #ffad62; }
+[data-tone="yellow"] { --item-color: #f4d35e; }
+[data-tone="green"] { --item-color: #62e0a8; }
+[data-tone="cyan"] { --item-color: #63ddf4; }
+[data-tone="blue"] { --item-color: #6da8ff; }
+.aios-system-dock [data-tone] .aios-dock-symbol { color: var(--item-color); filter: drop-shadow(0 0 7px color-mix(in srgb,var(--item-color) 55%,transparent)); }
+.aios-system-dock [data-tone]:hover,.aios-system-dock [data-tone][aria-current="page"] { border-color: color-mix(in srgb,var(--item-color) 55%,transparent); background: color-mix(in srgb,var(--item-color) 13%,transparent); }
+.aios-workspace-link[data-tone] { border-left: 3px solid color-mix(in srgb,var(--item-color) 78%,transparent); background: linear-gradient(90deg,color-mix(in srgb,var(--item-color) 10%,transparent),rgba(7,18,31,.82) 45%); }
+.aios-workspace-icon { display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:8px;background:color-mix(in srgb,var(--item-color) 14%,transparent);color:var(--item-color);font-size:15px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--item-color) 30%,transparent); }
+body.aios-shell-ready .quick-link[data-tone] { position:relative;overflow:hidden;border-color:color-mix(in srgb,var(--item-color) 28%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--item-color) 10%,#0b1929),#07121f 72%); }
+body.aios-shell-ready .quick-link[data-tone] b { color:var(--item-color);text-shadow:0 0 16px color-mix(in srgb,var(--item-color) 70%,transparent); }
+body.aios-shell-ready .journey-card:nth-child(1){--journey:#f4d35e}body.aios-shell-ready .journey-card:nth-child(2){--journey:#62e0a8}body.aios-shell-ready .journey-card:nth-child(3){--journey:#63ddf4}body.aios-shell-ready .journey-card:nth-child(4){--journey:#bd91ff}body.aios-shell-ready .journey-card:nth-child(5){--journey:#ffad62}body.aios-shell-ready .journey-card:nth-child(6){--journey:#6da8ff}
+body.aios-shell-ready .journey-card { border-top:2px solid color-mix(in srgb,var(--journey,var(--aios-accent)) 60%,transparent);background:linear-gradient(155deg,color-mix(in srgb,var(--journey,var(--aios-accent)) 10%,#0d2035),#07121f 68%); }
+body.aios-shell-ready .journey-card .journey-index { color:var(--journey,var(--aios-accent)); }
+.aios-utility-section { scroll-margin-top:18px; }
+.aios-performance-card,.aios-focus-card { margin-top:9px;padding:14px;border:1px solid var(--aios-border);border-radius:17px;background:linear-gradient(145deg,rgba(12,29,47,.96),rgba(5,13,24,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.035); }
+.aios-performance-head,.aios-focus-head,.aios-performance-label { display:flex;align-items:center;justify-content:space-between;gap:10px; }
+.aios-performance-head>span,.aios-focus-head>span { font-weight:850;color:var(--aios-text); }
+.aios-performance-head small,.aios-focus-note { color:var(--aios-muted);font-size:10px; }
+.aios-performance-grid { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px; }
+.aios-performance-item { --meter:#62e0a8;padding:10px;border-radius:12px;background:rgba(3,10,18,.62);border:1px solid rgba(255,255,255,.06); }
+.aios-performance-item[data-kind="gpu"]{--meter:#bd91ff}.aios-performance-item[data-kind="ram"]{--meter:#63ddf4}.aios-performance-item[data-kind="disk"]{--meter:#ffad62}.aios-performance-item[data-level="warning"]{--meter:#f4d35e}.aios-performance-item[data-level="critical"]{--meter:#ff7385}
+.aios-performance-label { font-size:11px;color:var(--aios-muted); }.aios-performance-label b{color:var(--meter);font-size:13px}.aios-performance-track{height:6px;margin-top:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.aios-performance-track span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--meter) 60%,#fff),var(--meter));box-shadow:0 0 10px var(--meter);transition:width .45s ease}
+.aios-focus-card { margin-top:10px;border-color:rgba(189,145,255,.24); }.aios-focus-modes{display:flex;gap:5px}.aios-focus-modes button,.aios-focus-controls button{appearance:none;border:1px solid var(--aios-border);border-radius:999px;background:#081522;color:var(--aios-muted);padding:7px 10px;cursor:pointer;font:750 11px var(--aios-font-ui)}.aios-focus-modes button.active{color:#08101a;background:var(--aios-thesis);border-color:var(--aios-thesis)}
+.aios-focus-objective,.aios-focus-duration { width:100%;margin-top:10px;border:1px solid var(--aios-border);border-radius:12px;background:#06101d;color:var(--aios-text);padding:10px 11px;font:600 12px var(--aios-font-ui); }.aios-focus-duration{margin-top:7px}.aios-focus-clock{padding:14px 0 8px;text-align:center;color:#fff;font:500 34px/1 var(--aios-font-display);letter-spacing:.04em;text-shadow:0 0 22px rgba(189,145,255,.42)}.aios-focus-progress{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.aios-focus-progress span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#63ddf4,#bd91ff,#ff83bd);transition:width .4s linear}.aios-focus-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.aios-focus-controls button:first-child{color:#04130e;background:#62e0a8;border-color:#62e0a8}.aios-focus-controls button:disabled{opacity:.38;cursor:not-allowed}.aios-focus-note{display:block;margin-top:10px;line-height:1.45}
+.aios-session-pill{display:none;position:fixed;z-index:2147483000;top:12px;right:14px;border:1px solid rgba(189,145,255,.45);border-radius:999px;background:rgba(5,12,22,.92);color:#d9c5ff;padding:9px 13px;box-shadow:0 10px 35px rgba(0,0,0,.4),0 0 18px rgba(189,145,255,.16);backdrop-filter:blur(14px);cursor:pointer;font:850 12px var(--aios-font-ui)}.aios-session-pill.visible{display:block}.aios-session-pill.running{animation:aios-session-pulse 2.4s ease-in-out infinite}.aios-session-pill.finished{border-color:#62e0a8;color:#62e0a8}@keyframes aios-session-pulse{50%{box-shadow:0 10px 35px rgba(0,0,0,.4),0 0 28px rgba(189,145,255,.42)}}
+@media(max-width:760px){.aios-performance-grid{grid-template-columns:1fr 1fr}.aios-session-pill{top:8px;right:8px}.aios-focus-clock{font-size:29px}}
+
+
+/* Progression chromatique du minuteur : rouge -> orange -> vert -> or */
+.aios-focus-card { --focus-stage:#ff6f7f; transition:border-color .5s ease,box-shadow .5s ease,background .5s ease; }
+.aios-focus-card[data-stage="red"]{--focus-stage:#ff6f7f;border-color:rgba(255,111,127,.36)}
+.aios-focus-card[data-stage="orange"]{--focus-stage:#ffad62;border-color:rgba(255,173,98,.42)}
+.aios-focus-card[data-stage="green"]{--focus-stage:#62e0a8;border-color:rgba(98,224,168,.44)}
+.aios-focus-card[data-stage="gold"]{--focus-stage:#ffd76a;border-color:rgba(255,215,106,.72);background:linear-gradient(145deg,rgba(51,41,15,.96),rgba(10,18,24,.97));animation:aios-gold-card 2.2s ease-in-out infinite}
+.aios-focus-card .aios-focus-clock{color:var(--focus-stage);text-shadow:0 0 22px color-mix(in srgb,var(--focus-stage) 48%,transparent);transition:color .5s ease,text-shadow .5s ease}
+.aios-focus-card .aios-focus-progress span{background:linear-gradient(90deg,color-mix(in srgb,var(--focus-stage) 68%,#fff),var(--focus-stage));box-shadow:0 0 15px color-mix(in srgb,var(--focus-stage) 65%,transparent)}
+.aios-focus-card[data-stage="gold"] .aios-focus-progress span{background:linear-gradient(90deg,#a96d00,#ffe49a,#fff6c7,#d79708);background-size:220% 100%;animation:aios-gold-flow 1.6s linear infinite}
+.aios-session-pill[data-stage="red"]{color:#ff8996;border-color:rgba(255,111,127,.52)}.aios-session-pill[data-stage="orange"]{color:#ffbd7b;border-color:rgba(255,173,98,.54)}.aios-session-pill[data-stage="green"]{color:#78e9b8;border-color:rgba(98,224,168,.56)}.aios-session-pill[data-stage="gold"]{color:#ffe49a;border-color:#ffd76a;background:linear-gradient(110deg,rgba(35,25,4,.95),rgba(13,20,25,.95),rgba(48,34,4,.95));animation:aios-gold-pill 1.45s ease-in-out infinite}
+@keyframes aios-gold-flow{to{background-position:-220% 0}}@keyframes aios-gold-card{50%{box-shadow:0 0 32px rgba(255,215,106,.2),inset 0 1px 0 rgba(255,248,190,.12)}}@keyframes aios-gold-pill{50%{box-shadow:0 10px 35px rgba(0,0,0,.4),0 0 30px rgba(255,215,106,.58);transform:translateY(-1px)}}
+@media(prefers-reduced-motion:reduce){.aios-focus-card[data-stage="gold"],.aios-focus-card[data-stage="gold"] .aios-focus-progress span,.aios-session-pill[data-stage="gold"]{animation:none!important}}
+
+
+/* Profils globaux de puissance AIOS */
+.aios-resource-profile-card{margin-top:9px;padding:14px;border:1px solid var(--aios-border);border-radius:17px;background:linear-gradient(145deg,rgba(12,29,47,.96),rgba(5,13,24,.96))}
+.aios-resource-profile-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.aios-resource-profile-head>span{font-weight:850}.aios-resource-profile-head small{color:var(--aios-muted);text-align:right}
+.aios-resource-profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.aios-resource-profile-button{min-height:39px;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:#061421;color:var(--aios-muted);font-size:.78rem;font-weight:800;cursor:pointer}.aios-resource-profile-button:hover{border-color:var(--aios-accent);color:var(--aios-text)}.aios-resource-profile-button.active{color:#07111c;background:linear-gradient(110deg,#71ddff,#8be5bb);border-color:transparent;box-shadow:0 0 20px rgba(113,221,255,.2)}
+.aios-resource-profile-card[data-profile="PERFORMANCE"] .aios-resource-profile-button.active{background:linear-gradient(110deg,#ffd166,#ff8f70)}.aios-resource-profile-card[data-profile="ECO"] .aios-resource-profile-button.active{background:linear-gradient(110deg,#80e7a8,#bde987)}.aios-resource-profile-card[data-profile="GAME"] .aios-resource-profile-button.active{background:linear-gradient(110deg,#b992ff,#67d9ff)}
+
+
+/* Activité documentaire globale */
+.aios-analysis-activity{margin-top:9px;padding:14px;border:1px solid var(--aios-border);border-radius:17px;background:linear-gradient(145deg,rgba(12,29,47,.96),rgba(5,13,24,.96));display:grid;gap:7px}.aios-analysis-activity-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.aios-analysis-activity-head span{font-weight:850}.aios-analysis-activity-head small,.aios-analysis-activity>small{color:var(--aios-muted)}.aios-analysis-activity>b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.aios-analysis-track{height:7px;border-radius:999px;background:#02070d;overflow:hidden}.aios-analysis-track span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#b992ff,#69e5ac);transition:width .45s ease}.aios-analysis-activity[data-status="RUNNING"]{border-color:rgba(105,229,172,.42);box-shadow:0 0 24px rgba(105,229,172,.08)}.aios-analysis-activity[data-status="RUNNING"] .aios-analysis-track span{background:linear-gradient(90deg,#66cfff,#c29aff,#69e5ac);background-size:200% 100%;animation:aios-analysis-flow 2s linear infinite}.aios-analysis-activity button{margin-top:3px;min-height:37px;border:1px solid rgba(185,146,255,.45);border-radius:10px;background:rgba(185,146,255,.1);color:var(--aios-text);font-weight:800;cursor:pointer}@keyframes aios-analysis-flow{to{background-position:-200% 0}}
+
+
+/* Progression documentaire or scintillant et étoilé */
+.aios-analysis-activity,.analysis-progress{position:relative;overflow:hidden;isolation:isolate}
+.aios-analysis-activity::before,.aios-analysis-activity::after,.analysis-progress::before,.analysis-progress::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .55s ease}
+.aios-analysis-activity[data-progress-stage="gold"],.analysis-progress[data-progress-stage="gold"]{border-color:rgba(255,210,89,.38);box-shadow:0 0 22px rgba(255,196,45,.08)}
+.aios-analysis-activity[data-progress-stage="gold"] .aios-analysis-track span,.analysis-progress[data-progress-stage="gold"] .progress-fill{background:linear-gradient(90deg,#8d5b04,#e8ac24,#ffe79a);box-shadow:0 0 13px rgba(255,202,67,.4)}
+.aios-analysis-activity[data-progress-stage="stellar"],.aios-analysis-activity[data-progress-stage="complete"],.analysis-progress[data-progress-stage="stellar"],.analysis-progress[data-progress-stage="complete"]{border-color:rgba(255,221,112,.72);background:linear-gradient(145deg,rgba(48,36,8,.94),rgba(8,18,28,.96));box-shadow:0 0 calc(14px + var(--analysis-progress,90)*.18px) rgba(255,202,67,.2),inset 0 1px 0 rgba(255,247,194,.14)}
+.aios-analysis-activity[data-progress-stage="stellar"]::before,.aios-analysis-activity[data-progress-stage="complete"]::before,.analysis-progress[data-progress-stage="stellar"]::before,.analysis-progress[data-progress-stage="complete"]::before{opacity:calc(.18 + var(--analysis-progress,90)*.006);background-image:radial-gradient(circle at 9% 24%,#fff8cf 0 1px,transparent 2px),radial-gradient(circle at 23% 78%,#ffd96a 0 1.4px,transparent 2.4px),radial-gradient(circle at 41% 18%,#fff 0 1px,transparent 2px),radial-gradient(circle at 61% 72%,#ffe59a 0 1.5px,transparent 2.5px),radial-gradient(circle at 78% 26%,#fff8cf 0 1px,transparent 2px),radial-gradient(circle at 91% 68%,#ffc83f 0 1.4px,transparent 2.4px);animation:aios-stars-twinkle 1.8s ease-in-out infinite alternate}
+.aios-analysis-activity[data-progress-stage="stellar"]::after,.aios-analysis-activity[data-progress-stage="complete"]::after,.analysis-progress[data-progress-stage="stellar"]::after,.analysis-progress[data-progress-stage="complete"]::after{opacity:.52;background:linear-gradient(105deg,transparent 25%,rgba(255,247,190,.22) 44%,rgba(255,255,255,.72) 50%,rgba(255,229,135,.2) 56%,transparent 75%);transform:translateX(-125%);animation:aios-gold-sweep 2.35s ease-in-out infinite}
+.aios-analysis-activity[data-progress-stage="stellar"] .aios-analysis-track span,.aios-analysis-activity[data-progress-stage="complete"] .aios-analysis-track span,.analysis-progress[data-progress-stage="stellar"] .progress-fill,.analysis-progress[data-progress-stage="complete"] .progress-fill{background:linear-gradient(90deg,#9b6200,#f2b826,#fff0a8,#fff9d6,#d89405);background-size:230% 100%;box-shadow:0 0 18px rgba(255,214,91,.72);animation:aios-gold-flow 1.45s linear infinite}
+.aios-analysis-activity[data-progress-stage="complete"],.analysis-progress[data-progress-stage="complete"]{box-shadow:0 0 38px rgba(255,211,78,.32),inset 0 0 18px rgba(255,238,165,.08)}
+@keyframes aios-stars-twinkle{0%{filter:brightness(.72);transform:scale(.995)}55%{filter:brightness(1.35)}100%{filter:brightness(1.8);transform:scale(1.006)}}
+@keyframes aios-gold-sweep{0%,18%{transform:translateX(-125%)}70%,100%{transform:translateX(125%)}}
+@media(prefers-reduced-motion:reduce){.aios-analysis-activity::before,.aios-analysis-activity::after,.analysis-progress::before,.analysis-progress::after,.aios-analysis-track span,.progress-fill{animation:none!important}}
+
+/* Compatibilité Firefox/Safari : intensités explicites par palier */
+.aios-analysis-activity[data-progress-stage="stellar"],.analysis-progress[data-progress-stage="stellar"]{box-shadow:0 0 30px rgba(255,202,67,.22),inset 0 1px 0 rgba(255,247,194,.14)}
+.aios-analysis-activity[data-progress-stage="complete"],.analysis-progress[data-progress-stage="complete"]{box-shadow:0 0 42px rgba(255,211,78,.36),inset 0 0 20px rgba(255,238,165,.1)}
+.aios-analysis-activity[data-progress-stage="stellar"]::before,.analysis-progress[data-progress-stage="stellar"]::before{opacity:.72}
+.aios-analysis-activity[data-progress-stage="complete"]::before,.analysis-progress[data-progress-stage="complete"]::before{opacity:1}
+
+
+/* Navigation verticale du tiroir en écran portrait */
+.aios-command-drawer{overflow-y:scroll;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;touch-action:pan-y;padding-bottom:92px;scrollbar-width:auto;scrollbar-color:rgba(var(--aios-accent-rgb),.72) rgba(255,255,255,.06)}
+.aios-command-drawer::-webkit-scrollbar{width:11px}.aios-command-drawer::-webkit-scrollbar-track{background:rgba(255,255,255,.05);border-radius:999px}.aios-command-drawer::-webkit-scrollbar-thumb{background:linear-gradient(var(--aios-accent),#67d9ff);border:2px solid #07111d;border-radius:999px}
+.aios-drawer-scroll{position:sticky;z-index:8;left:100%;bottom:2px;display:none;min-width:116px;margin:18px 0 0 auto;padding:10px 13px;border:1px solid rgba(var(--aios-accent-rgb),.55);border-radius:999px;background:rgba(7,18,31,.96);color:var(--aios-text);box-shadow:0 12px 32px rgba(0,0,0,.45),0 0 18px rgba(var(--aios-accent-rgb),.13);font-weight:850;cursor:pointer}.aios-drawer-scroll.visible{display:block}
+@media (orientation:portrait),(max-width:760px){.aios-command-drawer{right:5px;bottom:5px;top:5px;max-height:calc(100dvh - 10px);padding-bottom:104px;-webkit-overflow-scrolling:touch}.aios-drawer-scroll.visible{display:block}}

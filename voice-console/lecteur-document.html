@@ -13,7 +13,7 @@ main{display:grid;grid-template-columns:minmax(310px,390px) 1fr;gap:12px;padding
 <link rel="stylesheet" href="/aios-design-system.css">
 </head>
 <body>
-<header><a href="/univers">← Mon Univers</a><a href="/bibliotheque">Bibliothèque</a><a id="backReport" href="/bibliotheque">Rapport</a><a id="openOriginal" class="button primary" href="#" target="_blank" rel="noopener">Ouvrir le document seul</a></header>
+<header><a href="/univers">← Mon Univers</a><a href="/bibliotheque">Bibliothèque</a><a id="backReport" href="/bibliotheque">Rapport</a><a id="openAnnotated" class="button primary" href="#" target="_blank" rel="noopener">PDF surligné imprimable</a><a id="openOriginal" class="button" href="#" target="_blank" rel="noopener">Original intact</a></header>
 <main><aside id="detail"><div class="empty">Chargement du passage…</div></aside><section class="viewer" id="viewer"><div class="empty">Ouverture du document…</div></section></main>
 <script>
 const detail=document.querySelector('#detail'),viewer=document.querySelector('#viewer');
@@ -27,10 +27,11 @@ async function load(){
     const passage=(report.evidence_passages||[]).find(item=>item.id===passageId);if(!passage)throw new Error('Passage introuvable dans ce rapport.');
     if(!report.source_library_id)throw new Error('Le document source n’est plus présent dans la bibliothèque.');
     const page=Number(passage.page)||null;
-    const documentUrl='/voice-api/library/view?id='+encodeURIComponent(report.source_library_id)+(page?'#page='+page+'&zoom=page-width':'');
-    document.querySelector('#openOriginal').href=documentUrl;document.querySelector('#backReport').href='/rapport?id='+encodeURIComponent(reportId);
+    const originalUrl='/voice-api/library/view?id='+encodeURIComponent(report.source_library_id)+(page?'#page='+page+'&zoom=page-width':'');
+    const annotatedAvailable=Boolean((report.annotated_pdf||{}).path),annotatedUrl='/voice-api/library/report/annotated?id='+encodeURIComponent(reportId)+(page?'#page='+page+'&zoom=page-width':'');
+    const documentUrl=annotatedAvailable?annotatedUrl:originalUrl;document.querySelector('#openOriginal').href=originalUrl;document.querySelector('#openAnnotated').href=annotatedUrl;document.querySelector('#openAnnotated').hidden=!annotatedAvailable;document.querySelector('#backReport').href='/rapport?id='+encodeURIComponent(reportId);
     const links=(report.thesis_relevance||{}).hypothesis_links||[];
-    detail.innerHTML='<div class="eyebrow">AIOS / CITATION CONTRÔLÉE</div><h1>'+esc(report.source.name)+'</h1><div class="meta">'+(page?'Page '+page:'Document sans pagination stable')+' · '+esc(passage.id)+'</div><span class="tag">PASSAGE '+esc(passage.passage_status||'VERIFIED')+'</span><span class="tag inference">PERTINENCE '+esc(passage.relevance_status||'INFERENCE')+'</span><mark>« '+esc(passage.quote)+' »</mark><p class="relevance"><b>Intérêt proposé :</b> '+esc(passage.relevance||'À examiner.')+'</p>'+(links.length?'<p class="relevance"><b>Hypothèses reliées :</b> '+links.map(item=>esc(item.hypothesis)).join(', ')+' <span class="tag inference">INFERENCE</span></p>':'')+'<p class="notice">Le lecteur ouvre la page du PDF lorsque celle-ci est disponible. Le passage exact est surligné dans ce panneau vérifié ; le lecteur PDF natif du navigateur ne garantit pas un surlignage à l’intérieur de la page.</p>';
+    detail.innerHTML='<div class="eyebrow">AIOS / CITATION CONTRÔLÉE</div><h1>'+esc(report.source.name)+'</h1><div class="meta">'+(page?'Page '+page:'Document sans pagination stable')+' · '+esc(passage.id)+'</div><span class="tag">PASSAGE '+esc(passage.passage_status||'VERIFIED')+'</span><span class="tag inference">PERTINENCE '+esc(passage.relevance_status||'INFERENCE')+'</span><mark>« '+esc(passage.quote)+' »</mark>'+(((passage.localized||{}).fr||{}).quote_translation?'<p class="relevance"><b>Traduction française intégrale :</b> '+esc(((passage.localized||{}).fr||{}).quote_translation)+'</p>':'')+'<p class="relevance"><b>Intérêt proposé :</b> '+esc(passage.relevance||'À examiner.')+'</p>'+(links.length?'<p class="relevance"><b>Hypothèses reliées :</b> '+links.map(item=>esc(item.hypothesis)).join(', ')+' <span class="tag inference">INFERENCE</span></p>':'')+'<p class="notice">AIOS affiche la copie PDF annotée lorsque le texte a pu être localisé. L’original reste intact et accessible séparément. Les surlignages automatiques doivent être contrôlés avant citation.</p>';
     const frame=document.createElement('iframe');frame.title='Document source';frame.src=documentUrl;viewer.replaceChildren(frame);
   }catch(error){detail.innerHTML='<div class="empty">'+esc(error.message)+'</div>';viewer.innerHTML='<div class="empty">Document non affiché.</div>'}
 }

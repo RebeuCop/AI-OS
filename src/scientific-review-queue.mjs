@@ -5,7 +5,25 @@ import {getThesisLinkState} from './thesis-links.mjs';
 const SENSITIVE=/(?:donnees[_ -]?brutes|données[_ -]?brutes|consentements?|participant(?:e|s)?[_ -]?(?:identifi|nom))/i;
 function text(value,limit=500){return String(value??'').trim().slice(0,limit)}
 function safeItems(provider,fallback,errors,label){try{return provider()}catch(error){errors.push({source:label,error:text(error.message,500)});return fallback}}
-function sortItems(items){return items.sort((a,b)=>Number(a.priority)-Number(b.priority)||String(b.updated_at||'').localeCompare(String(a.updated_at||''))||a.title.localeCompare(b.title,'fr'))}
+function sortItems(items){return items.sort((a,b)=>Number(a.priority)-Number(b.priority)||Number(b.usefulness_percent||0)-Number(a.usefulness_percent||0)||String(b.updated_at||'').localeCompare(String(a.updated_at||''))||a.title.localeCompare(b.title,'fr'))}
+function dailyFocus(items,limit=5){
+  const selected=[],seenDocuments=new Set(),reviewable=items.filter(item=>['review','robot'].includes(item.stage));
+  const scientific=reviewable.filter(item=>item.category!=='passage'||item.source?.document_role!=='working_document');
+  for(const item of scientific){
+    const documentKey=item.source?.report_id||item.source?.library_id||item.title;
+    if(seenDocuments.has(documentKey))continue;
+    selected.push(item);seenDocuments.add(documentKey);
+    if(selected.length>=limit)return selected;
+  }
+  for(const item of reviewable){
+    const documentKey=item.source?.report_id||item.source?.library_id||item.title;
+    if(selected.includes(item)||seenDocuments.has(documentKey))continue;
+    selected.push(item);seenDocuments.add(documentKey);
+    if(selected.length>=limit)return selected;
+  }
+  for(const item of reviewable){if(selected.includes(item))continue;selected.push(item);if(selected.length>=limit)break}
+  return selected;
+}
 
 export function buildScientificReviewQueue(options={}){
   const errors=[];
@@ -19,7 +37,7 @@ export function buildScientificReviewQueue(options={}){
   for(const candidate of (evidence.candidates||[]).filter(item=>(item.decision||'pending')==='pending').slice(0,220)){
     const source=candidate.source||{};if(SENSITIVE.test(source.title||''))continue;
     const robot=source.passage_status==='VERIFIED';
-    items.push({id:candidate.id,category:'passage',stage:robot?'robot':'review',priority:robot?2:1,status:robot?'VERIFIED_ROBOT':(source.passage_status||'UNVERIFIED'),title:source.title||'Passage documentaire',summary:robot?'Passage localisé par le robot, en attente de la validation personnelle d’Elyès.':'Passage à examiner avant toute utilisation scientifique.',detail:[source.page?'p. '+source.page:'',source.doi?'DOI '+source.doi:''].filter(Boolean).join(' · '),source,citation_draft:candidate.citation_draft||'',buckets:candidate.buckets||[],url:'/atelier-preuves?report='+encodeURIComponent(source.report_id||'')+'&passage='+encodeURIComponent(source.passage_id||''),updated_at:null});
+    items.push({id:candidate.id,category:'passage',stage:robot?'robot':'review',priority:robot?2:1,status:robot?'VERIFIED_ROBOT':(source.passage_status||'UNVERIFIED'),title:source.title||'Passage documentaire',summary:robot?'Passage localisé par le robot, en attente de la validation personnelle d’Elyès.':'Passage à examiner avant toute utilisation scientifique.',detail:[source.page?'p. '+source.page:'',source.doi?'DOI '+source.doi:''].filter(Boolean).join(' · '),source,citation_draft:candidate.citation_draft||'',buckets:candidate.buckets||[],usefulness_percent:Number(candidate.usefulness_percent||0),url:'/atelier-preuves?report='+encodeURIComponent(source.report_id||'')+'&passage='+encodeURIComponent(source.passage_id||''),updated_at:null});
   }
   const validated=new Map((workshop.items||[]).filter(item=>['accepted','corrected'].includes(item.decision)).map(item=>[item.id,item]));
   const preparedByEvidence=new Map();
@@ -46,5 +64,6 @@ export function buildScientificReviewQueue(options={}){
   sortItems(items);
   const categories={passage:items.filter(item=>item.category==='passage').length,podcast:items.filter(item=>item.category==='podcast').length,affirmation:items.filter(item=>item.category==='affirmation').length,liaison:items.filter(item=>item.category==='liaison').length};
   const stages={review:items.filter(item=>(item.stage||'review')==='review').length,robot:items.filter(item=>item.stage==='robot').length,human:items.filter(item=>item.stage==='human').length,ready:items.filter(item=>item.stage==='ready').length};
-  return {generated_at:new Date().toISOString(),items,counts:{total:items.length,urgent:items.filter(item=>item.priority===1).length,...categories,...stages,rejected:(workshop.items||[]).filter(item=>item.decision==='rejected').length},errors,policy:{human_decision_required:true,automatic_scientific_validation:false,authorization_is_not_validation:true,robot_verification_is_not_human_validation:true,model_consensus_is_evidence:false,provenance_required:true,raw_participant_data_forbidden:true}};
+  const daily_focus=dailyFocus(items,5);
+  return {generated_at:new Date().toISOString(),items,daily_focus,counts:{total:items.length,daily:daily_focus.length,urgent:items.filter(item=>item.priority===1).length,...categories,...stages,rejected:(workshop.items||[]).filter(item=>item.decision==='rejected').length},errors,policy:{human_decision_required:true,automatic_scientific_validation:false,authorization_is_not_validation:true,robot_verification_is_not_human_validation:true,model_consensus_is_evidence:false,provenance_required:true,raw_participant_data_forbidden:true,daily_focus_limit:5}};
 }

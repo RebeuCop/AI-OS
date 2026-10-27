@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr" data-aios-context="these">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bureau doctoral quotidien · AIOS</title>
+  <link rel="stylesheet" href="/aios-design-system.css">
+  <link rel="stylesheet" href="/bureau-doctoral.css">
+</head>
+<body>
+<main id="aios-main-content" class="desk-shell">
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Mon espace de décision</p>
+      <h1>Bonjour Elyès.<br><span>Une seule étape à la fois.</span></h1>
+      <p id="dateLabel">Chargement du bureau doctoral…</p>
+    </div>
+    <div class="hero-actions">
+      <button id="refresh">↻ Actualiser</button>
+      <button id="editPlan">Modifier mes priorités</button>
+      <a class="button" href="/atelier-preuves?add=1">Traiter un passage lu</a>
+      <a class="button" href="/atelier-papier">Préparer une fiche papier</a>
+      <a class="button" href="/univers">Mon univers</a>
+    </div>
+  </header>
+
+  <section class="start-now" id="startNow" aria-labelledby="startNowTitle">
+    <div class="start-copy">
+      <p class="eyebrow">Séance active · proposée ou choisie par vous</p>
+      <div class="start-heading">
+        <span class="rank">01</span>
+        <div><h2 id="startNowTitle">Préparation de la séance…</h2><p id="startReason"></p></div>
+      </div>
+      <div class="result-box"><b>Résultat attendu</b><p id="expectedResult"></p></div>
+      <ol id="sessionSteps" class="session-steps"></ol>
+      <p class="reassurance">Vous n’avez pas besoin de remplir toute la semaine. Lancez cette séance, obtenez le résultat attendu, puis AIOS proposera la suivante.</p>
+    </div>
+    <aside class="focus-timer" id="focusTimer" data-stage="red">
+      <p class="eyebrow">Compte à rebours</p>
+      <label class="session-choice">Je vais travailler sur<select id="focusSessionChoice" aria-label="Choisir la séance avant le minuteur"></select></label>
+      <div class="custom-session" id="customSession" hidden><input id="customSessionTitle" maxlength="180" placeholder="Ex. relire mes notes et écrire une synthèse"><button id="useCustomSession" type="button">Choisir</button></div>
+      <strong id="focusClock">00:50:00</strong>
+      <p id="focusStatus">Prêt à commencer</p>
+      <div class="timer-progress" aria-hidden="true"><span id="timerFill"></span></div>
+      <label class="duration-label">Durée
+        <select id="focusDuration"><option value="25">25 min</option><option value="50" selected>50 min</option><option value="90">90 min</option><option value="120">120 min</option></select>
+      </label>
+      <div class="timer-actions">
+        <button id="startFocus" class="primary">▶ Commencer</button>
+        <button id="pauseFocus">Pause</button>
+        <button id="resetFocus">Remettre à zéro</button>
+      </div>
+      <a id="openFocus" class="button focus-link" href="/univers" target="_blank" rel="noopener">Ouvrir l’espace de travail</a>
+      <button id="completeFocus" class="done-focus">✓ Résultat obtenu</button>
+    </aside>
+  </section>
+
+  <section class="worklog-hero"><div><p class="eyebrow">Temps réellement consacré à la thèse</p><strong id="totalThesisTime">00:00</strong><span id="thesisLevel">Niveau doctoral 1</span></div><p>Seul le temps du minuteur lancé est compté. Les calculs automatiques d’AIOS ne gonflent jamais ce total.</p></section>
+  <section class="health" id="metrics" aria-label="Indicateurs doctoraux"></section>
+  <section class="focus-section">
+    <div class="section-head"><div><p class="eyebrow">Après la première séance</p><h2>Les trois priorités du jour</h2></div><p>AIOS les classe pour vous. Vous pouvez les modifier, mais vous n’avez pas besoin de préparer toute la semaine.</p></div>
+    <div class="priority-grid" id="priorities"><p class="loading">Préparation des priorités…</p></div>
+  </section>
+  <section class="editor" id="editor" hidden>
+    <div class="section-head"><div><p class="eyebrow">Décision humaine</p><h2>Composer ma journée</h2></div><button id="closeEditor">Fermer</button></div>
+    <div id="priorityEditor" class="editor-grid"></div>
+    <label class="note-field">Note du jour<textarea id="dayNote" placeholder="Décision, contrainte ou intention personnelle…"></textarea></label>
+    <div class="editor-actions"><button id="savePlan" class="primary">Enregistrer ces priorités</button><span id="saveStatus"></span></div>
+  </section>
+  <div class="dashboard-grid">
+    <section class="panel" id="readingPanel"><p class="eyebrow">Prochaine lecture</p><div id="nextReading" class="panel-content"></div></section>
+    <section class="panel"><p class="eyebrow">Décisions scientifiques</p><div id="validation" class="panel-content"></div></section>
+    <section class="panel"><p class="eyebrow">Productions automatiques</p><div id="productions" class="panel-content"></div></section>
+    <section class="panel alerts"><p class="eyebrow">Vigilance</p><div id="alerts" class="panel-content"></div></section>
+  </div>
+  <section class="panel work-history"><div class="section-head"><div><p class="eyebrow">Journal de bord</p><h2>Ce que j’ai réellement fait</h2></div><button id="refreshHistory">Actualiser</button></div><div id="workHistory" class="history-list"><p class="loading">Chargement de l’historique…</p></div></section>
+  <section class="note-display" id="noteDisplay" hidden><b>Note du jour</b><p id="noteText"></p></section>
+  <p class="status" id="status" role="status"></p>
+</main>
+<script defer src="/bureau-doctoral.js"></script><script defer src="/aios-shell.js"></script>
+</body></html>

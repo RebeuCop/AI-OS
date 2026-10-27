@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 
 const DEFAULT_PYTHON = 'Z:\\AIOS\\04_ANALYSES\\.venv\\Scripts\\python.exe';
 const DEFAULT_OUTPUT_ROOT = 'Z:\\AIOS\\05_PRODUCTIONS\\AIOS_TELEGRAM';
+const DEFAULT_LIBREOFFICE = 'C:\\Users\\Elyes\\AppData\\Local\\Programs\\LibreOffice\\program\\soffice.com';
 
 const CREATION_VERBS = /\b(?:prépare(?:r)?|preparer|crée(?:r)?|creer|génère(?:r)?|generer|fais|faire|conçois|concevoir|produis|produire|rédige(?:r)?|rediger)\b/i;
 const DOCUMENT_NOUNS = /\b(?:document|fiche|cahier\s+journal|préparation|preparation|exercice|séquence|sequence|séance|seance|rapport|synthèse|synthese|note|cours|évaluation|evaluation|questionnaire|support|compte\s+rendu|plan\s+de\s+travail)\b/i;
@@ -74,6 +76,41 @@ function runRenderer(pythonPath, rendererPath, payload, timeoutMs) {
   });
 }
 
+function runFile(executable, args, timeoutMs, label) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(executable, args, {windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
+    let stdout = ''; let stderr = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error(`${label} : délai dépassé`)); }, timeoutMs);
+    child.stdout.on('data', chunk => { stdout += chunk.toString('utf8'); });
+    child.stderr.on('data', chunk => { stderr += chunk.toString('utf8'); });
+    child.on('error', error => { clearTimeout(timer); reject(error); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code !== 0) return reject(new Error(`${label} impossible (${stderr.trim() || stdout.trim() || `code ${code}`})`));
+      resolve({stdout: stdout.trim(), stderr: stderr.trim()});
+    });
+  });
+}
+
+export async function convertDocumentToPdf(docxPath, {libreOfficePath = process.env.AIOS_LIBREOFFICE || DEFAULT_LIBREOFFICE, timeoutMs = 120000} = {}) {
+  if (!fs.existsSync(docxPath)) throw new Error('fichier Word introuvable');
+  if (!fs.existsSync(libreOfficePath)) throw new Error('LibreOffice introuvable');
+  const outputDir = path.dirname(docxPath);
+  const profile = path.join(os.tmpdir(), `aios-lo-${process.pid}-${Date.now()}`);
+  fs.mkdirSync(profile, {recursive: true});
+  const profileUri = `file:///${profile.replace(/\\/g, '/')}`;
+  try {
+    await runFile(libreOfficePath, [`-env:UserInstallation=${profileUri}`, '--headless', '--convert-to', 'pdf', '--outdir', outputDir, docxPath], timeoutMs, 'conversion PDF');
+  } finally {
+    try { fs.rmSync(profile, {recursive: true, force: true}); } catch {}
+  }
+  const pdfPath = path.join(outputDir, `${path.basename(docxPath, path.extname(docxPath))}.pdf`);
+  if (!fs.existsSync(pdfPath)) throw new Error('LibreOffice n’a produit aucun PDF');
+  const bytes = fs.readFileSync(pdfPath);
+  if (bytes.length < 1000 || bytes.subarray(0, 4).toString('ascii') !== '%PDF') throw new Error('le fichier PDF produit est invalide');
+  return {path: pdfPath, fileName: path.basename(pdfPath), bytes, sha256: crypto.createHash('sha256').update(bytes).digest('hex')};
+}
+
 export async function renderTelegramDocument({request, content, project, rendererPath, pythonPath = process.env.AIOS_DOCUMENT_PYTHON || DEFAULT_PYTHON, outputRoot = process.env.AIOS_DOCUMENT_OUTPUT || DEFAULT_OUTPUT_ROOT, timeoutMs = 90000}) {
   if (!request || !content) throw new Error('demande ou contenu du document absent');
   if (!rendererPath || !fs.existsSync(rendererPath)) throw new Error('générateur Word introuvable');
@@ -106,4 +143,12 @@ export async function renderTelegramDocument({request, content, project, rendere
   };
   fs.writeFileSync(`${outputPath}.meta.json`, JSON.stringify(metadata, null, 2), 'utf8');
   return {path: outputPath, fileName: path.basename(outputPath), bytes, sha256, metadata};
+}
+
+export async function renderDocumentBundle(options) {
+  const word = await renderTelegramDocument(options);
+  const pdf = await convertDocumentToPdf(word.path, {libreOfficePath: options.libreOfficePath, timeoutMs: options.pdfTimeoutMs || 120000});
+  const metadata = {...word.metadata, pdf_path: pdf.path, pdf_sha256: pdf.sha256, formats: ['docx', 'pdf']};
+  fs.writeFileSync(`${word.path}.meta.json`, JSON.stringify(metadata, null, 2), 'utf8');
+  return {word: {...word, metadata}, pdf, metadata};
 }

@@ -49,7 +49,17 @@ try {
       if (Test-Path -LiteralPath $ffprobe) { $env:AIOS_FFPROBE_PATH = $ffprobe }
     }
   }
-  node (Join-Path $root 'src\voice-console.mjs') *>> (Join-Path $logDirectory 'voice-console.log')
+  # Ne jamais relier stderr du serveur a ErrorActionPreference=Stop :
+  # une erreur métier correctement journalisée (ex. document sans traduction)
+  # ne doit pas arrêter tout le portail AIOS.
+  $nodeExecutable = (Get-Command node.exe -ErrorAction Stop).Source
+  $serverScript = Join-Path $root 'src\voice-console.mjs'
+  $stdoutLog = Join-Path $logDirectory 'voice-console.log'
+  $stderrLog = Join-Path $logDirectory 'voice-console-error.log'
+  $serverProcess = Start-Process -FilePath $nodeExecutable -ArgumentList @($serverScript) -PassThru -Wait -WindowStyle Hidden -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+  if ($serverProcess.ExitCode -ne 0) {
+    "$(Get-Date -Format o) Portail AIOS arrêté avec le code $($serverProcess.ExitCode)." | Add-Content -LiteralPath $stderrLog -Encoding UTF8
+  }
 }
 finally {
   if ($secretPointer -ne [IntPtr]::Zero) {

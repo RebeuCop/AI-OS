@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const state = {config:null, library:[], selected:new Set(), activeId:null, timer:null, estimate:null, episodes:[], learningRecording:null, learningVoiceAudio:null, analyticsMode:'concepts', learningDashboard:null};
+  const state = {config:null, library:[], selected:new Set(), activeId:null, timer:null, estimate:null, episodes:[], readingById:new Map(), learningRecording:null, learningVoiceAudio:null, analyticsMode:'concepts', learningDashboard:null, road:{ids:[],index:0}};
   const $ = id => document.getElementById(id);
   const node = (tag, options={}) => {
     const element=document.createElement(tag);
@@ -40,26 +40,83 @@
     if(!current?.voices?.length) root.append(node('p',{className:'muted',text:'Aucune voix configurée pour ce fournisseur.'}));
   }
   function updateSourceMode() {
-    $('sourcePicker').classList.toggle('active',$('sourceMode').value==='selected');
+    const mode=$('sourceMode').value;
+    $('sourcePicker').classList.toggle('active',mode!=='none');
+    $('sourceModeHelp').textContent=mode==='selected'?'Sélection manuelle : seuls les documents cochés seront utilisés.':'Sélection automatique : AIOS recherche dans toute la bibliothèque. Cochez un document pour limiter le podcast à vos choix.';
     scheduleEstimate();
+  }
+  function configureCarPack() {
+    const active=$('format').value==='lecture_integrale';
+    $('carPackNote').classList.toggle('hidden',!active);
+    if(active){
+      $('sourceMode').value='selected';
+      if(state.selected.size>1)state.selected=new Set([[...state.selected][0]]);
+      $('speakers').value='1';$('speakers').disabled=true;
+      $('duration').value='AUTO';$('duration').disabled=true;
+      const local=state.config?.providers?.find(item=>item.id==='local'&&item.configured);if(local)$('provider').value='local';$('provider').disabled=true;
+      $('speakSourceIds').checked=false;$('speakSourceIds').disabled=true;
+      const selected=state.library.find(item=>state.selected.has(item.id));if(!$('topic').value.trim()&&selected)$('topic').value=`Lire intégralement ${selected.name}, puis expliquer son intérêt pour ma thèse.`;
+      $('generateButton').textContent='Préparer le Pack voiture';
+    }else{
+      $('speakers').disabled=false;$('duration').disabled=false;$('provider').disabled=false;$('speakSourceIds').disabled=false;
+      $('generateButton').textContent='Préparer le plan et le script';
+    }
+    updateSourceMode();populateVoices();renderSources();scheduleEstimate();
   }
   function visibleSources() {
     const query=$('sourceSearch').value.trim().toLowerCase();
-    return state.library.filter(item=>!query||[item.name,(item.authors||[]).join(' '),item.relative_path,(item.linked_concepts||[]).join(' ')].join(' ').toLowerCase().includes(query)).slice(0,140);
+    const scope=$('sourceScope')?.value||'scientific';
+    const selectedIds=state.selected;
+    const isScientific=item=>item.document_role==='source'||item.asset_kind==='scientific_source'||item.canonical_source===true;
+    const matchesScope=item=>selectedIds.has(item.id)||scope==='all'||(scope==='scientific'&&isScientific(item))||(scope==='with_report'&&isScientific(item)&&(item.report_id||(item.linked_reports||[]).length))||(scope==='with_translation'&&isScientific(item)&&(item.linked_translations||[]).length);
+    const matchesQuery=item=>!query||[item.name,(item.authors||[]).join(' '),item.relative_path,item.document_type,item.section_label,(item.linked_concepts||[]).join(' '),(item.linked_hypotheses||[]).join(' ')].join(' ').toLowerCase().includes(query);
+    const priorityRank={urgent:4,high:3,medium:2,normal:2,low:1};
+    const sort=$('sourceSort')?.value||'usefulness';
+    const items=state.library.filter(item=>matchesScope(item)&&matchesQuery(item));
+    items.sort((a,b)=>{
+      if(sort==='title')return String(a.name||'').localeCompare(String(b.name||''),'fr',{sensitivity:'base'});
+      if(sort==='recent')return String(b.deposited_at||b.modified_at||'').localeCompare(String(a.deposited_at||a.modified_at||''));
+      if(sort==='priority')return (priorityRank[String(b.priority||'').toLowerCase()]||0)-(priorityRank[String(a.priority||'').toLowerCase()]||0)||(Number(b.usefulness_percent)||-1)-(Number(a.usefulness_percent)||-1);
+      return (Number(b.usefulness_percent)||-1)-(Number(a.usefulness_percent)||-1)||(priorityRank[String(b.priority||'').toLowerCase()]||0)-(priorityRank[String(a.priority||'').toLowerCase()]||0)||String(a.name||'').localeCompare(String(b.name||''),'fr',{sensitivity:'base'});
+    });
+    return items.slice(0,200);
   }
+  const priorityLabel=value=>({urgent:'Urgente',high:'Haute',medium:'Moyenne',normal:'Moyenne',low:'Basse'}[String(value||'').toLowerCase()]||'Non classée');
+  const typeLabel=value=>String(value||'Document').replaceAll('_',' ').replace(/\b\w/g,letter=>letter.toUpperCase());
+  const usefulnessClass=value=>value>=80?'excellent':value>=65?'strong':value>=45?'medium':'weak';
   function renderSources() {
     const root=$('sourceList'); root.replaceChildren();
-    visibleSources().forEach(item=>{
+    const visible=visibleSources();
+    const scientificCount=state.library.filter(item=>item.document_role==='source'||item.asset_kind==='scientific_source'||item.canonical_source===true).length;
+    $('sourceInventory').textContent=visible.length+' affichée'+(visible.length>1?'s':'')+' · '+scientificCount+' sources scientifiques dans AIOS';
+    $('sourceCount').textContent=state.selected.size+' sélectionné'+(state.selected.size>1?'s':'');
+    visible.forEach(item=>{
       const label=node('label',{className:'source-item'});
       const input=node('input',{attrs:{type:'checkbox'}});
       input.checked=state.selected.has(item.id);
       input.addEventListener('change',()=>{
-        input.checked?state.selected.add(item.id):state.selected.delete(item.id);
+        if(input.checked&&$('sourceMode').value!=='selected'){$('sourceMode').value='selected';updateSourceMode();}
+        if(input.checked&&$('format').value==='lecture_integrale'){state.selected=new Set([item.id]);renderSources();}
+        else input.checked?state.selected.add(item.id):state.selected.delete(item.id);
         $('sourceCount').textContent=`${state.selected.size} sélectionné${state.selected.size>1?'s':''}`; scheduleEstimate();
       });
-      const ragLabel=item.rag_index_status ? `RAG ${item.rag_index_status}` : 'RAG en attente';
-      const text=node('span'); text.append(node('strong',{text:item.name}),node('small',{text:[item.section_label,ragLabel,item.relative_path,(item.authors||[]).join(', ')].filter(Boolean).join(' · ')}));
-      label.append(input,text,node('span',{className:'source-status',text:item.status||'UNVERIFIED'})); root.append(label);
+      const ragLabel=item.rag_index_status==='COMPLETE'?'RAG prêt':item.rag_index_status?`RAG ${item.rag_index_status}`:'RAG en attente';
+      const reports=(item.linked_reports||[]).length||Number(Boolean(item.report_id));
+      const translations=(item.linked_translations||[]).length;
+      const text=node('span',{className:'source-copy'});
+      text.append(node('strong',{text:item.name}));
+      const primaryMeta=node('small',{text:[typeLabel(item.document_type),item.section_label,(item.authors||[]).join(', ')].filter(Boolean).join(' · ')});
+      const chips=node('span',{className:'source-chips'});
+      chips.append(node('span',{className:`source-chip priority-${String(item.priority||'none').toLowerCase()}`,text:`Priorité ${priorityLabel(item.priority)}`}),node('span',{className:`source-chip ${item.rag_index_status==='COMPLETE'?'ready':'pending'}`,text:ragLabel}));
+      (item.linked_hypotheses||[]).forEach(hypothesis=>chips.append(node('span',{className:'source-chip hypothesis',text:hypothesis})));
+      if(reports)chips.append(node('span',{className:'source-chip linked',text:`${reports} rapport${reports>1?'s':''}`}));
+      if(translations)chips.append(node('span',{className:'source-chip linked',text:`${translations} traduction${translations>1?'s':''}`}));
+      text.append(primaryMeta,chips);
+      const rawScore=item.usefulness_percent;
+      const score=rawScore!==null&&rawScore!==undefined&&rawScore!==''&&Number.isFinite(Number(rawScore))?Number(rawScore):null;
+      const scoreBox=node('span',{className:`source-score ${score===null?'pending':usefulnessClass(score)}`,attrs:{title:score===null?'Score d’utilité en attente d’analyse':'Score d’utilité calculé par l’analyse documentaire AIOS'}});
+      scoreBox.append(node('strong',{text:score===null?'—':`${score}%`}),node('small',{text:'utilité thèse'}),node('em',{text:item.source_identity_status||item.status||'UNVERIFIED'}));
+      label.append(input,text,scoreBox); root.append(label);
     });
     if(!root.children.length) root.append(node('p',{className:'muted',text:'Aucun document correspondant.'}));
   }
@@ -71,7 +128,7 @@
       speakers:Number($('speakers').value), tts_provider:$('provider').value,
       voices:[...document.querySelectorAll('#voiceList input:checked')].map(input=>input.value),
       confirm_cost:$('confirmCost').checked,
-      options:{citations:$('citations').checked,chapters:$('chapters').checked,review_questions:$('reviewQuestions').checked,final_summary:$('finalSummary').checked,bibliography:$('bibliography').checked,speak_source_ids:$('speakSourceIds').checked}
+      options:{citations:$('citations').checked,chapters:$('chapters').checked,review_questions:$('reviewQuestions').checked,final_summary:$('finalSummary').checked,bibliography:$('bibliography').checked,speak_source_ids:$('speakSourceIds').checked,immersive_listener:$('immersiveListener').checked,pedagogical_reservations:$('pedagogicalReservations').checked,auto_generate_audio_after_audit:$('autoGenerateAudio').checked}
     };
   }
   let estimateTimer;
@@ -93,7 +150,7 @@
   const apiPath=path=>`${location.hostname.endsWith('.ts.net')?'/voice-api':'/api'}${path}`;
   const fileUrl=(episodeId,kind,download=false)=>apiPath(`/podcasts/file?id=${encodeURIComponent(episodeId)}&kind=${encodeURIComponent(kind)}${download?'&download=1':''}`);
   const stageOrder=['sources','outline','scripting','review','audio','assembly','completed'];
-  const runningStatuses=new Set(['queued','analyzing','planning','scripting','auditing','audio','assembling']);
+  const runningStatuses=new Set(['queued','analyzing','planning','scripting','auditing','audio','assembling','cancelling']);
   function normalizedStage(value='') {
     if(value.startsWith('chapter-')) return 'scripting';
     if(value.startsWith('audio-')) return 'audio';
@@ -141,13 +198,24 @@
     }
     if(episode.sources?.length){
       const sources=node('section',{className:'source-review'});sources.append(node('p',{className:'eyebrow',text:`Passages retenus · ${episode.sources.length}`}));
-      episode.sources.slice(0,10).forEach(source=>{const detail=node('details');const page=source.locator?.page?` · p. ${source.locator.page}`:'';detail.append(node('summary',{text:`${source.source_id} · ${source.document||source.title}${page} · ${source.status||'UNVERIFIED'}`}),node('p',{text:String(source.passage||'Passage indisponible').slice(0,900)}));if(source.document_url)detail.append(makeLink('Ouvrir le document',source.document_url,'source-link'));sources.append(detail);});
+      episode.sources.slice(0,10).forEach(source=>{const detail=node('details');const page=source.locator?.page?` · p. ${source.locator.page}`:'';detail.append(node('summary',{text:`${source.source_id} · ${source.document||source.title}${page} · ${source.status||'UNVERIFIED'}`}),node('p',{text:String(source.passage||'Passage indisponible').slice(0,900)}));const originalUrl=source.original_document_url||source.document_url;if(originalUrl)detail.append(makeLink('Source originale',originalUrl,'source-link'));if(source.translation_document_url)detail.append(makeLink('Traduction française',source.translation_document_url,'source-link'));sources.append(detail);});
       if(episode.sources.length>10)sources.append(node('p',{className:'muted',text:`${episode.sources.length-10} autre(s) passage(s) dans le fichier Sources.`}));root.append(sources);
     }
     if(episode.status==='awaiting_review'){
       const actions=node('div',{className:'review-actions'});actions.append(makeLink('Lire le transcript',fileUrl(episode.id,'transcript'),'button ghost'),makeLink('Guide doctoral',fileUrl(episode.id,'study'),'button ghost'),makeLink('Voir toutes les sources',fileUrl(episode.id,'sources'),'button ghost'),makeLink('Télécharger l’audit',fileUrl(episode.id,'audit'),'button ghost'));
       const edit=node('button',{className:'button ghost',text:'Modifier le plan et le transcript',attrs:{type:'button'}});edit.addEventListener('click',()=>openDraftEditor(episode));actions.append(edit);
-      const approve=node('button',{className:'primary-action',text:'Valider et générer l’audio',attrs:{type:'button'}});approve.addEventListener('click',()=>approveEpisode(episode));actions.append(approve);root.append(actions);
+      const approve=node('button',{className:'primary-action',text:'Valider et générer l’audio',attrs:{type:'button'}});approve.addEventListener('click',()=>approveEpisode(episode));
+      const cancelPreview=node('button',{className:'cancel-audio-action',text:'Annuler et repartir à zéro',attrs:{type:'button',disabled:'',title:'Disponible dès que la génération audio a démarré'}});
+      actions.append(approve,cancelPreview,node('p',{className:'muted',text:'Pendant la synthèse, vous pourrez la mettre en pause ou supprimer l’audio incomplet pour repartir à zéro.'}));root.append(actions);
+    }
+    if(episode.audio_approved&&['queued','analyzing','planning','scripting','auditing','audio','assembling','cancelling'].includes(episode.status)){
+      const actions=node('div',{className:'review-actions audio-cancel-actions'});
+      const pause=node('button',{className:'button ghost',text:episode.status==='cancelling'?'Arrêt en cours…':'Mettre en pause',attrs:{type:'button'}});
+      const discard=node('button',{className:'cancel-audio-action',text:episode.status==='cancelling'?'Arrêt en cours…':'Annuler et repartir à zéro',attrs:{type:'button'}});
+      pause.disabled=discard.disabled=episode.status==='cancelling';
+      pause.addEventListener('click',()=>cancelEpisodeAudio(episode.id,pause,false));
+      discard.addEventListener('click',()=>cancelEpisodeAudio(episode.id,discard,true));
+      actions.append(pause,discard,node('p',{className:'muted',text:'Pause conserve les segments. Annuler supprime uniquement l’audio incomplet et conserve le transcript et les sources.'}));root.append(actions);
     }
     if(episode.status==='review_blocked'){
       const actions=node('div',{className:'review-actions'});actions.append(makeLink('Lire le transcript',fileUrl(episode.id,'transcript'),'button ghost'),makeLink('Voir les sources',fileUrl(episode.id,'sources'),'button ghost'),makeLink('Télécharger l’audit',fileUrl(episode.id,'audit'),'button ghost'));
@@ -252,8 +320,33 @@
     const sourceCount=Number(episode.source_count||episode.sources?.length||0);const targetMinutes=episode.input?.duration_minutes||episode.estimate?.duration_minutes||'—';const actualMinutes=episode.actual_duration_seconds?`${Math.floor(episode.actual_duration_seconds/60)} min ${Math.round(episode.actual_duration_seconds%60)} audio / cible ${targetMinutes}`:`${targetMinutes} min cible`;const meta=node('div',{className:'episode-meta'});[formatDate(episode.created_at),episode.input?.format_label||episode.input?.format,actualMinutes,`${episode.input?.speakers||1} voix`,`${sourceCount} source${sourceCount===1?'':'s'}`].filter(Boolean).forEach(value=>meta.append(node('span',{text:value})));card.append(meta);
     let audio=null;if(episode.status==='completed'){audio=node('audio',{attrs:{controls:'',preload:'metadata',src:fileUrl(episode.id,'audio')}});const saved=Number(localStorage.getItem(`aios-podcast-position:${episode.id}`)||0);if(Number.isFinite(saved)&&saved>0)audio.addEventListener('loadedmetadata',()=>{audio.currentTime=Math.min(saved,audio.duration||saved);},{once:true});audio.addEventListener('timeupdate',()=>{if(Number.isFinite(audio.currentTime))localStorage.setItem(`aios-podcast-position:${episode.id}`,String(Math.floor(audio.currentTime)));});card.append(audio);}
     if(episode.last_error?.message)card.append(node('p',{className:'episode-error',text:episode.last_error.message}));if(episode.duration_note)card.append(node('p',{className:'muted',text:episode.duration_note}));
-    const actions=node('div',{className:'episode-actions'});if(episode.status==='completed'){const chapters=node('button',{text:'Chapitres et sources',attrs:{type:'button'}});chapters.addEventListener('click',()=>toggleEpisodeReader(card,episode,audio,chapters));const quiz=node('button',{text:'Quiz doctoral',attrs:{type:'button'}});quiz.dataset.learningMode='revision';quiz.addEventListener('click',()=>openLearning(card,episode,'revision',quiz,audio));const jury=node('button',{text:'Jury de soutenance',attrs:{type:'button'}});jury.dataset.learningMode='jury';jury.addEventListener('click',()=>openLearning(card,episode,'jury',jury,audio));actions.append(chapters,quiz,jury,makeLink('Guide doctoral',fileUrl(episode.id,'study')),makeLink('Transcript',fileUrl(episode.id,'transcript')),makeLink('Sources',fileUrl(episode.id,'sources')),makeLink('Plan',fileUrl(episode.id,'outline')),makeLink('Télécharger MP3',fileUrl(episode.id,'audio',true),'',true));}if(['awaiting_review','review_blocked','quality_blocked'].includes(episode.status))addAction(actions,'Examiner',async()=>{state.activeId=episode.id;await refreshActive();document.querySelector('.progress-panel')?.scrollIntoView({behavior:'smooth'});});if(episode.status==='review_blocked')addAction(actions,'Relancer l’audit',()=>retryAudit(episode.id));if(episode.status==='quality_blocked')addAction(actions,'Réécrire',()=>retryScript(episode.id));if(['failed','paused'].includes(episode.status))addAction(actions,'Reprendre',()=>resumeEpisode(episode.id));if(!runningStatuses.has(episode.status))addAction(actions,'Supprimer',()=>removeEpisode(episode.id));card.append(actions);return card;
+    const actions=node('div',{className:'episode-actions'});if(episode.status==='completed'){const chapters=node('button',{text:'Chapitres et sources',attrs:{type:'button'}});chapters.addEventListener('click',()=>toggleEpisodeReader(card,episode,audio,chapters));const quiz=node('button',{text:'Quiz doctoral',attrs:{type:'button'}});quiz.dataset.learningMode='revision';quiz.addEventListener('click',()=>openLearning(card,episode,'revision',quiz,audio));const jury=node('button',{text:'Jury de soutenance',attrs:{type:'button'}});jury.dataset.learningMode='jury';jury.addEventListener('click',()=>openLearning(card,episode,'jury',jury,audio));actions.append(chapters,quiz,jury,makeLink('Guide doctoral',fileUrl(episode.id,'study')),makeLink('Transcript',fileUrl(episode.id,'transcript')),makeLink('Sources',fileUrl(episode.id,'sources')),makeLink('Plan',fileUrl(episode.id,'outline')),makeLink('Télécharger MP3',fileUrl(episode.id,'audio',true),'',true));
+      const tracking=node('div',{className:'episode-tracking'});const listened=node('button',{className:episode.listened?'tracking-done':'',text:episode.listened?'✓ Podcast écouté':'Marquer comme écouté',attrs:{type:'button'}});listened.addEventListener('click',()=>markPodcastListened(episode,listened));tracking.append(listened);
+      const sourceIds=[...new Set(episode.input?.selected_source_ids||[])];if(sourceIds.length){const allRead=sourceIds.every(id=>['READ','ANNOTATED','HUMAN_VALIDATED'].includes(state.readingById.get(id)?.status));const read=node('button',{className:allRead?'tracking-done':'',text:allRead?'✓ Source réellement lue':sourceIds.length===1?'J’ai lu la source':'J’ai lu les sources',attrs:{type:'button'}});read.addEventListener('click',()=>markPodcastSourcesRead(episode,read));tracking.append(read);}tracking.append(node('small',{text:'Écouter un podcast ne valide jamais automatiquement la lecture de sa source.'}));card.append(tracking);
+    }if(['awaiting_review','review_blocked','quality_blocked'].includes(episode.status))addAction(actions,'Examiner',async()=>{state.activeId=episode.id;await refreshActive();document.querySelector('.progress-panel')?.scrollIntoView({behavior:'smooth'});});if(episode.status==='review_blocked')addAction(actions,'Relancer l’audit',()=>retryAudit(episode.id));if(episode.status==='quality_blocked')addAction(actions,'Réécrire',()=>retryScript(episode.id));if(['failed','paused'].includes(episode.status))addAction(actions,'Reprendre',()=>resumeEpisode(episode.id));if(!runningStatuses.has(episode.status))addAction(actions,'Supprimer',()=>removeEpisode(episode.id));card.append(actions);return card;
   }
+  async function markPodcastListened(episode,button){button.disabled=true;try{await request(apiPath('/podcasts/engagement'),{method:'POST',body:JSON.stringify({id:episode.id,listened:!episode.listened,human_confirmation:true})});await loadEpisodes();}catch(error){button.disabled=false;$('formMessage').textContent=error.message;}}
+  async function markPodcastSourcesRead(episode,button){const ids=[...new Set(episode.input?.selected_source_ids||[])];if(!ids.length)return;if(!confirm(`Confirmez-vous avoir réellement lu ${ids.length===1?'le document source':'les documents sources'} ? L’écoute du podcast seule ne suffit pas.`))return;button.disabled=true;try{for(const document_id of ids)await request(apiPath('/reading-center/progress'),{method:'POST',body:JSON.stringify({document_id,status:'READ'})});await loadEpisodes();}catch(error){button.disabled=false;$('formMessage').textContent=error.message;}}
+  const roadSeconds=episode=>Math.max(0,Number(episode.actual_duration_seconds||episode.duration_seconds||0));
+  const roadClock=seconds=>{const total=Math.max(0,Math.round(Number(seconds)||0)),hours=Math.floor(total/3600),minutes=Math.round((total%3600)/60);return hours?`${hours} h ${String(minutes).padStart(2,'0')}`:`${minutes} min`;};
+  function roadEpisodes(){return state.road.ids.map(id=>state.episodes.find(item=>item.id===id)).filter(item=>item?.status==='completed'&&roadSeconds(item)>0);}
+  function selectRoadEpisodes(){
+    const target=Math.max(30,Number($('roadTarget').value)||240)*60,preferUnlistened=$('roadUnlistened').checked;
+    const remaining=state.episodes.filter(item=>item.status==='completed'&&roadSeconds(item)>0).sort((a,b)=>preferUnlistened&&Boolean(a.listened)!==Boolean(b.listened)?(a.listened?1:-1):String(b.created_at||'').localeCompare(String(a.created_at||'')));
+    const chosen=[];let total=0;
+    while(remaining.length&&total<target){const need=target-total;let best=0,bestScore=Infinity;remaining.forEach((item,index)=>{const seconds=roadSeconds(item),overshoot=Math.max(0,seconds-need),distance=Math.abs(need-seconds),heardPenalty=preferUnlistened&&item.listened?target*.3:0,score=distance+overshoot*.35+heardPenalty;if(score<bestScore){best=index;bestScore=score;}});const [next]=remaining.splice(best,1);chosen.push(next);total+=roadSeconds(next);}
+    state.road={ids:chosen.map(item=>item.id),index:0};localStorage.setItem('aios-road-playlist',JSON.stringify(state.road.ids));renderRoadPlaylist();
+  }
+  function renderRoadPlaylist(){
+    const list=$('roadPlaylist'),items=roadEpisodes(),total=items.reduce((sum,item)=>sum+roadSeconds(item),0);list.replaceChildren();$('roadPlaylistDuration').textContent=`${roadClock(total)} préparée${items.length>1?'s':''}`;$('downloadRoadPlaylist').disabled=!items.length;
+    items.forEach((episode,index)=>{const row=node('li',{className:index===state.road.index?'active':''});const open=node('button',{className:'road-item-title',text:episodeTitle(episode),attrs:{type:'button'}});open.addEventListener('click',()=>playRoadEpisode(index));row.append(node('span',{className:'road-index',text:String(index+1).padStart(2,'0')}),open,node('span',{className:'road-item-time',text:`${roadClock(roadSeconds(episode))}${episode.listened?' · écouté':''}`}));list.append(row);});
+    if(!items.length){list.append(node('li',{className:'muted',text:'Aucun épisode terminé disponible pour composer ce trajet.'}));$('roadNowPlaying').classList.add('hidden');}
+    $('roadMessage').textContent=items.length?`${items.length} épisode(s), soit ${roadClock(total)}. La lecture enchaînée marquera chaque épisode réellement terminé comme écouté.`:'';
+  }
+  function playRoadEpisode(index){const items=roadEpisodes();if(!items.length)return;state.road.index=Math.max(0,Math.min(items.length-1,index));const episode=items[state.road.index],audio=$('roadAudio');$('roadNowPlaying').classList.remove('hidden');$('roadNowTitle').textContent=`${state.road.index+1}/${items.length} · ${episodeTitle(episode)}`;audio.src=fileUrl(episode.id,'audio');audio.play().catch(()=>{$('roadMessage').textContent='Appuyez sur lecture pour autoriser le son dans le navigateur.';});renderRoadPlaylist();}
+  async function finishRoadEpisode(){const items=roadEpisodes(),episode=items[state.road.index];if(!episode)return;episode.listened=true;episode.listened_at=new Date().toISOString();try{await request(apiPath('/podcasts/engagement'),{method:'POST',body:JSON.stringify({id:episode.id,listened:true,human_confirmation:true})});}catch(error){$('roadMessage').textContent=`Écoute terminée, mais le suivi n’a pas été enregistré : ${error.message}`;}if(state.road.index<items.length-1)playRoadEpisode(state.road.index+1);else{renderRoadPlaylist();$('roadMessage').textContent='Trajet terminé. Tous les épisodes arrivés à leur fin ont été marqués comme écoutés.';}}
+  function downloadRoadEpisodes(){const items=roadEpisodes();if(!items.length)return;if(!confirm(`Télécharger ${items.length} MP3 ? Votre navigateur peut demander l’autorisation pour plusieurs téléchargements.`))return;items.forEach((episode,index)=>setTimeout(()=>{const link=document.createElement('a');link.href=fileUrl(episode.id,'audio',true);link.download=`${String(index+1).padStart(2,'0')} - ${episodeTitle(episode).replace(/[^a-z0-9à-ÿ -]/gi,'').slice(0,90)}.mp3`;document.body.append(link);link.click();link.remove();},index*450));}
+  function restoreRoadPlaylist(){if(state.road.ids.length)return;try{const saved=JSON.parse(localStorage.getItem('aios-road-playlist')||'[]');if(Array.isArray(saved))state.road.ids=saved.map(String);}catch{}renderRoadPlaylist();}
   function renderEpisodes(episodes){const root=$('episodeList');root.replaceChildren();episodes.forEach(episode=>root.append(episodeCard(episode)));if(!episodes.length)root.append(node('p',{className:'muted',text:'Aucun épisode généré pour le moment.'}));}
   async function openDashboardQuestion(item){const target=item.examples?.[0]||item;const summary=state.episodes.find(episode=>episode.id===target.episode_id);const card=document.querySelector(`[data-episode-id="${CSS.escape(target.episode_id||'')}"]`);if(!summary||!card)return;const mode=target.question_type==='jury'?'jury':'revision';const trigger=card.querySelector(`[data-learning-mode="${mode}"]`);await openLearning(card,summary,mode,trigger||card.querySelector('.episode-actions button'),card.querySelector('audio'),target.question_id);}
   function knowledgeStatus(item){if(item.weak_count>0)return {label:'À renforcer',className:'weak'};if(item.average_score!==null&&item.average_score>=80)return {label:'Solide',className:'strong'};if(item.attempted_count>0)return {label:'En consolidation',className:'progressing'};return {label:'À découvrir',className:'new'};}
@@ -271,8 +364,8 @@
     renderLearningAnalytics(data);
   }
   async function loadLearningDashboard(){try{renderLearningDashboard(await request(apiPath('/podcasts/learning/dashboard?limit=8')));}catch(error){$('learningQueue').replaceChildren(node('p',{className:'episode-error',text:`Révisions indisponibles : ${error.message}`}));}}
-  async function loadEpisodes(){try{const data=await request(apiPath('/podcasts'));state.episodes=data.episodes||[];renderEpisodes(state.episodes);const requested=new URLSearchParams(location.search).get('episode'),active=state.episodes.find(item=>item.id===requested)||state.episodes.find(item=>runningStatuses.has(item.status)||['awaiting_review','review_blocked','quality_blocked','paused','failed'].includes(item.status));if(active&&!state.activeId){state.activeId=active.id;await refreshActive();if(runningStatuses.has(active.status))startPolling();}}catch(error){$('episodeList').replaceChildren(node('p',{className:'episode-error',text:error.message}));}}
-  async function refreshActive(){if(!state.activeId)return;try{const episode=await request(apiPath(`/podcasts?id=${encodeURIComponent(state.activeId)}`));renderProgress(episode);if(!runningStatuses.has(episode.status)){stopPolling();await loadEpisodes();}}catch(error){stopPolling();$('progressMessage').textContent=error.message;}}
+  async function loadEpisodes(){try{const [data,reading]=await Promise.all([request(apiPath('/podcasts')),request(apiPath('/reading-center')).catch(()=>({documents:[]}))]);state.episodes=data.episodes||[];state.readingById=new Map((reading.documents||[]).map(item=>[item.id,item.reading||{}]));renderEpisodes(state.episodes);restoreRoadPlaylist();renderRoadPlaylist();const requested=new URLSearchParams(location.search).get('episode'),active=state.episodes.find(item=>item.id===requested)||state.episodes.find(item=>runningStatuses.has(item.status)||['awaiting_review','review_blocked','quality_blocked','paused','failed'].includes(item.status));if(active&&!state.activeId){state.activeId=active.id;await refreshActive();if(runningStatuses.has(active.status))startPolling();}}catch(error){$('episodeList').replaceChildren(node('p',{className:'episode-error',text:error.message}));}}
+  async function refreshActive(){if(!state.activeId)return;try{const episode=await request(apiPath(`/podcasts?id=${encodeURIComponent(state.activeId)}`));renderProgress(episode);if(!runningStatuses.has(episode.status)){stopPolling();if(['cancelled','failed'].includes(episode.status)){state.activeId=null;renderProgress(null);$('formMessage').textContent=episode.status==='cancelled'?'Épisode annulé et retiré de l’historique. Vous pouvez le recréer à partir du document.':`Épisode en échec retiré de l’historique : ${episode.message||'erreur inconnue'}`;}await loadEpisodes();}}catch(error){stopPolling();state.activeId=null;renderProgress(null);await loadEpisodes();}}
   function stopPolling(){if(state.pollTimer){clearInterval(state.pollTimer);state.pollTimer=null;}}
   function startPolling(){stopPolling();refreshActive();state.pollTimer=setInterval(refreshActive,2000);}
   async function resumeEpisode(id){try{await request(apiPath('/podcasts/resume'),{method:'POST',body:JSON.stringify({id})});state.activeId=id;startPolling();$('formMessage').textContent='Reprise lancée au dernier segment conservé.';}catch(error){$('formMessage').textContent=error.message;}}
@@ -286,6 +379,13 @@
     const amount=episode.estimate?.tts?.amount;const paid=episode.estimate?.tts?.paid;const cost=paid?(amount===null?'coût fournisseur non chiffré':`coût estimé ≈ ${Number(amount).toLocaleString('fr-FR')} €`):'moteur local sans coût API';
     if(!confirm(`Le plan, les passages et l’audit ont été préparés. Confirmer la synthèse audio (${cost}) ?`))return;
     try{await request(apiPath('/podcasts/approve-audio'),{method:'POST',body:JSON.stringify({id:episode.id,human_confirmation:true,confirm_cost:true})});state.activeId=episode.id;startPolling();$('formMessage').textContent='Validation enregistrée. La synthèse audio démarre.';}catch(error){$('formMessage').textContent=error.message;}
+  }
+  async function cancelEpisodeAudio(id,button,discard=false){
+    const question=discard?'Annuler cette synthèse et supprimer tous ses segments audio incomplets ? Le transcript et les sources seront conservés.':'Mettre la synthèse en pause ? Les segments terminés seront conservés pour une reprise.';
+    if(!confirm(question))return;
+    button.disabled=true;button.textContent='Annulation en cours…';
+    try{const data=await request(apiPath('/podcasts/cancel-audio'),{method:'POST',body:JSON.stringify({id,human_confirmation:true,discard_partial_audio:discard})});if(discard&&data.episode.status==='cancelled'){state.activeId=null;stopPolling();renderProgress(null);$('formMessage').textContent='Épisode annulé et retiré de l’historique. Vous pouvez maintenant le recréer.';await loadEpisodes();}else{state.activeId=id;renderProgress(data.episode);$('formMessage').textContent=discard?'Arrêt demandé. L’épisode disparaîtra de l’historique dès l’arrêt effectif.':'Mise en pause demandée. Les segments terminés restent disponibles.';startPolling();}}
+    catch(error){button.disabled=false;button.textContent=discard?'Annuler et repartir à zéro':'Mettre en pause';$('formMessage').textContent=error.message;}
   }
   async function approveWithReservations(episode,reason,confirmation,button){
     const value=reason.value.trim();if(!confirmation.checked){$('formMessage').textContent='Confirmez que l’autorisation de mise en voix ne vaut pas validation scientifique.';return;}if(value.length<20){$('formMessage').textContent='Indiquez un motif clair d’au moins 20 caractères.';return;}
@@ -307,11 +407,13 @@
     const local=data.providers?.find(item=>item.id==='local'&&item.configured);if(local)$('provider').value='local';populateVoices();
     $('engineStatus').textContent=`${data.llm_model||'LLM local'} · ${data.providers?.filter(item=>item.configured).length||0} moteur(s) vocal(aux)`;
   }
-  async function loadLibrary(){const data=await request(location.hostname.endsWith('.ts.net')?'/voice-api/library':'/api/library');state.library=data.files||[];renderSources();}
+  async function loadLibrary(){const data=await request(location.hostname.endsWith('.ts.net')?'/voice-api/library':'/voice-api/library');state.library=data.files||[];renderSources();}
+  function applyMissionHandoff(){try{const raw=localStorage.getItem('aios-doctoral-mission-handoff');if(!raw)return;const mission=JSON.parse(raw);if(mission.mode!=='podcast')return;$('topic').value=mission.objective+(mission.notes?'\n\nContraintes : '+mission.notes:'');state.selected=new Set(mission.document_ids||[]);$('sourceMode').value=state.selected.size?'selected':'library';renderSources();localStorage.removeItem('aios-doctoral-mission-handoff');$('formMessage').textContent='Mission chargée. Vérifiez le format, la durée et les voix avant génération.'}catch{}}
   async function createEpisode(event){
     event.preventDefault();$('formMessage').textContent='';const payload=formPayload();
     if(!payload.topic){$('formMessage').textContent='Indiquez le sujet du podcast.';return;}
     if(payload.source_mode==='selected'&&!payload.selected_source_ids.length){$('formMessage').textContent='Sélectionnez au moins un document.';return;}
+    if(payload.format==='lecture_integrale'&&payload.selected_source_ids.length!==1){$('formMessage').textContent='Le Pack voiture exige exactement un article sélectionné.';return;}
     if(payload.voices.length<payload.speakers){$('formMessage').textContent=`Choisissez ${payload.speakers} voix.`;return;}
     if(state.estimate?.requires_confirmation&&!payload.confirm_cost){$('formMessage').textContent='Confirmez le coût estimé avant de lancer ce moteur payant.';return;}
     $('generateButton').disabled=true;$('formMessage').textContent='Création de l’épisode…';
@@ -322,11 +424,12 @@
   async function loadRagStatus(){try{const status=await request(apiPath('/library/rag-status'));const skipped=status.skipped?` · ${status.skipped} format(s) non indexable(s)`:'';$('ragStatus').textContent=`RAG local · ${status.complete||0} document(s) · ${status.pending||0} en attente${skipped}`;}catch{$('ragStatus').textContent='RAG local · état indisponible';}}
   async function refreshLibraryAndLearning(){await loadEpisodes();await loadLearningDashboard();}
   async function init(){
-    const requestedTopic=new URLSearchParams(location.search).get('topic');if(requestedTopic)$('topic').value=requestedTopic.slice(0,5000);try{await loadConfig();await loadLibrary();await loadRagStatus();await loadEpisodes();await loadLearningDashboard();updateSourceMode();await updateEstimate();}catch(error){$('engineStatus').textContent='Indisponible';$('formMessage').textContent=error.message;}}
+    const requestedTopic=new URLSearchParams(location.search).get('topic');if(requestedTopic)$('topic').value=requestedTopic.slice(0,5000);try{await loadConfig();await loadLibrary();applyMissionHandoff();await loadRagStatus();await loadEpisodes();await loadLearningDashboard();updateSourceMode();await updateEstimate();}catch(error){$('engineStatus').textContent='Indisponible';$('formMessage').textContent=error.message;}}
   $('podcastForm').addEventListener('submit',createEpisode);
-  $('topic').addEventListener('input',scheduleEstimate);$('sourceMode').addEventListener('change',updateSourceMode);$('sourceSearch').addEventListener('input',renderSources);
-  ['format','duration','level','generationProfile'].forEach(id=>$(id).addEventListener('change',scheduleEstimate));
+  $('topic').addEventListener('input',scheduleEstimate);$('sourceMode').addEventListener('change',updateSourceMode);$('sourceSearch').addEventListener('input',renderSources);$('sourceScope').addEventListener('change',renderSources);$('sourceSort').addEventListener('change',renderSources);
+  $('format').addEventListener('change',configureCarPack);['duration','level','generationProfile'].forEach(id=>$(id).addEventListener('change',scheduleEstimate));
   $('speakers').addEventListener('change',()=>{populateVoices();scheduleEstimate();});$('provider').addEventListener('change',()=>{populateVoices();scheduleEstimate();});$('refreshButton').addEventListener('click',refreshLibraryAndLearning);
+  $('buildRoadPlaylist').addEventListener('click',selectRoadEpisodes);$('downloadRoadPlaylist').addEventListener('click',downloadRoadEpisodes);$('roadPrevious').addEventListener('click',()=>playRoadEpisode(state.road.index-1));$('roadNext').addEventListener('click',()=>playRoadEpisode(state.road.index+1));$('roadAudio').addEventListener('ended',finishRoadEpisode);
   document.querySelectorAll('[data-analytics-mode]').forEach(button=>button.addEventListener('click',()=>{state.analyticsMode=button.dataset.analyticsMode;document.querySelectorAll('[data-analytics-mode]').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-selected',String(active));});if(state.learningDashboard)renderLearningAnalytics(state.learningDashboard);}));
   window.addEventListener('beforeunload',()=>{stopPolling();if(state.learningRecording?.recorder?.state==='recording')state.learningRecording.recorder.stop();});init();
 })();

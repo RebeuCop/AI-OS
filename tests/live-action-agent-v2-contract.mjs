@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createLiveActionAgent,__test} from '../src/live-action-agent-v2.mjs';
+assert.equal(__test.createIntent('Lance un podcast sur la professionnalité enseignante').topic,'la professionnalité enseignante');
+assert.equal(__test.approveIntent("Valide l'audio du dernier podcast"),true);
+let created=null,started=null,approved=null;
+const manager={list:()=>({episodes:[]}),create:input=>(created=input,{id:'p1',title:'Professionnalité',status:'queued'}),start:id=>started=id,approveAudio:(id,input)=>(approved={id,input},{id,title:'Test'})};
+const agent=createLiveActionAgent({podcastManager:manager});
+const result=agent.execute({project:'these',text:'Lance un podcast sur la professionnalité enseignante'});
+assert.equal(result.action,'podcast_create');assert.equal(created.source_mode,'library');assert.equal(created.tts_provider,'local');assert.equal(started,'p1');
+console.log('AIOS Live heavy action contract: OK');

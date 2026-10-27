@@ -118,7 +118,7 @@ function commandReply(text, project) {
   const normalized = text.trim().toLowerCase();
   const freeHelp = uncensoredAllowed(project) ? ' Mode personnel non censuré : /mode libre ou [LIBRE].' : '';
   const powerHelp = instanceName === 'central' && project === 'personnel' ? ' PC : /eteindre, puis confirmation par code ; /annuler_arret pour annuler.' : '';
-  if (normalized === 'help' || normalized === '/help') return `AIOS local. Envoyez du texte, une image ou une note vocale. Document Word : /document votre demande. Modes : /mode discussion ou /mode travail. Profils ponctuels : [ANALYSE], [THEORIE], [METHODOLOGIE], [REDACTION].${freeHelp} Voix : /voix auto, /voix on ou /voix off. Conversation : /memoire, /nouvelle et /reprendre. Souvenirs durables : /retenir texte, /souvenirs, /modifier identifiant texte, /oublier identifiant, /restaurer identifiant. Anglais : /niveau A1-C2 ou auto, /objectif conversation|general|travel|professional|academic. Enseignement : /teetsh_aide.${powerHelp} Commandes : help, status.`;
+  if (normalized === 'help' || normalized === '/help') return `AIOS local. Envoyez du texte, une image ou une note vocale. Document Word : /document votre demande. Modes : /mode compagnon pour parler naturellement, /mode discussion pour raisonner avec le directeur doctoral, /mode travail pour une mission approfondie. Profils ponctuels : [ANALYSE], [THEORIE], [METHODOLOGIE], [REDACTION].${freeHelp} Voix : /voix auto, /voix on ou /voix off. Conversation : /memoire, /nouvelle et /reprendre. Souvenirs durables : /retenir texte, /souvenirs, /modifier identifiant texte, /oublier identifiant, /restaurer identifiant. Anglais : /niveau A1-C2 ou auto, /objectif conversation|general|travel|professional|academic. Enseignement : /teetsh_aide.${powerHelp} Commandes : help, status.`;
   if (normalized === 'status') return `AIOS prêt. Conversation : ${config.llm.conversation_model || config.llm.model}. Analyse : ${config.llm.analysis_model || 'qwen3.5:9b-q8_0'}.${uncensoredAllowed(project) ? ` Mode personnel non censuré disponible : ${config.llm.uncensored_model}.` : ''} La création locale de documents Word est active ; aucune publication ou action externe n'est effectuée automatiquement.`;
   return null;
 }
@@ -147,7 +147,7 @@ async function askAI(rawText, project = 'general', interactionMode = 'discussion
     const currentUserMessage = {role: 'user', content: text};
     if (options.imageBase64) currentUserMessage.images = [options.imageBase64];
     let messages = [
-      {role: 'system', content: systemPrompt + '\n' + (projectPrompts[project] || projectPrompts.general) + (project === 'these' ? thesisKnowledgeContext() : '') + (durableMemory ? `\n${durableMemory}` : '') + englishContext + '\nMode : ' + interactionMode + '\nAgent actif : ' + agent.id + '. ' + agent.instruction + (options.imageBase64 ? '\nAnalyse visuelle locale : décris uniquement ce qui est visible, distingue transcription, observation et inférence, signale tout texte illisible et ne fabrique jamais une source ou une citation. Ne reproduis pas inutilement les données personnelles éventuellement visibles.' : '') + (interactionMode === 'discussion' ? '\nConduis un véritable dialogue : réponds directement, explique clairement, questionne les prémisses et contredis avec tact lorsqu un raisonnement est fragile. Termine toujours ta phrase et ta réponse. Ne récite pas les règles de preuve si elles ne sont pas utiles à la réponse.' : '')},
+      {role: 'system', content: systemPrompt + '\n' + (projectPrompts[project] || projectPrompts.general) + (project === 'these' ? thesisKnowledgeContext() : '') + (durableMemory ? `\n${durableMemory}` : '') + englishContext + '\nMode : ' + interactionMode + '\nAgent actif : ' + agent.id + '. ' + agent.instruction + (options.imageBase64 ? '\nAnalyse visuelle locale : décris uniquement ce qui est visible, distingue transcription, observation et inférence, signale tout texte illisible et ne fabrique jamais une source ou une citation. Ne reproduis pas inutilement les données personnelles éventuellement visibles.' : '') + (interactionMode === 'discussion' ? '\nConduis un véritable dialogue : réponds directement, explique clairement, questionne les prémisses et contredis avec tact lorsqu un raisonnement est fragile. Termine toujours ta phrase et ta réponse. Ne récite pas les règles de preuve si elles ne sont pas utiles à la réponse.' : '') + (interactionMode === 'companion' ? '\nIci, la conversation prime : parle comme un partenaire intelligent et accessible. Garde la rigueur en arriere-plan, mais n affiche aucun jargon de controle scientifique tant que la demande ne porte pas sur une preuve, une source ou un texte doctoral.' : '')},
       ...boundedHistory(history),
       currentUserMessage
     ];
@@ -555,7 +555,7 @@ async function startTelegram() {
           }
           continue;
         }
-        const modeCommand = message.text.match(/^\/mode\s+(discussion|travail|libre)$/i);
+        const modeCommand = message.text.match(/^\/mode\s+(compagnon|discussion|travail|libre)$/i);
         if (modeCommand) {
           const requestedMode = modeCommand[1].toLowerCase();
           if (requestedMode === 'libre' && !uncensoredAllowed(projectFor(message.from.id))) {
@@ -563,10 +563,11 @@ async function startTelegram() {
             await telegramCall('sendMessage', token, {chat_id: message.chat.id, text: 'Mode libre refusé : il est strictement réservé au bot personnel. Ce bot reste en mode normal.'});
             continue;
           }
-          const mode = requestedMode === 'discussion' ? 'discussion' : requestedMode === 'libre' ? 'free' : 'work';
+          const mode = requestedMode === 'compagnon' ? 'companion' : requestedMode === 'discussion' ? 'discussion' : requestedMode === 'libre' ? 'free' : 'work';
           setMode(message.from.id, mode);
           const messageByMode = {
-            discussion: 'Mode discussion actif : Gemma privilégie un échange naturel et réflexif.',
+            companion: 'Mode compagnon actif : échange naturel, mémoire doctorale conservée, formalisme scientifique seulement si vous le demandez.',
+            discussion: 'Mode discussion actif : le directeur doctoral aide à raisonner et garde les repères scientifiques.',
             work: 'Mode travail actif : AIOS choisit Gemma ou Qwen selon la tâche.',
             free: 'Mode libre actif : Dolphin 3 répond avec des garde-fous de modèle réduits. Les règles AIOS de confidentialité, de provenance et de non-invention restent obligatoires.'
           };
@@ -715,7 +716,7 @@ async function startTelegram() {
           continue;
         }
         const savedMode = modeFor(message.from.id);
-        const interactionMode = documentRequest.requested ? 'work' : (voiceInput && savedMode !== 'free' ? 'discussion' : savedMode);
+        const interactionMode = documentRequest.requested ? 'work' : (voiceInput && !['free', 'companion'].includes(savedMode) ? 'discussion' : savedMode);
         const modelInput = documentRequest.requested ? buildDocumentPrompt(documentRequest.request, activeProject) : userText;
         const aiOptions = documentRequest.requested
           ? {skipOrchestration: true, numPredict: 2200, maxPasses: 4}

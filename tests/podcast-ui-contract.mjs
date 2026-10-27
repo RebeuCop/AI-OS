@@ -13,6 +13,11 @@ assert.match(contents,/Content-Security-Policy|podcasts\.js/,'l’interface doit
 assert.match(contents,/Reprendre au dernier segment|Reprendre/,'la reprise doit être disponible');
 assert.match(contents,/Sources de cet épisode|Sources/,'les sources doivent rester accessibles');
 assert.match(contents,/Valider et générer l.audio/,'la synthèse vocale doit attendre une validation humaine');
+assert.match(contents,/Annuler et repartir à zéro/,'une génération audio active doit pouvoir être abandonnée sans imposer une reprise');
+assert.match(contents,/podcasts\/cancel-audio/,'l’annulation audio doit utiliser une route dédiée');
+assert.match(contents,/Mettre en pause/,'une pause conservant les segments doit rester disponible');
+assert.match(contents,/discard_partial_audio:discard/,'le client doit distinguer pause et suppression de l audio incomplet');
+assert.match(contents,/retiré de l.historique/,'l annulation définitive doit confirmer le nettoyage de l historique');
 assert.match(contents,/Audit et validation/,'l’étape de contrôle scientifique doit être visible');
 assert.match(contents,/Profil de génération/,'le choix du profil IA doit être visible');
 assert.match(contents,/AUTO · recommandé/,'la sélection automatique du profil doit être proposée');
@@ -31,6 +36,8 @@ assert.match(contents,/URLSearchParams\(location.search\).*episode/,'la file sci
 assert.match(contents,/Autoriser l’écoute pédagogique avec réserves/,'une autorisation pédagogique explicite doit être proposée lorsque le blocage est non factuel');
 assert.match(contents,/authorization_mode:'pedagogical_with_reservations'/,'l’autorisation doit utiliser un mode serveur borné');
 assert.match(contents,/ne transforme ni le document ni le podcast en preuve scientifique/,'la portée non probatoire doit être visible avant confirmation');
+assert.match(contents,/pedagogicalReservations/,'l’option d’explication orale avec réserves doit être visible');
+assert.match(contents,/pedagogical_reservations/,'l’option doit être transmise au moteur');
 assert.match(contents,/\/podcasts\/retry-audit/,'la relance ciblée doit utiliser sa route dédiée');
 assert.match(contents,/Chapitres et sources/,'le lecteur doit proposer une navigation par chapitres');
 assert.match(contents,/audio\.currentTime/,'un chapitre doit déplacer réellement le lecteur audio');
@@ -61,4 +68,15 @@ assert.match(contents,/episode_progress/,'la progression par épisode doit être
 assert.match(contents,/knowledge_coverage/,'la couverture conceptuelle doit être affichée');
 assert.match(contents,/Ouvrir le manuscrit/,'une notion doit conduire au manuscrit');
 assert.match(contents,/Association apprentissage/,'les relations interprétatives doivent être qualifiées');
+assert.match(contents,/Pack voiture/,'le mode de lecture intégrale doit être visible');
+assert.match(contents,/lecture_integrale/,'le client doit adapter le formulaire au Pack voiture');
+assert.match(contents,/exactement un article sélectionné/,'la sélection unique doit être expliquée');
+assert.match(contents,/écouté, non lu/,'l’écoute ne doit pas être confondue avec une lecture validée');
+assert.match(contents,/moteur vocal local est imposé/,'le texte intégral doit rester sur le PC');
+assert.match(contents,/Utilité thèse ↓/,'les sources doivent pouvoir être triées par score doctoral');
+assert.match(contents,/Sources scientifiques/,'les documents scientifiques de la bibliothèque doivent être distingués des rapports générés');
+assert.match(contents,/usefulness_percent/,'le score affiché doit provenir des métadonnées réelles de la bibliothèque');
+assert.match(contents,/linked_reports/,'les rapports liés doivent être signalés sans être confondus avec la source');
+assert.match(contents,/linked_translations/,'les traductions liées doivent être signalées sans dupliquer la source');
+assert.match(contents,/Score d.utilité calculé par l.analyse documentaire AIOS/,'la nature du score doit être explicitée');
 console.log('Podcast UI contract: OK (secrets, DOM sûr, audit, validation, chapitres et sources).');

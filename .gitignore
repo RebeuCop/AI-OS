@@ -20,3 +20,18 @@ temp/
 # Métadonnées propres aux postes de travail
 .DS_Store
 Thumbs.db
+
+# Environnements virtuels Python (régénérables, des milliers de fichiers,
+# ne doivent jamais être versionnés) : ajouté le 2026-10-27 après un git add
+# qui restait bloqué plusieurs minutes sur python/.venv-pixel-ai (28k fichiers).
+python/.venv*/
+.venv*/
+
+# Sauvegardes ponctuelles de dossiers entiers avant modification risquée
+# (même logique que 09_SAUVEGARDES/** et *.bak à la racine du dépôt).
+backups/
+
+# Dépôts tiers vendorisés (clones Git imbriqués type chalkboard/anything2explainer,
+# et paquet Remotion avec son propre node_modules) : même logique que les
+# dépôts tiers déjà exclus à la racine. Ajouté le 2026-10-27.
+vendor/

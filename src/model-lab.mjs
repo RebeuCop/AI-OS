@@ -4,7 +4,7 @@ import path from 'node:path';
 import {retrievePassages,ragContext} from './provenance-rag.mjs';
 
 const ROOT='Z:\\AIOS\\04_ANALYSES\\MODEL_LAB';
-export const BENCHMARK_MODELS=['qwen3.5:9b-q8_0','gemma3:12b-it-q8_0','mistral-nemo:latest','mistral-small3.2:24b-instruct-2506-q4_K_M'];
+export const BENCHMARK_MODELS=['qwen3.5:9b-q8_0','gemma3:12b-it-q8_0','mistral-nemo:latest','mistral-small3.2:24b-instruct-2506-q4_K_M','nemotron-3.5-lightning:30b-a3b-q4_K_M'];
 function clean(value,limit=6000){return String(value??'').trim().slice(0,limit)}
 function atomic(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=`${file}.${process.pid}.tmp`;fs.writeFileSync(tmp,`${JSON.stringify(value,null,2)}\n`,'utf8');fs.renameSync(tmp,file)}
 function sentences(text){return clean(text,50000).toLowerCase().split(/[.!?\n]+/).map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x.length>35)}

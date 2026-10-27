@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+﻿import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {applyLibraryClassifications, CLASSIFICATION_SECTIONS} from './library-classification.mjs';
@@ -9,6 +9,7 @@ export const LIBRARY_ROOTS = {
   theory: {label: 'Cadre théorique', path: 'Z:\\AIOS\\01_RECHERCHE\\THESE\\01_CADRE_THEORIQUE', status: 'PARTIAL'},
   methods: {label: 'Méthodologie', path: 'Z:\\AIOS\\01_RECHERCHE\\THESE\\02_METHODOLOGIE', status: 'PARTIAL'},
   thesis_corpus: {label: 'Corpus doctoral classé', path: 'Z:\\AIOS\\01_RECHERCHE\\THESE\\04_CORPUS', status: 'PARTIAL'},
+  translations: {label: 'Traductions françaises', path: process.env.AIOS_TRANSLATION_ROOT || 'Z:\\AIOS\\03_CORPUS\\04_TRADUCTIONS_AUTOMATIQUES', status: 'PARTIAL'},
   reports: {label: 'Rapports documentaires', path: 'Z:\\AIOS\\03_CORPUS\\03_RAPPORTS_DOCUMENTAIRES', status: 'PARTIAL'}
 };
 
@@ -83,6 +84,7 @@ export function upsertLibraryReferences(items, {origin='manual'} = {}) {
       public_summary: cleanText(raw.public_summary || raw.summary, 5000), thesis_interest: cleanText(raw.thesis_interest, 4000),
       linked_hypotheses: cleanList(raw.linked_hypotheses, 4).filter(value => /^H[1-4]$/i.test(value)).map(value => value.toUpperCase()),
       linked_concepts: cleanList(raw.linked_concepts || raw.tags, 20), priority: ['high','medium','low'].includes(raw.priority) ? raw.priority : 'medium',
+      library_section: CLASSIFICATION_SECTIONS[raw.library_section] ? raw.library_section : '', collections: cleanList(raw.collections, 20),
       local_path: cleanText(raw.local_path || raw.path, 1800), library_id: cleanText(raw.library_id, 1800),
       download_status: cleanText(raw.download_status, 100), download_note: cleanText(raw.download_note, 1200),
       origin: cleanText(origin, 120), first_seen_at: now, updated_at: now
@@ -103,12 +105,12 @@ function virtualReferenceFiles() {
     .filter(reference => !(reference.local_path && fs.existsSync(reference.local_path)))
     .map(reference => ({
     id: Buffer.from(JSON.stringify({root:'references', relative:reference.id}), 'utf8').toString('base64url'),
-    reference_id: reference.id, name: reference.title, section: reference.access_status === 'university_required' ? 'university_access' : 'reading',
-    storage_section: 'references', section_label: reference.access_status === 'university_required' ? CLASSIFICATION_SECTIONS.university_access : CLASSIFICATION_SECTIONS.reading,
-    collections: reference.access_status === 'university_required' ? ['reading','university_access'] : ['reading'],
+    reference_id: reference.id, name: reference.title, section: reference.library_section || (reference.access_status === 'university_required' ? 'university_access' : 'reading'),
+    storage_section: 'references', section_label: CLASSIFICATION_SECTIONS[reference.library_section] || (reference.access_status === 'university_required' ? CLASSIFICATION_SECTIONS.university_access : CLASSIFICATION_SECTIONS.reading),
+    collections: [...new Set(['reading',...(reference.collections||[]),...(reference.library_section?[reference.library_section]:[]),...(reference.access_status === 'university_required'?['university_access']:[])])],
     relative_path: [reference.container_title, reference.year].filter(Boolean).join(' · '), extension:'', size:0,
     modified_at: reference.updated_at || reference.first_seen_at, deposited_at: reference.first_seen_at || reference.updated_at, status:reference.evidence_status || 'UNVERIFIED', source_identity_status:reference.doi ? 'PARTIAL' : 'UNVERIFIED',
-    report_status:'', report_processing:'REFERENCE_ONLY', usefulness_percent:null, document_role:'source', report_id:'', virtual_reference:true,
+    report_status:'', report_processing:'REFERENCE_ONLY', usefulness_percent:null, document_role:'source', asset_kind:'scientific_source', report_id:'', virtual_reference:true,
     access_status:reference.access_status, external_url:reference.url || (reference.doi ? `https://doi.org/${reference.doi}` : ''), doi:reference.doi,
     pdf_url:reference.pdf_url, license:reference.license, download_status:reference.download_status, download_note:reference.download_note,
     authors:reference.authors, year:reference.year, platform:reference.platform, public_summary:reference.public_summary,
@@ -164,6 +166,15 @@ function documentRole(name, relative, metadata={}) {
   return WORKING_DOCUMENT.test(String(name) + ' ' + String(relative)) ? 'working_document' : 'source';
 }
 
+function libraryDisplayName(filename) {
+  const extension=path.extname(String(filename||'')),base=path.basename(String(filename||''),extension)
+    .replace(/^[_\s-]*oceanofpdf(?:[._-]?com)?[_\s-]*/i,'')
+    .replace(/[_\s-]*french[_\s-]+edition[_\s-]*/ig,' ')
+    .replace(/-[a-f0-9]{12}$/i,'')
+    .replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
+  return `${base||path.basename(String(filename||''),extension)}${extension}`;
+}
+
 function reportIdFromPath(jsonPath, roots=LIBRARY_ROOTS) {
   if (!jsonPath || !roots.reports) return '';
   const root = path.resolve(roots.reports.path); const target = path.resolve(jsonPath);
@@ -193,6 +204,12 @@ function walkFiles(rootKey, definition, limit, output, relative = '') {
     const displayLabel = VIRTUAL_LABELS[displaySection] || definition.label;
     const reportJson = rootKey === 'reports' && extension === '.md'
       ? fullPath.slice(0, -3) + '.json' : metadata.report_json;
+    let reportData = null;
+    if (rootKey === 'reports' && reportJson && fs.existsSync(reportJson)) {
+      try { reportData = JSON.parse(fs.readFileSync(reportJson, 'utf8').replace(/^\uFEFF/, '')); }
+      catch { reportData = null; }
+    }
+    const reportSourcePath = cleanText(reportData?.source?.path || reportData?.source_path, 2400);
     const collections = [];
     if (role !== 'analysis_report') collections.push('fulltext');
     if (role === 'working_document') collections.push('working');
@@ -200,7 +217,8 @@ function walkFiles(rootKey, definition, limit, output, relative = '') {
     if (metadata.report_processing === 'COMPLETE') collections.push('analyzed');
     output.push({
       id: encodeId(rootKey, childRelative),
-      name: entry.name,
+      name: libraryDisplayName(entry.name),
+      filename: entry.name,
       section: displaySection,
       storage_section: rootKey,
       section_label: displayLabel,
@@ -213,6 +231,10 @@ function walkFiles(rootKey, definition, limit, output, relative = '') {
       source_identity_status: metadata.source_identity_status || '',
       report_status: metadata.report_status || (rootKey === 'reports' ? 'PARTIAL' : ''),
       report_processing: metadata.report_processing || '',
+      report_progress_percent: Number(metadata.report_progress_percent || 0),
+      report_progress_stage: metadata.report_progress_stage || '',
+      report_progress_label: metadata.report_progress_label || '',
+      processing_started_at: metadata.processing_started_at || '',
       verification_level: metadata.verification_level || 'UNVERIFIED',
       rag_index_status: metadata.rag_index_status || '',
       rag_indexed_at: metadata.rag_indexed_at || '',
@@ -233,7 +255,24 @@ function walkFiles(rootKey, definition, limit, output, relative = '') {
       thesis_interest: cleanText(metadata.thesis_interest,4000),
       linked_hypotheses: cleanList(metadata.linked_hypotheses,4).filter(value => /^H[1-4]$/i.test(value)).map(value => value.toUpperCase()),
       linked_concepts: cleanList(metadata.linked_concepts,20),
-      automatic_acquisition: metadata.automatic_acquisition === true
+      automatic_acquisition: metadata.automatic_acquisition === true,
+      sha256: cleanText(metadata.sha256 || metadata.source_sha256, 128),
+      language: cleanText(metadata.language, 20),
+      original_language: cleanText(metadata.original_language, 20),
+      translation_status: cleanText(metadata.translation_status, 80),
+      translation_of_library_id: cleanText(metadata.translation_of_library_id, 2400),
+      translation_of_sha256: cleanText(metadata.translation_of_sha256, 128),
+      translation_model: cleanText(metadata.translation_model, 200),
+      citable: metadata.citable !== false,
+      human_review_required: metadata.human_review_required === true,
+      asset_kind: role === 'analysis_report' ? 'report' : (metadata.translation_of_library_id || metadata.translation_of_sha256 ? 'translation' : (role === 'working_document' ? 'working_document' : 'scientific_source')),
+      source_library_id: role === 'analysis_report' && reportSourcePath ? libraryIdForPath(reportSourcePath, LIBRARY_ROOTS) : cleanText(metadata.translation_of_library_id, 2400),
+      source_sha256: role === 'analysis_report' ? cleanText(reportData?.source?.sha256, 128) : cleanText(metadata.translation_of_sha256, 128),
+      translation_quality_score: Number.isFinite(Number(metadata.translation_quality_score)) ? Number(metadata.translation_quality_score) : null,
+      translation_quality_status: cleanText(metadata.translation_quality_status, 40),
+      translation_quality_method: cleanText(metadata.translation_quality_method, 80),
+      translation_quality_checks: metadata.translation_quality_checks && typeof metadata.translation_quality_checks === 'object' ? metadata.translation_quality_checks : null,
+      translation_quality_checked_at: cleanText(metadata.translation_quality_checked_at, 80)
     });
   }
 }
@@ -254,7 +293,39 @@ export function listLibrary({limit = 1500, roots = LIBRARY_ROOTS} = {}) {
     file.collections=[...new Set([...(file.collections||[]),'reading'])];
   }
   files.push(...virtualReferenceFiles());
+  const translationsByDigest = new Map(files.filter(file => file.translation_of_sha256).map(file => [file.translation_of_sha256, file]));
+  for (const file of files) {
+    if (!file.sha256 || file.translation_of_sha256) continue;
+    const translated = translationsByDigest.get(file.sha256);
+    if (!translated) continue;
+    file.translation_status = translated.translation_status || 'COMPLETE';
+    file.translation_library_id = translated.id;
+    file.translation_sha256 = file.sha256;
+    file.translation_model = translated.translation_model;
+    file.translation_human_review_required = translated.human_review_required;
+  }
   files.splice(0, files.length, ...applyLibraryClassifications(files));
+  const translationAssets = files.filter(file => file.asset_kind === 'translation');
+  const reportAssets = files.filter(file => file.asset_kind === 'report');
+  const canonicalByIdentity = new Map();
+  for (const file of files.filter(item => item.asset_kind === 'scientific_source')) {
+    const identity = file.sha256 ? `sha256:${file.sha256}` : (file.doi ? `doi:${file.doi.toLowerCase()}` : `id:${file.id}`);
+    const existing = canonicalByIdentity.get(identity);
+    if (!existing) { file.canonical_source = true; canonicalByIdentity.set(identity, file); continue; }
+    const preferCurrent = Boolean(existing.virtual_reference && !file.virtual_reference);
+    if (preferCurrent) { existing.canonical_source = false; existing.duplicate_of_id = file.id; file.canonical_source = true; canonicalByIdentity.set(identity, file); }
+    else { file.canonical_source = false; file.duplicate_of_id = existing.id; }
+  }
+  for (const file of files) {
+    if (file.asset_kind !== 'scientific_source' || file.canonical_source === false) continue;
+    file.linked_translations = translationAssets
+      .filter(asset => asset.source_library_id === file.id || (file.sha256 && asset.source_sha256 === file.sha256))
+      .map(asset => ({id:asset.id,name:asset.name,status:asset.translation_status || asset.status,quality_score:asset.translation_quality_score,quality_status:asset.translation_quality_status,human_review_required:asset.human_review_required,model:asset.translation_model}));
+    file.linked_reports = reportAssets
+      .filter(asset => asset.source_library_id === file.id || (file.sha256 && asset.source_sha256 === file.sha256) || (file.report_id && asset.report_id === file.report_id))
+      .map(asset => ({id:asset.id,report_id:asset.report_id,name:asset.name,status:asset.report_status || asset.status,verification_level:asset.verification_level}));
+    if (!file.report_id && file.linked_reports[0]?.report_id) file.report_id = file.linked_reports[0].report_id;
+  }
   files.sort((a,b) => b.modified_at.localeCompare(a.modified_at));
   const definitions = [
     ...Object.entries(roots).map(([id, definition]) => ({id, label: definition.label})),
@@ -263,13 +334,16 @@ export function listLibrary({limit = 1500, roots = LIBRARY_ROOTS} = {}) {
     {id:'university_access',label:CLASSIFICATION_SECTIONS.university_access},
     {id:'fulltext',label:CLASSIFICATION_SECTIONS.fulltext},
     {id:'analyzed',label:CLASSIFICATION_SECTIONS.analyzed},
+    {id:'history_ai',label:CLASSIFICATION_SECTIONS.history_ai},
+    {id:'history_teaching',label:CLASSIFICATION_SECTIONS.history_teaching},
     {id:'pilotage',label:CLASSIFICATION_SECTIONS.pilotage},
     {id:'manuscript',label:CLASSIFICATION_SECTIONS.manuscript}
   ];
   const sections = definitions
     .map(definition => ({...definition,count:files.filter(file => file.section === definition.id || file.collections?.includes(definition.id)).length}))
     .filter(definition => definition.count > 0 || ['intake','reports','working','reading','university_access','fulltext','analyzed'].includes(definition.id));
-  return {generated_at: new Date().toISOString(), files, sections, accepted_extensions: [...ACCEPTED_EXTENSIONS]};
+  const canonicalSources = files.filter(file => file.asset_kind === 'scientific_source' && file.canonical_source !== false);
+  return {generated_at:new Date().toISOString(),files,sections,accepted_extensions:[...ACCEPTED_EXTENSIONS],summary:{scientific_sources:canonicalSources.length,local_scientific_sources:canonicalSources.filter(file=>!file.virtual_reference).length,reference_only:canonicalSources.filter(file=>file.virtual_reference).length,reports:reportAssets.length,translations:translationAssets.length,working_documents:files.filter(file=>file.asset_kind==='working_document').length}};
 }
 
 export function resolveLibraryFile(id, roots = LIBRARY_ROOTS) {

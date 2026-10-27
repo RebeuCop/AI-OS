@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {MODEL_POOL} from '../src/model-pool.mjs';
+assert.equal(MODEL_POOL.nemotron.models.doctoral_expert,'nemotron-3.5-lightning:30b-a3b-q4_K_M');
+const config=JSON.parse(fs.readFileSync(new URL('../config/nemotron-expert.json',import.meta.url),'utf8'));
+assert.equal(config.local.enabled,true);
+assert.deepEqual(config.local.purposes,['architecture','critique']);
+assert.ok(config.local.context_length<=16384);
+assert.ok(config.local.gpu_layers<=28);
+assert.equal(config.local.keep_alive,'0');
+assert.equal(config.remote.enabled,false);
+assert.equal(config.remote.send_private_documents,false);
+assert.equal(config.policy.human_validation_required,true);
+const router=fs.readFileSync(new URL('../src/voice-console.mjs',import.meta.url),'utf8');
+assert.match(router,/purpose==='architecture'\|\|purpose==='critique'/);
+assert.match(router,/AIOS_DOCTORAL_EXPERT_GPU_LAYERS\|\|28/);
+console.log('nemotron-routing-contract: ok');

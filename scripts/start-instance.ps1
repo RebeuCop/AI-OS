@@ -1,4 +1,4 @@
-param(
+﻿param(
   [Parameter(Mandatory = $true)]
   [ValidateSet('central', 'these', 'enseignement', 'anglais')]
   [string]$Bot
@@ -27,6 +27,8 @@ try { Invoke-RestMethod -Uri $ollamaUrl -TimeoutSec 3 | Out-Null }
 catch {
   $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
   if (-not (Test-Path -LiteralPath $ollamaExe)) { throw 'Ollama est indisponible et son executable local est introuvable.' }
+  $env:OLLAMA_LLM_LIBRARY = 'cuda_v13'
+  $env:CUDA_VISIBLE_DEVICES = '0'
   $env:OLLAMA_MAX_LOADED_MODELS = '1'
   $env:OLLAMA_NUM_PARALLEL = '1'
   $env:OLLAMA_KEEP_ALIVE = '2m'

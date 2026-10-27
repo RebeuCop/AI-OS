@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Capsules pixel · AIOS</title>
+  <link rel="stylesheet" href="/aios-design-system.css">
+  <link rel="stylesheet" href="/capsules-pixel.css?v=6">
+</head>
+<body>
+  <main id="aios-main-content" class="capsule-shell">
+    <header class="capsule-hero">
+      <div>
+        <p class="eyebrow">AIOS · cerveau Doctorat</p>
+        <h1>Studio de capsules doctorales</h1>
+        <p class="hero-copy">Créez localement des vidéos pédagogiques animées à partir de vos cours, de votre bibliothèque ou d’une question libre.</p>
+      </div>
+      <div class="hero-actions">
+        <a class="button ghost" href="/studio?format=diaporama">▥ Créer un diaporama animé</a>
+        <a class="button ghost" href="/apprentissage">← Apprentissage doctoral</a>
+        <a class="button ghost" href="/univers">Mon univers</a>
+      </div>
+    </header>
+
+    <nav class="creation-switch" aria-label="Type de support à créer">
+      <a class="creation-choice active" href="/capsules-pixel" aria-current="page"><strong>▮ Vidéo animée</strong><span>Capsule narrée et sous-titrée</span></a>
+      <a class="creation-choice" href="/studio?format=diaporama"><strong>▥ Diaporama animé</strong><span>Présentation interactive à révélation progressive</span></a>
+    </nav>
+
+    <section class="trust-strip" aria-label="Garanties">
+      <span>Voix et montage 100% locaux</span><span>Script non inventé : repris des cours AIOS</span><span>Rien n'est envoyé hors de ce PC</span>
+    </section>
+
+    <div class="capsule-grid">
+      <section class="panel composer">
+        <div class="panel-head">
+          <div><p class="eyebrow">Nouvelle capsule</p><h2>Concevoir la vidéo</h2></div>
+          <span class="status-pill" id="catalogStatus">Chargement…</span>
+        </div>
+        <label for="requestMode">Point de départ</label>
+        <select id="requestMode">
+          <option value="course">Un cours ou document AIOS</option>
+          <option value="custom">Une demande libre</option>
+        </select>
+        <div id="courseFields">
+          <label for="courseSelect">Cours disponibles</label>
+          <select id="courseSelect"></select>
+          <p class="hint" id="courseSummary"></p>
+        </div>
+        <div id="customFields" hidden>
+          <label for="customPrompt">Votre demande vidéo</label>
+          <textarea id="customPrompt" rows="5" placeholder="Exemple : Explique-moi les schèmes chez Bourdieu, avec des exemples, les distinctions importantes, les limites et le lien possible avec ma recherche."></textarea>
+          <p class="hint">AIOS cherchera d’abord des appuis dans votre bibliothèque. Les explications générales et les inférences seront signalées dans la fiche TD.</p>
+        </div>
+        <label for="durationSelect">Durée et profondeur</label>
+        <select id="durationSelect">
+          <option value="AUTO">AUTO · adaptée au contenu</option>
+          <option value="5">5 min · notion ciblée</option>
+          <option value="10">10 min · cours structuré</option>
+          <option value="15">15 min · TD approfondi</option>
+          <option value="20">20 min · TD + discussion critique</option>
+          <option value="30">30 min · séance doctorale complète</option>
+        </select>
+        <div class="control-pair">
+          <div>
+            <label for="styleSelect">Direction artistique</label>
+            <select id="styleSelect">
+              <option value="whiteboard" selected>Explication animée V2 · recommandé</option>
+              <option value="motion">Motion scientifique V2 · concepts, données et mécanismes</option>
+              <option value="pixel">Pixel art · prototype expérimental</option>
+              <option value="cartoon">Dessin animé éditorial · vivant</option>
+              <option value="documentary">Illustration documentaire · universitaire</option>
+              <option value="watercolor">Aquarelle · carnet de recherche</option>
+            </select>
+          </div>
+          <div>
+            <label for="orientationSelect">Format vidéo</label>
+            <select id="orientationSelect">
+              <option value="vertical">Vertical 9:16 · téléphone</option>
+              <option value="horizontal">Horizontal 16:9 · ordinateur/TV</option>
+            </select>
+          </div>
+        </div>
+        <label class="check-row"><input id="subtitlesToggle" type="checkbox" checked> Sous-titres français animés et incrustés</label>
+        <p class="hint" id="styleHint">V2 recommandée : storyboard français, dessin progressif et composition réellement adaptée au 9:16 ou au 16:9.</p>
+        <div class="hint"><strong>Format TD doctoral</strong> · source annoncée, problématisation, concepts, explications, exemples, articulation avec la thèse, limites, exercices et rappel actif. Les formats longs sont produits en plusieurs modules complémentaires.</div>
+        <button id="generateButton" class="button primary" type="button" disabled>▶ Générer la vidéo</button>
+        <div id="renderStatus" class="render-status" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p id="renderStatusText">Génération en cours…</p>
+        </div>
+      </section>
+
+      <section class="panel library">
+        <div class="panel-head">
+          <div><p class="eyebrow">Capsules générées</p><h2>Ma bibliothèque</h2></div>
+          <span class="status-pill" id="libraryCount">0</span>
+        </div>
+        <div id="libraryList" class="library-list"></div>
+      </section>
+    </div>
+  </main>
+  <script src="/capsules-pixel.js?v=4" defer></script>
+  <script defer src="/aios-shell.js"></script>
+</body>
+</html>
+
+

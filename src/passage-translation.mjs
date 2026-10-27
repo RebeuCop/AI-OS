@@ -16,10 +16,10 @@
 //   choix terminologiques ambigus).
 
 const DEFAULT_ENDPOINT = 'http://127.0.0.1:11434/api/chat';
-// Qwen est utilise par defaut pour cette tache specialisee : il traduit les
-// titres bibliographiques plus regulierement que le modele conversationnel,
-// sans que son mode de reflexion soit necessaire.
-const DEFAULT_MODEL = process.env.AIOS_TRANSLATION_MODEL || 'qwen3.5:9b-q4_K_M';
+// Gemma Q8 est utilise par defaut pour la traduction scientifique : le test
+// local confirme une restitution francaise fidele et un JSON stable, tandis
+// que Qwen 9B renvoyait parfois le passage anglais inchange.
+const DEFAULT_MODEL = process.env.AIOS_TRANSLATION_MODEL || 'gemma3:12b-it-q8_0';
 const MAX_CHARS = 6000;
 
 const SYSTEM = [
@@ -104,22 +104,33 @@ export function createPassageTranslator({ endpoint = DEFAULT_ENDPOINT, model = D
         try {
           parsed = JSON.parse(raw);
         } catch {
-          throw new Error('réponse du modèle illisible');
+          const withoutFence = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+          const first = withoutFence.indexOf('{');
+          const last = withoutFence.lastIndexOf('}');
+          try {
+            parsed = JSON.parse(first >= 0 && last > first ? withoutFence.slice(first, last + 1) : withoutFence);
+          } catch {
+            throw new Error('réponse du modèle illisible');
+          }
         }
         const translation = String(parsed.traduction || parsed.translation || '').trim();
         if (!translation) throw new Error('traduction vide');
 
         // Ne jamais afficher un passage anglais inchange comme une traduction.
         const comparable = value => String(value).replace(/\s+/g, ' ').trim().toLowerCase();
-        if (!looksFrench(text) && comparable(translation) === comparable(text)) {
+        const neutralShortLabel=text.length<=80&&!/\b(the|and|with|from|which|this|that|for|are|was|were|has|have)\b/i.test(text);
+        if (!looksFrench(text) && comparable(translation) === comparable(text) && !neutralShortLabel) {
           throw new Error('le modèle a renvoyé le passage sans le traduire');
         }
 
         // Controle structurel anti-invention : une traduction ne peut pas
         // introduire une URL ou un DOI qui n'existe pas dans la source.
-        const references = value => String(value).match(/https?:\/\/[^\s)\]}]+|\b10\.\d{4,9}\/[-._;()/:A-Z0-9]+/gi) || [];
-        const sourceReferences = new Set(references(text).map(value => value.toLowerCase()));
-        const invented = references(translation).filter(value => !sourceReferences.has(value.toLowerCase()));
+        const repairPdfUrlBreaks = value => String(value)
+          .replace(/(https?:\/\/[^\s]+[-_/])\s+(?=[a-z0-9])/gi, '$1');
+        const references = value => repairPdfUrlBreaks(value).match(/https?:\/\/[^\s)\]}]+|\b10\.\d{4,9}\/[-._;()/:A-Z0-9]+/gi) || [];
+        const normalizeReference = value => String(value).toLowerCase().replace(/[.,;:]+$/g, '');
+        const sourceReferences = new Set(references(text).map(normalizeReference));
+        const invented = references(translation).filter(value => !sourceReferences.has(normalizeReference(value)));
         if (invented.length) throw new Error('traduction rejetée : URL ou DOI ajouté par le modèle');
 
         return {

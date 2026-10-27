@@ -1,0 +1,136 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createPassageTranslator, looksFrench } from './passage-translation.mjs';
+import { libraryIdForPath, resolveLibraryFile } from './portal-data.mjs';
+
+export const TRANSLATION_ROOT = process.env.AIOS_TRANSLATION_ROOT || 'Z:\\AIOS\\03_CORPUS\\04_TRADUCTIONS_AUTOMATIQUES';
+const INDEXES = String(process.env.AIOS_RAG_INDEXES || 'Z:\\AIOS\\07_MEMOIRE\\RAG\\live-library-index.jsonl;Z:\\AIOS\\07_MEMOIRE\\RAG\\verified-scientific-index.jsonl').split(';').filter(Boolean);
+const STATE_ROOT = path.join(TRANSLATION_ROOT, '.states');
+
+function atomicJson(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+  fs.renameSync(temporary, file);
+}
+
+function sha256File(file) {
+  const hash = crypto.createHash('sha256');
+  hash.update(fs.readFileSync(file));
+  return hash.digest('hex');
+}
+
+function safeStem(name) {
+  return path.basename(name, path.extname(name)).replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/-+/g, '-').slice(0, 120) || 'document';
+}
+
+function escapeHtml(value) {
+  return String(value || '').replace(/[&<>"']/g, character => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[character]);
+}
+
+function loadChunks(sourcePath, documentSha256) {
+  const wanted = path.resolve(sourcePath).toLowerCase();
+  const rows = [];
+  const seen = new Set();
+  for (const indexFile of INDEXES) {
+    if (!fs.existsSync(indexFile)) continue;
+    for (const line of fs.readFileSync(indexFile, 'utf8').split(/\r?\n/)) {
+      if (!line || !line.toLowerCase().includes(documentSha256.slice(0, 16))) continue;
+      try {
+        const record = JSON.parse(line);
+        if (path.resolve(record.source_path || '').toLowerCase() !== wanted) continue;
+        if (!record.passage || seen.has(record.chunk_id)) continue;
+        seen.add(record.chunk_id);
+        rows.push({ id: record.chunk_id, page: Number(record.locator?.page || 0), fragment: Number(record.locator?.fragment || 0), text: String(record.passage).trim(), passage_sha256: record.passage_sha256 || '' });
+      } catch {}
+    }
+  }
+  return rows.sort((left, right) => left.page - right.page || left.fragment - right.fragment || left.id.localeCompare(right.id));
+}
+
+function renderHtml(state) {
+  const pages = new Map();
+  for (const chunk of state.chunks) {
+    const key = chunk.page || 0;
+    if (!pages.has(key)) pages.set(key, []);
+    pages.get(key).push(chunk);
+  }
+  const content = [...pages.entries()].map(([page, chunks]) => `
+    <section id="page-${page}">
+      <h2>Page originale ${page || 'non repérée'}</h2>
+      ${chunks.map(chunk => `<p data-chunk="${escapeHtml(chunk.id)}">${escapeHtml(chunk.translation || '')}</p>`).join('\n')}
+    </section>`).join('\n');
+  const ambiguities = state.chunks.flatMap(chunk => (chunk.ambiguities || []).map(item => ({ ...item, page: chunk.page }))).slice(0, 200);
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(state.title_fr)}</title><style>body{font-family:Georgia,serif;max-width:900px;margin:0 auto;padding:32px;line-height:1.65;color:#18202b;background:#fbfaf7}header{border-bottom:2px solid #9e7b45;margin-bottom:32px}h1,h2{font-family:system-ui,sans-serif}h2{margin-top:38px;color:#38506b}p{text-align:justify}.notice{background:#fff3cd;border-left:5px solid #c99624;padding:16px}.meta{color:#52606d}a{color:#175ea8}@media(max-width:650px){body{padding:18px}}</style></head><body><header><p class="meta">AIOS · traduction automatique contrôlée · ${escapeHtml(state.model)}</p><h1>${escapeHtml(state.title_fr)}</h1><p>${escapeHtml(state.source_name)}</p></header><aside class="notice"><strong>Aide de lecture non citable.</strong> Cette traduction automatique ne remplace pas le document original. Toute citation, page et référence doit être vérifiée dans la source originale.</aside>${content}${ambiguities.length ? `<section><h2>Choix terminologiques à contrôler</h2><ul>${ambiguities.map(item => `<li>Page ${item.page}: <strong>${escapeHtml(item.term)}</strong> — ${escapeHtml(item.reason)}</li>`).join('')}</ul></section>` : ''}</body></html>`;
+}
+
+export function getDocumentTranslationStatus(libraryId) {
+  const source = resolveLibraryFile(libraryId);
+  const digest = sha256File(source.fullPath);
+  const stateFile = path.join(STATE_ROOT, `${digest}.json`);
+  if (!fs.existsSync(stateFile)) return { status: 'MISSING', source_sha256: digest };
+  const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  return { status: state.status, completed: state.completed, total: state.chunks?.length || 0, source_sha256: digest, translation_library_id: state.translation_library_id || '', output_path: state.output_path || '', model: state.model || '' };
+}
+
+export async function translateLibraryDocument(libraryId, options = {}) {
+  const source = resolveLibraryFile(libraryId);
+  if (path.extname(source.name).toLowerCase() !== '.pdf') throw new Error('la traduction intégrale est actuellement réservée aux PDF indexés');
+  const digest = sha256File(source.fullPath);
+  const stateFile = path.join(STATE_ROOT, `${digest}.json`);
+  fs.mkdirSync(TRANSLATION_ROOT, { recursive: true });
+  fs.mkdirSync(STATE_ROOT, { recursive: true });
+  let state;
+  if (fs.existsSync(stateFile)) state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  else {
+    const chunks = loadChunks(source.fullPath, digest);
+    if (!chunks.length) throw new Error('aucun passage paginé dans le RAG : lancez d’abord l’indexation complète du document');
+    if (looksFrench(chunks.map(chunk => chunk.text).join(' ').slice(0, 10000))) throw new Error('ce document semble déjà être en français');
+    const outputPath = path.join(TRANSLATION_ROOT, `${safeStem(source.name)}__fr_aios.html`);
+    state = { version: 1, status: 'QUEUED', source_library_id: libraryId, source_path: source.fullPath, source_name: source.name, source_sha256: digest, title_fr: `${path.basename(source.name, '.pdf')} — traduction française`, output_path: outputPath, completed: 0, model: '', created_at: new Date().toISOString(), chunks };
+    atomicJson(stateFile, state);
+  }
+  if (state.status === 'COMPLETE' && fs.existsSync(state.output_path)) return { success: true, translation: state, reused: true };
+  const translator = createPassageTranslator({ timeoutMs: Number(options.timeoutMs || 240000) });
+  state.status = 'RUNNING'; state.model = translator.config().model; state.started_at ||= new Date().toISOString(); delete state.error;
+  atomicJson(stateFile, state);
+  try {
+    for (let index = Number(state.completed || 0); index < state.chunks.length; index += 1) {
+      const chunk = state.chunks[index];
+      let result;
+      let lastError;
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        try {
+          result = await translator.translate({ text: chunk.text, force: true });
+          delete chunk.last_error;
+          break;
+        } catch (error) {
+          lastError = error;
+          chunk.last_error = error.message;
+          chunk.attempts = Number(chunk.attempts || 0) + 1;
+          state.updated_at = new Date().toISOString();
+          atomicJson(stateFile, state);
+          if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 2500));
+        }
+      }
+      if (!result) throw lastError;
+      chunk.translation = result.translation;
+      chunk.ambiguities = result.ambiguities;
+      chunk.model = result.model;
+      chunk.translated_at = result.generated_at;
+      state.completed = index + 1;
+      state.updated_at = new Date().toISOString();
+      atomicJson(stateFile, state);
+    }
+    fs.writeFileSync(state.output_path, renderHtml(state), 'utf8');
+    const metadata = { document_role: 'working_document', document_type: 'traduction_automatique', status: 'PARTIAL', verification_level: 'MACHINE_TRANSLATION', language: 'fr', original_language: 'en', translation_status: 'COMPLETE', translation_of_library_id: libraryId, translation_of_sha256: digest, translation_model: state.model, source_path: source.fullPath, source_sha256: digest, generated_at: new Date().toISOString(), citable: false, human_review_required: true };
+    atomicJson(`${state.output_path}.meta.json`, metadata);
+    state.status = 'COMPLETE'; state.finished_at = new Date().toISOString(); state.translation_library_id = libraryIdForPath(state.output_path); state.output_sha256 = sha256File(state.output_path);
+    atomicJson(stateFile, state);
+    return { success: true, translation: state, reused: false };
+  } catch (error) {
+    state.status = 'PAUSED_ERROR'; state.error = error.message; state.updated_at = new Date().toISOString(); atomicJson(stateFile, state);
+    throw error;
+  }
+}

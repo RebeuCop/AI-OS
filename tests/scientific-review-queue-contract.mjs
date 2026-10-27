@@ -13,6 +13,8 @@ const robot=queue.items.find(item=>item.category==='passage');
 assert.equal(queue.counts.total,4);
 assert.equal(queue.counts.urgent,1);
 assert.equal(queue.counts.robot,1);
+assert.equal(queue.counts.daily,4);
+assert.equal(queue.daily_focus.length,4);
 assert.equal(robot.stage,'robot');
 assert.equal(robot.status,'VERIFIED_ROBOT');
 assert.match(robot.url,/atelier-preuves/);
@@ -20,6 +22,7 @@ assert.equal(queue.policy.automatic_scientific_validation,false);
 assert.equal(queue.policy.authorization_is_not_validation,true);
 assert.equal(queue.policy.robot_verification_is_not_human_validation,true);
 assert.equal(queue.policy.model_consensus_is_evidence,false);
+assert.equal(queue.policy.daily_focus_limit,5);
 
 const human=buildScientificReviewQueue({
   evidenceProvider:()=>({candidates:[]}),

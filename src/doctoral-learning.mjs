@@ -71,7 +71,8 @@ function dailyNotion(concepts,date=new Date()){
 export function getLearningState(){
   const state=read();
   const concepts=[...state.concepts].sort((a,b)=>Number(due(b))-Number(due(a))||String(a.name).localeCompare(String(b.name),'fr'));
-  return {daily_notion:dailyNotion(concepts),concepts,sessions:state.sessions.slice(-100).reverse(),counts:{total:concepts.length,due:concepts.filter(due).length,fragile:concepts.filter(c=>(c.mastery?.observed||0)<3).length,hypotheses:concepts.filter(c=>c.kind==='hypothesis').length},policy:{local_storage:true,tailnet_access:true,public_internet:false,raw_participant_data_forbidden:true,mastery_is_evidence:false,daily_starters_are_evidence:false,source_statuses:[...STATUSES]}};
+  const coachSessions=state.sessions.filter(session=>session.type==='daily_coach');
+  return {daily_notion:dailyNotion(concepts),concepts,sessions:state.sessions.slice(-100).reverse(),counts:{total:concepts.length,due:concepts.filter(due).length,fragile:concepts.filter(c=>(c.mastery?.observed||0)<3).length,hypotheses:concepts.filter(c=>c.kind==='hypothesis').length,coach_sessions:coachSessions.length,coach_minutes:coachSessions.reduce((sum,session)=>sum+Number(session.duration_minutes||0),0)},policy:{local_storage:true,tailnet_access:true,public_internet:false,raw_participant_data_forbidden:true,mastery_is_evidence:false,daily_starters_are_evidence:false,source_statuses:[...STATUSES]}};
 }
 
 export function upsertLearningConcept(input){
@@ -93,6 +94,15 @@ export function recordLearningReview(input){
   item.review={interval_days:intervals[result],last_review_at:now,next_review_at:isoDateAfter(intervals[result])};item.updated_at=now;
   state.sessions.push({session_id:`session-${crypto.randomUUID()}`,concept_id:id,result,learner_answer:text(input.learner_answer,6000),reflection:text(input.reflection,3000),source_status:item.source.status,reviewed_at:now,next_review_at:item.review.next_review_at});
   atomicWrite(state);return {concept:item,session:state.sessions.at(-1)};
+}
+
+export function recordDailyCoachSession(input={}){
+  const state=read();const now=new Date().toISOString();
+  const answers=Array.isArray(input.answers)?input.answers.map(answer=>text(answer,6000)).slice(0,10):[];
+  const session={session_id:`coach-${crypto.randomUUID()}`,type:'daily_coach',date:localDay(),started_at:text(input.started_at,80)||null,completed_at:now,duration_minutes:Math.max(0,Math.min(240,Number(input.duration_minutes)||0)),notion:text(input.notion,600)||null,hypothesis:text(input.hypothesis,40)||null,source:text(input.source,1200)||null,answers,completed_steps:Math.max(0,Math.min(10,Number(input.completed_steps)||answers.filter(Boolean).length)),status:'PEDAGOGICAL_TRACE',scientific_evidence:false};
+  state.sessions.push(session);atomicWrite(state);
+  const coachSessions=state.sessions.filter(item=>item.type==='daily_coach');
+  return {success:true,session,summary:{sessions:coachSessions.length,minutes:coachSessions.reduce((sum,item)=>sum+Number(item.duration_minutes||0),0)},policy:{pedagogical_trace_only:true,scientific_evidence:false}};
 }
 
 export const LEARNING_FILES={ROOT,FILE};

@@ -1,0 +1,24 @@
+const clean=(value,limit=7000)=>String(value??'').replace(/\s+/gu,' ').trim().slice(0,limit);
+
+const MODEL_PROFILES={
+  conversation:{preferred:['gemma3:12b-it-q4_K_M','qwen3.5:9b-q4_K_M'],label:'Conversation naturelle',agent:'Compagnon AIOS',strict:false,use_rag:false,temperature:.55,num_ctx:12288,num_predict:1200},
+  explanation:{preferred:['gemma3:12b-it-q8_0','mistral-small3.2:24b-instruct-2506-q4_K_M','gemma3:12b-it-q4_K_M'],label:'Explication pédagogique',agent:'Pédagogue AIOS',strict:false,use_rag:false,temperature:.4,num_ctx:16384,num_predict:1600},
+  grounded:{preferred:['command-r:35b-08-2024-q4_K_M','mistral-small3.2:24b-instruct-2506-q4_K_M','gemma3:12b-it-q8_0'],label:'Lecture documentaire sourcée',agent:'Documentaliste AIOS',strict:true,use_rag:true,temperature:.2,num_ctx:32768,num_predict:1800},
+  writing:{preferred:['mistral-small3.2:24b-instruct-2506-q4_K_M','gemma3:12b-it-q8_0'],label:'Conseil rédactionnel',agent:'Rédacteur AIOS',strict:true,use_rag:true,temperature:.32,num_ctx:24576,num_predict:1900},
+  critique:{preferred:['nemotron-3.5-lightning:30b-a3b-q4_K_M','mistral-small3.2:24b-instruct-2506-q4_K_M'],label:'Contradiction et méthode',agent:'Contradicteur AIOS',strict:true,use_rag:true,temperature:.18,num_ctx:24576,num_predict:1800},
+  english:{preferred:['mistral-nemo:latest','gemma3:12b-it-q4_K_M'],label:'Conversation anglaise',agent:'English Coach',strict:false,use_rag:false,temperature:.55,num_ctx:12288,num_predict:1200},
+  vision:{preferred:['gemma3:12b-it-q4_K_M'],label:'Analyse visuelle',agent:'Vision AIOS',strict:false,use_rag:false,temperature:.25,num_ctx:12288,num_predict:1200}
+};
+function has(pattern,value){return pattern.test(value)}
+function chooseModel(preferred,available=[]){const names=new Set((available||[]).map(item=>typeof item==='string'?item:item?.name).filter(Boolean));return preferred.find(name=>names.has(name))||preferred.at(-1)}
+export function routeConversation({text,project='personnel',image=false,availableModels=[]}={}){
+  const input=clean(text).toLocaleLowerCase('fr-FR');let mode='conversation',reason='échange libre et naturel';
+  if(image){mode='vision';reason='une image a été fournie explicitement'}
+  else if(project==='anglais'){mode='english';reason='espace Anglais sélectionné'}
+  else if(has(/\b(?:critique|contredis|contradictions?|biais|fragilit[eé]s?|limites?|contre[- ]arguments?|méthodologie|méthodes?|échantillons?|validité)\b/iu,input)){mode='critique';reason='demande critique ou méthodologique'}
+  else if(has(/\b(?:r[eé]dig|r[eé][eé]cri|reformul|chapitres?|paragraphes?|introduction|conclusion|problématique|plan de thèse|transitions?|style académique|manuscrit)\b/iu,input)){mode='writing';reason='demande liée à la rédaction'}
+  else if(has(/\b(?:articles?|rapports?|documents?|ouvrages?|auteurs?|citations?|sources?|bibliograph\w*|doi|pages?|corpus|biblioth[eè]ques?|preuves?|compare|analyse)\b/iu,input)){mode='grounded';reason='la réponse doit être reliée aux documents'}
+  else if(has(/\b(?:explique|comprendre|c'est quoi|qu'est[- ]ce que|notions?|concepts?|hypothèses?|pourquoi|comment fonctionne)\b/iu,input)){mode='explanation';reason='demande pédagogique sans production spécialisée'}
+  const profile=MODEL_PROFILES[mode];return {mode,model:chooseModel(profile.preferred,availableModels),label:profile.label,agent:profile.agent,reason,strict:profile.strict,use_rag:profile.use_rag,temperature:profile.temperature,num_ctx:profile.num_ctx,num_predict:profile.num_predict};
+}
+export const __test={MODEL_PROFILES,chooseModel};

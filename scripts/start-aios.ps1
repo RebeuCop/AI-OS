@@ -6,6 +6,11 @@ $localRoot = Join-Path $env:LOCALAPPDATA 'AIOS\bots'
 $logDirectory = Join-Path $localRoot 'logs'
 New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
 $autoLog = Join-Path $logDirectory 'autostart.log'
+$gameModeFlag = Join-Path $env:LOCALAPPDATA 'AIOS\game-mode.flag'
+if (Test-Path -LiteralPath $gameModeFlag) {
+  "$(Get-Date -Format s) démarrage AIOS ignoré : mode Jeu total actif" | Add-Content -LiteralPath $autoLog -Encoding UTF8
+  exit 0
+}
 try {
   & docker desktop status | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Docker Desktop inactive' }
@@ -20,7 +25,29 @@ for ($i = 0; $i -lt 30; $i++) {
   Start-Sleep -Seconds 2
 }
 if ($LASTEXITCODE -eq 0) {
-  & docker start open-webui aios-edge-tts 2>$null | Out-Null
+  # Services centraux et scientifiques : le Mode Jeu les arrête tous. Ils
+  # doivent donc tous revenir avec AIOS, pas seulement WebUI et la voix.
+  & docker start open-webui aios-edge-tts aios-drive-db aios-drive-redis 2>$null | Out-Null
+  & docker start aios-drive-app aios-drive-cron aios-grobid 2>$null | Out-Null
+  # GROBID (CRF) met jusqu'a ~90s a charger ses modeles apres un demarrage a froid.
+  # Sans cette attente, la file de rapports documentaires commence a traiter des
+  # PDF immediatement et chaque appel echoue silencieusement en UNAVAILABLE - le
+  # document est alors marque comme non verifiable alors que le service etait
+  # simplement encore en train de demarrer. On attend ici sa disponibilite reelle
+  # avant de laisser la suite continuer (sans jamais bloquer tout AIOS si GROBID
+  # reste indisponible : c'est un service facultatif de certification).
+  $grobidReady = $false
+  for ($i = 0; $i -lt 40; $i++) {
+    try {
+      $probe = Invoke-WebRequest -Uri 'http://127.0.0.1:8070/api/isalive' -UseBasicParsing -TimeoutSec 4
+      if ($probe.StatusCode -eq 200 -and $probe.Content.Trim().ToLower() -eq 'true') { $grobidReady = $true; break }
+    }
+    catch {}
+    Start-Sleep -Seconds 3
+  }
+  if (-not $grobidReady) {
+    "$(Get-Date -Format s) ANOMALIE GROBID non pret apres ~120s ; le superviseur (watch-aios.ps1) le relancera automatiquement" | Add-Content -LiteralPath $autoLog -Encoding UTF8
+  }
   $webUiReady = $false
   for ($i = 0; $i -lt 12; $i++) {
     try {
@@ -45,7 +72,7 @@ if ($LASTEXITCODE -eq 0) {
     }
   }
   if (-not $webUiReady) { "$(Get-Date -Format s) ANOMALIE Open WebUI non disponible sur localhost:3000" | Add-Content -LiteralPath $autoLog -Encoding UTF8 }
-  "$(Get-Date -Format s) Docker, Open WebUI et moteur vocal Remy disponibles (Chatterbox reste desactive)" | Add-Content -LiteralPath $autoLog -Encoding UTF8
+  "$(Get-Date -Format s) Docker, Open WebUI, Remy, AIOS Drive et GROBID disponibles (Chatterbox reste desactive)" | Add-Content -LiteralPath $autoLog -Encoding UTF8
 }
 $botHealthPorts = @{ central = 8791; these = 8792; enseignement = 8793; anglais = 8794 }
 $configuredBots = @('central', 'these', 'enseignement')
@@ -58,6 +85,11 @@ $pausePath = 'Z:\AIOS\09_LOGS\supervision-pause.json'
 $pausedServices = @()
 if (Test-Path -LiteralPath $pausePath) {
   try { $pausedServices = @((Get-Content -LiteralPath $pausePath -Raw | ConvertFrom-Json).services) } catch {}
+}
+$telegramVpsMarker = Join-Path $localRoot 'telegram-vps-active.json'
+if (Test-Path -LiteralPath $telegramVpsMarker) {
+  $configuredBots = @()
+  "$(Get-Date -Format s) Telegram servi par le VPS hybride ; polling local désactivé" | Add-Content -LiteralPath $autoLog -Encoding UTF8
 }
 $botServiceIds = @{ central='bot_personnel'; these='bot_these'; enseignement='bot_enseignement'; anglais='bot_anglais' }
 foreach ($bot in $configuredBots) {
@@ -88,6 +120,42 @@ if ($Headless) { $watcherArgs += ' -Headless' }
 # équivalente existe déjà. Il est donc sûr de le solliciter à chaque démarrage.
 Start-Process -FilePath 'powershell.exe' -ArgumentList $watcherArgs -WindowStyle Hidden
 
+# Le worker hybride doit rester indépendant du portail : si le processus Node
+# tombe, il continue de recevoir depuis le VPS une demande de relance limitée.
+$hybridWorker = 'Z:\AIOS\08_CLOUD\VPS_HYBRIDE\windows\run-worker.ps1'
+$hybridLauncher = 'Z:\AIOS\08_CLOUD\VPS_HYBRIDE\windows\launch-worker-hidden.vbs'
+$hybridConfig = Join-Path $env:LOCALAPPDATA 'AIOS\hybrid-worker\worker.clixml'
+if ((Test-Path -LiteralPath $hybridWorker) -and (Test-Path -LiteralPath $hybridConfig)) {
+  $workerRunning = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*VPS_HYBRIDE*run-worker.ps1*' }).Count -gt 0
+  if (-not $workerRunning) {
+    if (Test-Path -LiteralPath $hybridLauncher) {
+      Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList "`"$hybridLauncher`"" -WindowStyle Hidden
+    } else {
+      Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$hybridWorker`" -IntervalSeconds 15" -WindowStyle Hidden
+    }
+    "$(Get-Date -Format s) worker hybride VPS lancé indépendamment du portail" | Add-Content -LiteralPath $autoLog -Encoding UTF8
+  }
+}
+
+# Gardien d'alimentation minimal : il ne dépend ni du portail, ni des modèles,
+# ni de la synchronisation documentaire. Il reste disponible pour recevoir
+# depuis le VPS uniquement un arrêt confirmé ou son annulation.
+$powerGuardian = 'Z:\AIOS\08_CLOUD\VPS_HYBRIDE\windows\run-power-guardian.ps1'
+$guardianLauncher = 'Z:\AIOS\08_CLOUD\VPS_HYBRIDE\windows\launch-power-guardian-hidden.vbs'
+if ((Test-Path -LiteralPath $powerGuardian) -and (Test-Path -LiteralPath $hybridConfig)) {
+  $guardianRunning = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -like '*VPS_HYBRIDE*run-power-guardian.ps1*' }).Count -gt 0
+  if (-not $guardianRunning) {
+    if (Test-Path -LiteralPath $guardianLauncher) {
+      Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList "`"$guardianLauncher`"" -WindowStyle Hidden
+    } else {
+      Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$powerGuardian`" -IntervalSeconds 5" -WindowStyle Hidden
+    }
+    "$(Get-Date -Format s) gardien alimentation VPS lancé indépendamment du portail" | Add-Content -LiteralPath $autoLog -Encoding UTF8
+  }
+}
+
 $voiceConsole = Join-Path $root 'scripts\start-voice-console.ps1'
 $voiceConsoleRunning = $false
 try {
@@ -111,59 +179,10 @@ if (-not $localSttRunning) {
 }
 
 # AIOS_TAILSCALE_DOCTORAL_ROUTES
-$tailscaleExe = 'C:\Program Files\Tailscale\tailscale.exe'
-if (Test-Path -LiteralPath $tailscaleExe) {
-  try {
-    & $tailscaleExe serve --bg --yes --set-path /manuscrit http://127.0.0.1:8787/manuscrit | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /plan-these http://127.0.0.1:8787/plan-these | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /laboratoire-modeles http://127.0.0.1:8787/laboratoire-modeles | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /laboratoire-modeles.js http://127.0.0.1:8787/laboratoire-modeles.js | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /plan-these.css http://127.0.0.1:8787/plan-these.css | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /plan-these.js http://127.0.0.1:8787/plan-these.js | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /atelier-reel http://127.0.0.1:8787/atelier-reel | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale http://127.0.0.1:8787/analyse-doctorale | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale.css http://127.0.0.1:8787/analyse-doctorale.css | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale.js http://127.0.0.1:8787/analyse-doctorale.js | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /test-contournement http://127.0.0.1:8787/test-contournement | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /test-contournement.css http://127.0.0.1:8787/test-contournement.css | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /test-contournement.js http://127.0.0.1:8787/test-contournement.js | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-outline http://127.0.0.1:8787/voice-api/thesis-outline | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-outline/content http://127.0.0.1:8787/voice-api/thesis-outline/content | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /controle http://127.0.0.1:8787/controle | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /aios-design-system.css http://127.0.0.1:8787/aios-design-system.css | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /aios-shell.js http://127.0.0.1:8787/aios-shell.js | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /podcasts http://127.0.0.1:8787/podcasts | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /podcasts.css http://127.0.0.1:8787/podcasts.css | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /podcasts.js http://127.0.0.1:8787/podcasts.js | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /pilotage http://127.0.0.1:8787/pilotage | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /apprentissage http://127.0.0.1:8787/apprentissage | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /liaisons http://127.0.0.1:8787/liaisons | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /affirmations http://127.0.0.1:8787/affirmations | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /validation-scientifique http://127.0.0.1:8787/validation-scientifique | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /validation-scientifique.js http://127.0.0.1:8787/validation-scientifique.js | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /synchronisation http://127.0.0.1:8787/synchronisation | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /synchronisation.js http://127.0.0.1:8787/synchronisation.js | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/mobile-sync http://127.0.0.1:8787/voice-api/mobile-sync | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/mobile-sync/catalog http://127.0.0.1:8787/voice-api/mobile-sync/catalog | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /coherence-doctorale http://127.0.0.1:8787/coherence-doctorale | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /coherence-doctorale.js http://127.0.0.1:8787/coherence-doctorale.js | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-coherence http://127.0.0.1:8787/voice-api/doctoral-coherence | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-long-project http://127.0.0.1:8787/voice-api/doctoral-long-project | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-long-project/run http://127.0.0.1:8787/voice-api/doctoral-long-project/run | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-long-project/document http://127.0.0.1:8787/voice-api/doctoral-long-project/document | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-manuscript-coherence http://127.0.0.1:8787/voice-api/doctoral-manuscript-coherence | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-manuscript-coherence/run http://127.0.0.1:8787/voice-api/doctoral-manuscript-coherence/run | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-manuscript-coherence/document http://127.0.0.1:8787/voice-api/doctoral-manuscript-coherence/document | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/scientific-review-queue http://127.0.0.1:8787/voice-api/scientific-review-queue | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-links http://127.0.0.1:8787/voice-api/thesis-links | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/learning http://127.0.0.1:8787/voice-api/learning | Out-Null
-    & $tailscaleExe serve --bg --yes --set-path /voice-api/manuscript http://127.0.0.1:8787/voice-api/manuscript | Out-Null
-    "$(Get-Date -Format s) Routes Tailscale Manuscrit, Pilotage, Apprentissage et Liaisons actives (tailnet prive)" | Add-Content -LiteralPath $autoLog -Encoding UTF8
-  }
-  catch {
-    "$(Get-Date -Format s) ANOMALIE routes Tailscale doctorales : $($_.Exception.Message)" | Add-Content -LiteralPath $autoLog -Encoding UTF8
-  }
-}
+# La liste complète des routes (y compris Capsules pixel) vit maintenant dans
+# apply-tailscale-routes.ps1, partagée avec watch-aios.ps1 qui la rejoue en
+# réparation automatique si l'accès Tailscale tombe en panne.
+& (Join-Path $root 'scripts\apply-tailscale-routes.ps1') -LogPath $autoLog
 
 # Sécurité GPU : les modèles sont chargés à la demande. Le préchauffage permanent
 # est désactivé après des VIDEO_TDR_FAILURE 0x116 sous charge soutenue.
@@ -173,4 +192,3 @@ if (Test-Path -LiteralPath $tailscaleExe) {
 
 $postRebootCheck = Join-Path $root 'scripts\verify-after-reboot.ps1'
 Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$postRebootCheck`"" -WindowStyle Hidden
-

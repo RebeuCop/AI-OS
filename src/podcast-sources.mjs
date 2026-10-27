@@ -81,6 +81,53 @@ function reportContext(item, reportLoader) {
   } catch { return null; }
 }
 
+function detectedLanguage(item, passages = []) {
+  const sample = passages.map(value => clean(value?.passage, 12000)).join(' ').slice(0, 24000)
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
+  const tokens = sample.match(/[a-z]{2,}/g) || [];
+  const french = new Set(['le','la','les','des','une','un','du','de','dans','pour','avec','qui','que','est','sont','sur','par','aux','cette','ces','leur','entre','mais','comme','plus']);
+  const english = new Set(['the','and','of','to','in','for','with','that','is','are','on','by','this','these','their','between','but','as','more','from','was','were']);
+  const frenchScore = tokens.reduce((score, token) => score + (french.has(token) ? 1 : 0), 0);
+  const englishScore = tokens.reduce((score, token) => score + (english.has(token) ? 1 : 0), 0);
+  if (frenchScore >= 8 && frenchScore > englishScore * 1.25) return 'fr';
+  if (englishScore >= 8 && englishScore > frenchScore * 1.25) return 'en';
+  const declared = clean(item?.language, 20).toLocaleLowerCase('fr');
+  if (/^fr(?:[-_]|$)/.test(declared) || item?.translation_of_library_id) return 'fr';
+  if (/^en(?:[-_]|$)/.test(declared)) return 'en';
+  return 'unknown';
+}
+
+function frenchTranslationFor(item, files = []) {
+  if (!item) return null;
+  return files.find(candidate => !candidate.virtual_reference && (
+    candidate.id === item.translation_library_id ||
+    candidate.translation_of_library_id === item.id ||
+    (item.sha256 && candidate.translation_of_sha256 === item.sha256)
+  )) || null;
+}
+
+function documentLink(libraryId, locator = {}) {
+  if (!libraryId) return '';
+  return `/lecteur-document?id=${encodeURIComponent(libraryId)}${locator?.page ? `&page=${encodeURIComponent(locator.page)}` : ''}`;
+}
+
+function sourceVersionLinks(item, files = [], locator = {}, readingItem = null) {
+  const original = item?.translation_of_library_id
+    ? files.find(candidate => candidate.id === item.translation_of_library_id) || item
+    : item;
+  const translation = readingItem && readingItem.id !== original?.id ? readingItem : frenchTranslationFor(original, files);
+  return {
+    library_id: original?.id || item?.id || '',
+    reading_library_id: translation?.id || original?.id || item?.id || '',
+    document_url: documentLink(original?.id || item?.id, locator),
+    original_document_url: documentLink(original?.id || item?.id, locator),
+    translation_document_url: translation && translation.id !== original?.id ? documentLink(translation.id, locator) : '',
+    translation_available: Boolean(translation && translation.id !== original?.id),
+    translation_used: Boolean(readingItem && translation && readingItem.id === translation.id && translation.id !== original?.id),
+    translation_status: translation && translation.id !== original?.id ? 'MACHINE_TRANSLATION' : ''
+  };
+}
+
 export async function resolvePodcastSources(input, options = {}) {
   const {
     endpoint = 'http://127.0.0.1:11434/api/chat', libraryProvider = listLibrary,
@@ -93,6 +140,44 @@ export async function resolvePodcastSources(input, options = {}) {
     ? input.selected_source_ids.map(id => library.files.find(item => item.id === id)).filter(Boolean)
     : [];
   if (input.source_mode === 'selected' && selectedItems.length !== input.selected_source_ids.length) throw new Error('un ou plusieurs documents sélectionnés sont introuvables');
+  if (input.format === 'lecture_integrale') {
+    if (input.source_mode !== 'selected' || selectedItems.length !== 1) throw new Error('le Pack voiture exige exactement un document sélectionné');
+    const requestedItem = selectedItems[0];
+    if (requestedItem.virtual_reference) throw new Error('le texte intégral local est indispensable pour le Pack voiture');
+    const translation = frenchTranslationFor(requestedItem, library.files);
+    let item = /^en(?:[-_]|$)/i.test(clean(requestedItem.language, 20)) && translation ? translation : requestedItem;
+    let file = fileResolver(item.id).fullPath;
+    let extracted = await extractor(file);
+    let passages = (Array.isArray(extracted.passages) ? extracted.passages : []).filter(value => clean(value?.passage, 20));
+    if (!passages.length) throw new Error('aucun texte exploitable extrait du document sélectionné');
+    if (detectedLanguage(item, passages) === 'en' && item.id === requestedItem.id && translation) {
+      item = translation;
+      file = fileResolver(item.id).fullPath;
+      extracted = await extractor(file);
+      passages = (Array.isArray(extracted.passages) ? extracted.passages : []).filter(value => clean(value?.passage, 20));
+      if (!passages.length) throw new Error('la traduction française associée ne contient aucun texte exploitable');
+    }
+    if (detectedLanguage(item, passages) === 'en') {
+      throw new Error('ce document est en anglais et aucune traduction française exploitable n’est associée ; créez d’abord sa traduction dans la Bibliothèque');
+    }
+    const translationUsed = item.id !== requestedItem.id;
+    const sources = passages.map((passage, index) => ({
+      source_id:`READ-${index + 1}`, ...sourceVersionLinks(requestedItem, library.files, passage.locator || {}, item), document:requestedItem.name, title:requestedItem.name,
+      authors:requestedItem.authors || item.authors || [], year:requestedItem.year || item.year || '', doi:requestedItem.doi || item.doi || '', locator:passage.locator || {},
+      passage:clean(passage.passage, 12000), passage_sha256:clean(passage.passage_sha256, 128),
+      document_sha256:clean(extracted.document_sha256, 128), status:'PARTIAL',
+      source_identity_status:item.source_identity_status || 'UNVERIFIED', provenance:'local_full_text_extraction',
+      linked_concepts:Array.isArray(item.linked_concepts)?item.linked_concepts.slice(0,20):[],
+      linked_hypotheses:Array.isArray(item.linked_hypotheses)?item.linked_hypotheses.slice(0,10):[]
+    }));
+    return {
+      mode:'selected', retrieval_method:'local_full_text_extraction', retrieval_is_evidence:false,
+      full_reading:true, document:{library_id:requestedItem.id,title:requestedItem.name,authors:requestedItem.authors||[],year:requestedItem.year||'',doi:requestedItem.doi||'',reading_library_id:item.id,translation_used:translationUsed},
+      sources, report_contexts:[reportContext(requestedItem, reportLoader)].filter(Boolean),
+      selected_coverage:[{library_id:requestedItem.id,document:requestedItem.name,passage_count:sources.length,full_text:true,translation_used:translationUsed}],
+      warnings:[translationUsed?'Pack voiture : la traduction française associée est utilisée pour la lecture.':'Pack voiture : texte français extrait et synthèse vocale traités localement.','Le statut « écouté » ne vaut ni lecture critique ni validation humaine.']
+    };
+  }
   const sourcePaths = [];
   for (const item of selectedItems) {
     if (item.virtual_reference) continue;
@@ -108,7 +193,7 @@ export async function resolvePodcastSources(input, options = {}) {
     const libraryItem = library.files.find(candidate => candidate.id === libraryId);
     return {
       source_id: `RAG-${index + 1}`, chunk_id: clean(item.chunk_id, 240), document_id: clean(item.document_id, 240),
-      library_id: libraryId, document: path.basename(clean(item.source_path, 1800)),
+      ...sourceVersionLinks(libraryItem || {id:libraryId}, library.files, item.locator || {}), document: path.basename(clean(item.source_path, 1800)),
       title: clean(metadata.title, 500) || path.basename(clean(item.source_path, 1800)),
       authors: Array.isArray(metadata.authors) ? metadata.authors.map(value => clean(value, 300)).slice(0, 20) : [],
       year: clean(metadata.year, 12), doi: clean(metadata.doi, 300), locator: item.locator || {},
@@ -116,8 +201,7 @@ export async function resolvePodcastSources(input, options = {}) {
       document_sha256: clean(item.document_sha256, 128), status: cappedStatus(item.status, Boolean(item.passage)),
       source_identity_status: clean(item.source_identity_status, 40) || 'UNVERIFIED',
       linked_concepts:Array.isArray(libraryItem?.linked_concepts)?libraryItem.linked_concepts.slice(0,20):[],
-      linked_hypotheses:Array.isArray(libraryItem?.linked_hypotheses)?libraryItem.linked_hypotheses.slice(0,10):[],
-      document_url: libraryId ? `/lecteur-document?id=${encodeURIComponent(libraryId)}` : ''
+      linked_hypotheses:Array.isArray(libraryItem?.linked_hypotheses)?libraryItem.linked_hypotheses.slice(0,10):[]
     };
   });
   const representedIds = new Set(sources.map(source => source.library_id).filter(Boolean));
@@ -139,14 +223,13 @@ export async function resolvePodcastSources(input, options = {}) {
         if (passageKeys.has(key)) continue;
         passageKeys.add(key);
         sources.push({
-          source_id:`DOC-${sources.length + 1}`, library_id:item.id, document:item.name, title:item.name,
+          source_id:`DOC-${sources.length + 1}`, ...sourceVersionLinks(item, library.files, passage.locator || {}), document:item.name, title:item.name,
           authors:item.authors || [], year:item.year || '', doi:item.doi || '', locator:passage.locator || {},
           passage:clean(passage.passage, 2400), passage_sha256:clean(passage.passage_sha256, 128),
           document_sha256:clean(extracted.document_sha256, 128), status:'PARTIAL',
           source_identity_status:item.source_identity_status || 'UNVERIFIED', provenance:'local_on_demand_extraction',
           linked_concepts:Array.isArray(item.linked_concepts)?item.linked_concepts.slice(0,20):[],
-          linked_hypotheses:Array.isArray(item.linked_hypotheses)?item.linked_hypotheses.slice(0,10):[],
-          document_url:`/lecteur-document?id=${encodeURIComponent(item.id)}${passage.locator?.page ? `&page=${encodeURIComponent(passage.locator.page)}` : ''}`
+          linked_hypotheses:Array.isArray(item.linked_hypotheses)?item.linked_hypotheses.slice(0,10):[]
         });
         added += 1;
       }
@@ -170,4 +253,4 @@ export async function resolvePodcastSources(input, options = {}) {
   };
 }
 
-export const __test = {selectPassages, capSelectedSources, reportContext};
+export const __test = {selectPassages, capSelectedSources, reportContext, sourceVersionLinks};

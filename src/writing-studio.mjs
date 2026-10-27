@@ -2,11 +2,13 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadAuthorStyleProfile } from './author-style.mjs';
+import { getManuscriptChapter, saveManuscriptChapter } from './manuscript-studio.mjs';
 
 const PROJECTS = new Set(['these', 'enseignement', 'personnel', 'anglais']);
 const MODES = new Set(['proofreading', 'light', 'natural', 'deep', 'academic', 'doctoral_preserve', 'doctoral_rewrite', 'doctoral_critic']);
 const DOCTORAL_MODES = new Set(['doctoral_preserve', 'doctoral_rewrite', 'doctoral_critic']);
 const ARCHIVE_ROOT = 'Z:\\AIOS\\07_MEMOIRE\\WRITING_STUDIO';
+const OPERATIONS_FILE = process.env.AIOS_WRITING_STUDIO_OPERATIONS_FILE || 'Z:\\AIOS\\07_MEMOIRE\\PILOTAGE_DOCTORAL\\writing-studio-operations.json';
 let activeRewrite = false;
 
 const modeRules = {
@@ -82,7 +84,69 @@ function archiveResult(project, input, output) {
   return file;
 }
 
+
+// --- Registre de provenance : trace chaque remplacement de texte du manuscrit par une
+// sortie de l Atelier d ecriture, avec rattachement a l archive de generation (input/output
+// complets), horodatage, modele utilise, et empreinte avant/apres pour annulation sure.
+// Meme discipline que editorial-review.mjs / manuscript-basket.mjs pour les insertions de preuves.
+function digest(value){return crypto.createHash('sha256').update(String(value)).digest('hex')}
+function emptyOperations(){return {version:1,operations:[],updated_at:null}}
+function readOperations(){try{const value=JSON.parse(fs.readFileSync(OPERATIONS_FILE,'utf8').replace(/^\uFEFF/,''));return {version:1,operations:Array.isArray(value.operations)?value.operations:[],updated_at:value.updated_at||null}}catch{return emptyOperations()}}
+function writeOperations(store){fs.mkdirSync(path.dirname(OPERATIONS_FILE),{recursive:true});const value={...store,updated_at:new Date().toISOString()};const temporary=OPERATIONS_FILE+'.tmp-'+process.pid;fs.writeFileSync(temporary,JSON.stringify(value,null,2),'utf8');fs.renameSync(temporary,OPERATIONS_FILE);return value}
+function publicOperation(item){const {snapshot_chapter,...safe}=item;return safe}
+
+export function applyWritingStudioRewrite(input={}){
+  if(input.human_confirmation!==true)throw new Error('confirmation humaine obligatoire avant toute application au manuscrit');
+  const chapterId=String(input.chapter_id||'').trim();if(!chapterId)throw new Error('chapitre manquant');
+  const originalText=String(input.original_text||'');const revisedText=String(input.revised_text||'').trim();
+  if(!originalText.trim())throw new Error('texte original manquant');
+  if(!revisedText)throw new Error('texte révisé manquant');
+  const archiveFile=String(input.archive_file||'').trim();
+  if(!archiveFile)throw new Error('cette révision n a pas été archivée par l Atelier d écriture (archive_file absent) ; régénérez-la avant application');
+  if(!fs.existsSync(archiveFile))throw new Error('archive de génération introuvable : la révision ne peut pas être appliquée sans sa trace de provenance');
+  const chapter=getManuscriptChapter(chapterId);
+  const occurrences=chapter.content.split(originalText).length-1;
+  if(occurrences===0)throw new Error('le texte original ne correspond plus au contenu actuel du chapitre (déjà modifié ailleurs ?) ; rechargez le chapitre avant de réessayer');
+  if(occurrences>1)throw new Error('le texte original apparaît plusieurs fois dans ce chapitre ; précisez un extrait plus long pour lever l ambiguïté');
+  const operationId='writing-studio-operation:'+crypto.randomUUID();
+  const mode=MODES.has(input.mode)?input.mode:'natural';
+  const project=PROJECTS.has(input.project)?input.project:'personnel';
+  const appliedAt=new Date().toISOString();
+  const metadata=`<!-- AIOS-REWRITE operation=${operationId} mode=${mode} project=${project} model=${String(input.model||'inconnu')} archive=${archiveFile} applied_at=${appliedAt} -->`;
+  const block=`${metadata}\n${revisedText}\n<!-- /AIOS-REWRITE -->`;
+  const updatedContent=chapter.content.replace(originalText,block);
+  const versionRoot=process.env.AIOS_WRITING_STUDIO_VERSIONS||'Z:\\AIOS\\99_ARCHIVES\\writing-studio-versions';
+  const snapshotDirectory=path.join(versionRoot,operationId.replaceAll(':','-'));
+  fs.mkdirSync(snapshotDirectory,{recursive:true});
+  const snapshotChapter=path.join(snapshotDirectory,'chapter-before.qmd');
+  fs.writeFileSync(snapshotChapter,chapter.content,'utf8');
+  const saved=saveManuscriptChapter({id:chapterId,content:updatedContent});
+  const operation={id:operationId,status:'APPLIED',chapter_id:chapterId,mode,project,model:String(input.model||'inconnu'),archive_file:archiveFile,original_text_sha256:digest(originalText),revised_text_sha256:digest(revisedText),snapshot_chapter:snapshotChapter,before_chapter_hash:digest(chapter.content),after_chapter_hash:digest(updatedContent),applied_at:appliedAt};
+  const store=readOperations();store.operations.push(operation);writeOperations(store);
+  return {applied:true,operation:publicOperation(operation),chapter:saved.chapter};
+}
+
+export function undoWritingStudioRewrite(input={}){
+  if(input.human_confirmation!==true)throw new Error('confirmation humaine obligatoire');
+  const store=readOperations();
+  const operation=store.operations.find(item=>item.id===String(input.operation_id||'')&&item.status==='APPLIED');
+  if(!operation)throw new Error('application annulable introuvable');
+  const chapter=getManuscriptChapter(operation.chapter_id);
+  if(digest(chapter.content)!==operation.after_chapter_hash)throw new Error('le chapitre a changé depuis cette application ; annulation automatique refusée pour éviter d écraser un travail plus récent');
+  const restored=fs.readFileSync(operation.snapshot_chapter,'utf8');
+  saveManuscriptChapter({id:operation.chapter_id,content:restored});
+  operation.status='ROLLED_BACK';operation.undone_at=new Date().toISOString();
+  writeOperations(store);
+  return {undone:true,operation:publicOperation(operation)};
+}
+
+export function listWritingStudioOperations(chapterId){
+  const store=readOperations();
+  const items=chapterId?store.operations.filter(item=>item.chapter_id===String(chapterId)):store.operations;
+  return items.map(publicOperation);
+}
 export const __test={protectSegments,restoreSegments};
+
 
 export async function rewriteText(input, { endpoint, model, timeoutMs = 240000 } = {}) {
   if (activeRewrite) throw new Error('Une rédaction est déjà en cours. Attendez sa fin avant d en lancer une autre.');

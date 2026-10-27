@@ -21,6 +21,10 @@ try {
   );
   assert.ok(!thesis.fileFor({project: 'these', userId: '42', sessionId: 'session-a'}).includes('42'));
   assert.equal(thesis.latestSession({project: 'these', userId: '42'}), 'session-b');
+  const synced = thesis.syncMessages({project:'these', userId:'owner', sessionId:'web-session', messages:[{role:'user',content:'Depuis le PC'},{role:'assistant',content:'Réponse commune'}]});
+  assert.equal(synced.imported_turns, 1);
+  assert.equal(thesis.syncMessages({project:'these', userId:'owner', sessionId:'web-session', messages:[{role:'user',content:'Doublon'},{role:'assistant',content:'Ignoré'}]}).imported, false);
+  assert.equal(thesis.recentMessages({project:'these', userId:'owner', sessionId:'web-session'}).at(-1).content, 'Réponse commune');
   const stats = thesis.sessionStats({project: 'these', userId: '42', sessionId: 'session-b'});
   assert.equal(stats.exists, true);
   assert.equal(stats.turns, 1);

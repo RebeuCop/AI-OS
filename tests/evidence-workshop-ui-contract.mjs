@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const html=fs.readFileSync(new URL('../voice-console/atelier-preuves.html',import.meta.url),'utf8');
+assert.match(html,/data-focus="essential"/);
+assert.match(html,/data-focus="H1"/);
+assert.match(html,/data-focus="H4"/);
+assert.match(html,/source traçable/);
+assert.match(html,/Passage → concept → hypothèse/);
+assert.match(html,/contre-preuve potentielle/);
+assert.match(html,/lecteur-document\?report=/);
+assert.match(html,/human_confirmation:\s*true/);
+assert.match(html,/documentFilter/);
+assert.match(html,/Passage que je viens de lire/);
+assert.match(html,/% de correspondance/);
+assert.match(html,/Méthodologie et problématique/);
+assert.match(html,/value="methodology"/);
+assert.match(html,/value="problematic"/);
+assert.match(html,/import-cloud-reading/);
+assert.doesNotMatch(html,/automatic_acceptance\s*:\s*true/);
+console.log('evidence-workshop-ui-contract: ok');

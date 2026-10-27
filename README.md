@@ -53,6 +53,17 @@ Creer les deux nouveaux bots dans BotFather, sans accent dans leur identifiant, 
 
 Chaque bot utilise un fichier de configuration et un appairage distincts dans `%LOCALAPPDATA%\AIOS\bots`, hors des donnees de recherche.
 
+## Extraction bibliographique locale avec GROBID
+
+AIOS utilise GROBID `0.9.1-crf` pour extraire localement les métadonnées et les références bibliographiques des PDF. Le service écoute uniquement sur `127.0.0.1:8070`, n'utilise pas le GPU et la consolidation réseau Crossref est désactivée afin de ne pas transmettre le contenu de la bibliothèque.
+
+```powershell
+& "Z:\AIOS\06_ASSISTANTS\07_TOOLS\aios_gateway\scripts\start-grobid.ps1"
+& "Z:\AIOS\06_ASSISTANTS\07_TOOLS\aios_gateway\scripts\stop-grobid.ps1"
+```
+
+Les nouveaux rapports documentaires sollicitent automatiquement GROBID. Les rapports PDF plus anciens sont enrichis progressivement en arrière-plan, un document à la fois, seulement lorsqu'aucun autre travail lourd n'est actif. Un statut `EMPTY` signifie que GROBID n'a trouvé aucune bibliographie structurée ; ce n'est ni une validation scientifique ni une erreur d'AIOS.
+
 ## AIOS Live et notes vocales Telegram
 
 AIOS Live est accessible localement sur `http://127.0.0.1:8787/live` et depuis les appareils du tailnet sur `https://rebeucop-pc.taila12652.ts.net/aios-live`.

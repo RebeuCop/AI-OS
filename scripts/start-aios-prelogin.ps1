@@ -1,10 +1,15 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $logDirectory = Join-Path $env:LOCALAPPDATA 'AIOS\bots\logs'
 New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
 $log = Join-Path $logDirectory 'prelogin-startup.log'
+$gameModeFlag = Join-Path $env:LOCALAPPDATA 'AIOS\game-mode.flag'
 
 "$(Get-Date -Format o) demarrage AIOS avant connexion demande" | Add-Content -LiteralPath $log -Encoding UTF8
+if (Test-Path -LiteralPath $gameModeFlag) {
+  "$(Get-Date -Format o) démarrage annulé : mode Jeu total actif" | Add-Content -LiteralPath $log -Encoding UTF8
+  exit 0
+}
 try {
   # Le superviseur peut survivre a l'arret de la tache planifiee et conserver
   # son mutex global. Comme cette tache est elevee, elle remplace explicitement
@@ -20,6 +25,15 @@ try {
   # Remplacer le portail et les bots système qui portent les mises à jour
   # d’administration, sans interrompre les cerveaux École et Anglais.
   $servicePorts = @(8787, 8791, 8792)
+  $telegramVpsMarker = Join-Path (Join-Path $env:LOCALAPPDATA 'AIOS\bots') 'telegram-vps-active.json'
+  if (Test-Path -LiteralPath $telegramVpsMarker) {
+    try {
+      if ((Get-Content -LiteralPath $telegramVpsMarker -Raw | ConvertFrom-Json).active) {
+        $servicePorts = @(8787, 8791, 8792, 8793, 8794)
+      }
+    }
+    catch {}
+  }
   $pausePath = 'Z:\AIOS\09_LOGS\supervision-pause.json'
   if (Test-Path -LiteralPath $pausePath) {
     try {
@@ -45,18 +59,68 @@ try {
   # est retirée. Ne jamais modifier les délais TDR du registre pour masquer le défaut.
   $nvidiaSmi = Join-Path $env:WINDIR 'System32\nvidia-smi.exe'
   if (-not (Test-Path -LiteralPath $nvidiaSmi)) { $nvidiaSmi = 'nvidia-smi.exe' }
+  $resourceStateFile = Join-Path $env:LOCALAPPDATA 'AIOS\resource-governor.json'
+  $bootProfile = 'HYBRID'
+  if (Test-Path -LiteralPath $resourceStateFile) {
+    try {
+      $candidateProfile = [string](Get-Content -LiteralPath $resourceStateFile -Raw | ConvertFrom-Json).profile
+      if ($candidateProfile -in @('PERFORMANCE','HYBRID','ECO')) { $bootProfile = $candidateProfile }
+    } catch {}
+  }
+  $gpuPowerLimit = if ($bootProfile -eq 'PERFORMANCE') { 330 } elseif ($bootProfile -eq 'ECO') { 220 } else { 285 }
   try {
-    & $nvidiaSmi -pl 300 2>&1 | Add-Content -LiteralPath $log -Encoding UTF8
-    "$(Get-Date -Format o) plafond GPU AIOS : 300 W" | Add-Content -LiteralPath $log -Encoding UTF8
+    & $nvidiaSmi -pl $gpuPowerLimit 2>&1 | Add-Content -LiteralPath $log -Encoding UTF8
+    "$(Get-Date -Format o) profil $bootProfile ; plafond GPU AIOS : $gpuPowerLimit W" | Add-Content -LiteralPath $log -Encoding UTF8
   }
   catch {
     "$(Get-Date -Format o) ANOMALY plafond GPU non applique : $($_.Exception.Message)" | Add-Content -LiteralPath $log -Encoding UTF8
+  }
+  # Remplacer l'instance Ollama demarree trop tot au boot, qui peut rester
+  # en repli CPU si le pilote CUDA n'etait pas encore pret.
+  $env:OLLAMA_LLM_LIBRARY = 'cuda_v13'
+  $env:CUDA_VISIBLE_DEVICES = '0'
+  $env:OLLAMA_MAX_LOADED_MODELS = '1'
+  $env:OLLAMA_NUM_PARALLEL = '1'
+  $env:OLLAMA_KEEP_ALIVE = '2m'
+  $portableOllama = 'Z:\AIOS\06_ASSISTANTS\07_TOOLS\runtime\ollama-0.40.7\app\ollama.exe'
+  $ollamaExe = if (Test-Path -LiteralPath $portableOllama) { $portableOllama } else { Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe' }
+  $ollamaPort = if ($ollamaExe -eq $portableOllama) { 11435 } else { 11434 }
+  $env:OLLAMA_HOST = "127.0.0.1:$ollamaPort"
+  $env:AIOS_OLLAMA_CHAT = "http://127.0.0.1:$ollamaPort/api/chat"
+  $env:AIOS_OLLAMA_BASE = "http://127.0.0.1:$ollamaPort"
+  if (Test-Path -LiteralPath $ollamaExe) {
+    $ollamaListener = Get-NetTCPConnection -LocalPort $ollamaPort -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($ollamaListener) {
+      Stop-Process -Id $ollamaListener.OwningProcess -Force -ErrorAction SilentlyContinue
+      Start-Sleep -Seconds 3
+    }
+    Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden | Out-Null
+    for ($i = 0; $i -lt 30; $i++) {
+      Start-Sleep -Seconds 2
+      try { Invoke-RestMethod -Uri "http://127.0.0.1:$ollamaPort/api/tags" -TimeoutSec 2 | Out-Null; break } catch {}
+    }
+    "$(Get-Date -Format o) Ollama relance avec backend CUDA demande sur port $ollamaPort" | Add-Content -LiteralPath $log -Encoding UTF8
   }
   & (Join-Path $root 'scripts\start-aios.ps1') -Headless
   "$(Get-Date -Format o) noyau preconnexion lance ; maintien de la tache active" | Add-Content -LiteralPath $log -Encoding UTF8
   # Conserver la session de traitement ouverte. Sinon Windows peut fermer les
   # processus enfants des bots lorsque l'action planifiee se termine.
-  while ($true) { Start-Sleep -Seconds 60 }
+  while ($true) {
+    Start-Sleep -Seconds 60
+    if (Test-Path -LiteralPath $gameModeFlag) {
+      "$(Get-Date -Format o) arrêt du noyau préconnexion : mode Jeu total demandé" | Add-Content -LiteralPath $log -Encoding UTF8
+      exit 0
+    }
+    # Le superviseur est un processus enfant indépendant. S'il tombe seul,
+    # le noyau préconnexion le recrée sans attendre un redémarrage du PC.
+    $watcherRunning = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+      Where-Object { $_.CommandLine -like '*watch-aios.ps1*' }).Count -gt 0
+    if (-not $watcherRunning) {
+      $watcher = Join-Path $root 'scripts\watch-aios.ps1'
+      Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$watcher`" -Headless" -WindowStyle Hidden | Out-Null
+      "$(Get-Date -Format o) superviseur AIOS recréé automatiquement" | Add-Content -LiteralPath $log -Encoding UTF8
+    }
+  }
 }
 catch {
   "$(Get-Date -Format o) ANOMALY $($_.Exception.Message)" | Add-Content -LiteralPath $log -Encoding UTF8

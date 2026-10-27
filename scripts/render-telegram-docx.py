@@ -14,6 +14,7 @@ from docx.shared import Cm, Inches, Pt, RGBColor
 
 
 NAVY = RGBColor(11, 37, 69)
+BLACK = RGBColor(0, 0, 0)
 BLUE = RGBColor(46, 116, 181)
 DARK_BLUE = RGBColor(31, 77, 120)
 MUTED = RGBColor(92, 104, 116)
@@ -111,9 +112,9 @@ def configure_styles(doc):
     normal.paragraph_format.line_spacing = 1.25
 
     for name, size, color, before, after in (
-        ("Heading 1", 16, BLUE, 18, 10),
-        ("Heading 2", 13, BLUE, 14, 7),
-        ("Heading 3", 12, DARK_BLUE, 10, 5),
+        ("Heading 1", 16, BLACK, 18, 10),
+        ("Heading 2", 13, BLACK, 14, 7),
+        ("Heading 3", 12, BLACK, 10, 5),
     ):
         style = doc.styles[name]
         style.font.name = BODY_FONT
@@ -125,6 +126,16 @@ def configure_styles(doc):
         style.paragraph_format.space_before = Pt(before)
         style.paragraph_format.space_after = Pt(after)
         style.paragraph_format.keep_with_next = True
+
+    title = doc.styles["Title"]
+    title.font.name = BODY_FONT
+    title._element.rPr.rFonts.set(qn("w:ascii"), BODY_FONT)
+    title._element.rPr.rFonts.set(qn("w:hAnsi"), BODY_FONT)
+    title.font.size = Pt(24)
+    title.font.color.rgb = BLACK
+    title.font.bold = True
+    title.paragraph_format.space_before = Pt(0)
+    title.paragraph_format.space_after = Pt(6)
 
     for name in ("List Bullet", "List Number"):
         style = doc.styles[name]
@@ -142,7 +153,7 @@ def add_header_footer(section, project, generated_at):
     p = header.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     p.paragraph_format.space_after = Pt(0)
-    set_run_font(p.add_run(f"AIOS · {project.upper()}"), size=8.5, color=MUTED, bold=True)
+    set_run_font(p.add_run(f"AIOS · {project.upper()}"), size=8.5, color=BLACK, bold=True)
 
     footer = section.footer
     footer.is_linked_to_previous = False
@@ -159,10 +170,21 @@ def add_title_block(doc, title, project, generated_at):
     kicker.paragraph_format.space_after = Pt(3)
     set_run_font(kicker.add_run(f"AIOS · {project.upper()}"), size=9, color=BLUE, bold=True)
 
-    title_p = doc.add_paragraph()
+    title_p = doc.add_paragraph(style="Title")
+    p_pr = title_p._p.get_or_add_pPr()
+    borders = p_pr.find(qn("w:pBdr"))
+    if borders is None:
+        borders = OxmlElement("w:pBdr")
+        p_pr.append(borders)
+    for edge in ("top", "left", "bottom", "right", "between", "bar"):
+        node = borders.find(qn(f"w:{edge}"))
+        if node is None:
+            node = OxmlElement(f"w:{edge}")
+            borders.append(node)
+        node.set(qn("w:val"), "nil")
     title_p.paragraph_format.space_before = Pt(0)
     title_p.paragraph_format.space_after = Pt(6)
-    set_run_font(title_p.add_run(title), size=24, color=NAVY, bold=True)
+    set_run_font(title_p.add_run(title), size=24, color=BLACK, bold=True)
 
     meta = doc.add_paragraph()
     meta.paragraph_format.space_before = Pt(0)
@@ -269,7 +291,7 @@ def build_doc(payload):
             flush_paragraph()
             level = min(len(heading.group(1)) - 1, 3)
             p = doc.add_paragraph(style=f"Heading {level}")
-            add_inline_runs(p, heading.group(2).strip(), size={1: 16, 2: 13, 3: 12}[level], color={1: BLUE, 2: BLUE, 3: DARK_BLUE}[level])
+            add_inline_runs(p, heading.group(2).strip(), size={1: 16, 2: 13, 3: 12}[level], color=BLACK)
         elif re.match(r"^[-*]\s+", line):
             flush_paragraph()
             p = doc.add_paragraph(style="List Bullet")

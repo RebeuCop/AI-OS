@@ -98,6 +98,29 @@ export async function retrievePassages(query, options = {}) {
   return {operation: 'retrieve', method, status: 'UNVERIFIED', retrieval_is_evidence: false, results, warnings: ['Identité de source et soutien d’une affirmation sont deux contrôles distincts.', 'Pertinence seulement ; vérification documentaire obligatoire.']};
 }
 
+export function listPassagesForSource(sourcePath, options = {}) {
+  const configured = options.indexPaths || (options.indexPath ? [options.indexPath] : String(process.env.AIOS_RAG_INDEXES || process.env.AIOS_RAG_INDEX || '').split(';').filter(Boolean));
+  const indexPaths = configured.length ? configured : DEFAULT_INDEXES;
+  const expected = String(sourcePath || '').replace(/\\/g, '/').toLowerCase();
+  if (!expected) return [];
+  return loadIndexes(indexPaths)
+    .filter(record => String(record.source_path || '').replace(/\\/g, '/').toLowerCase() === expected)
+    .map(record => ({
+      chunk_id: record.chunk_id,
+      document_id: record.document_id,
+      source_path: record.source_path,
+      document_sha256: record.document_sha256,
+      document_role: record.document_role || 'source',
+      source_identity_status: record.source_identity_status || 'UNVERIFIED',
+      bibliographic_metadata: record.bibliographic_metadata || {},
+      locator: record.locator || {},
+      passage: String(record.passage || '').trim(),
+      passage_sha256: record.passage_sha256
+    }))
+    .filter(record => record.passage)
+    .sort((left, right) => Number(left.locator?.page || 0) - Number(right.locator?.page || 0) || String(left.chunk_id || '').localeCompare(String(right.chunk_id || '')));
+}
+
 export function ragContext(retrieval) {
   if (!retrieval?.results?.length) return '\nAucun passage local retrouvé.';
   const passages = retrieval.results.map((item, index) => {

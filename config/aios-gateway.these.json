@@ -26,7 +26,15 @@
     "analysis_model": "qwen3.5:9b-q8_0",
     "coding_model": "qwen3.5:9b-q8_0",
     "allow_uncensored": false,
-    "model_by_class": {"fast": "qwen3.5:9b-q4_K_M", "general": "gemma3:12b-it-q4_K_M", "reasoning": "gemma3:12b-it-q8_0"},
-    "endpoint": "http://127.0.0.1:11434/api/chat"
+    "model_by_class": {
+      "fast": "qwen3.5:9b-q4_K_M",
+      "general": "gemma3:12b-it-q4_K_M",
+      "reasoning": "gemma3:12b-it-q8_0"
+    },
+    "endpoint": "http://127.0.0.1:11434/api/chat",
+    "doctoral_expert_model": "nemotron-3.5-lightning:30b-a3b-q4_K_M",
+    "doctoral_expert_enabled": true,
+    "doctoral_expert_context": 16384,
+    "doctoral_expert_gpu_layers": 28
   }
 }

@@ -1,5 +1,5 @@
 ﻿param(
-  [int]$IntervalSeconds = 45,
+  [int]$IntervalSeconds = 30,
   [int]$InitialDelaySeconds = 10,
   [switch]$Headless
 )
@@ -11,6 +11,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $starter = Join-Path $root 'scripts\start-instance.ps1'
 $voiceConsole = Join-Path $root 'scripts\start-voice-console.ps1'
 $localStt = Join-Path $root 'scripts\start-local-stt.ps1'
+$ollamaBase = if ($env:AIOS_OLLAMA_BASE) { $env:AIOS_OLLAMA_BASE.TrimEnd('/') } else { 'http://127.0.0.1:11434' }
 $supervisorRoot = Join-Path $env:LOCALAPPDATA 'AIOS\supervisor'
 $statePath = Join-Path $supervisorRoot 'state.json'
 $historyPath = Join-Path $supervisorRoot 'history.json'
@@ -82,6 +83,21 @@ function Test-HttpReachable([string]$Url) {
   }
 }
 
+function Test-ServiceReachable($Spec) {
+  $urls = @($Spec.url) + @($Spec.urls)
+  foreach ($candidate in @($urls | Where-Object { $_ })) {
+    if (-not (Test-HttpReachable ([string]$candidate))) { return $false }
+    if ([string]$candidate -match '/studio(?:\?|$)|/diaporama(?:\?|$)|/capsules-pixel(?:\?|$)') {
+      try {
+        $routeResponse = Invoke-WebRequest -Uri ([string]$candidate) -UseBasicParsing -TimeoutSec 5
+        $expectedMarker = if ([string]$candidate -match '/studio(?:\?|$)') { 'Studio doctoral' } elseif ([string]$candidate -match '/diaporama(?:\?|$)') { 'Diaporamas · AIOS' } else { 'Studio doctoral' }
+        if ([string]$routeResponse.Content -notlike "*$expectedMarker*") { return $false }
+      } catch { return $false }
+    }
+  }
+  return $true
+}
+
 function Stop-AiosNodeListener([int]$Port) {
   $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
   if (-not $listener) { return }
@@ -101,6 +117,28 @@ function Stop-AiosNodeListener([int]$Port) {
 # Relu a chaque tour de boucle : activer ou lever la pause ne demande pas de
 # redemarrer le superviseur.
 $pausePath = 'Z:\AIOS\09_LOGS\supervision-pause.json'
+$telegramVpsMarker = Join-Path (Join-Path $env:LOCALAPPDATA 'AIOS\bots') 'telegram-vps-active.json'
+$recoveryRequestPath = 'Z:\AIOS\09_LOGS\supervisor-recovery-request.json'
+$podcastBusyPath = Join-Path $supervisorRoot 'podcast-worker-active.json'
+
+function Test-PodcastWorkerActive {
+  if (-not (Test-Path -LiteralPath $podcastBusyPath)) { return $false }
+  try {
+    $busy = Get-Content -LiteralPath $podcastBusyPath -Raw | ConvertFrom-Json
+    if ([datetime]::Parse([string]$busy.expires_at).ToUniversalTime() -le (Get-Date).ToUniversalTime()) { return $false }
+    $listener = Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $listener) { return $false }
+    $process = Get-Process -Id $listener.OwningProcess -ErrorAction SilentlyContinue
+    return [bool]($process -and $process.ProcessName -eq 'node')
+  }
+  catch { return $false }
+}
+
+function Test-TelegramVpsActive {
+  if (-not (Test-Path -LiteralPath $telegramVpsMarker)) { return $false }
+  try { return [bool]((Get-Content -LiteralPath $telegramVpsMarker -Raw | ConvertFrom-Json).active) }
+  catch { return $false }
+}
 
 function Get-PausedServices {
   if (-not (Test-Path -LiteralPath $pausePath)) { return @() }
@@ -119,10 +157,22 @@ function Repair-Service([string]$ServiceId) {
       Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$voiceConsole`"" -WindowStyle Hidden | Out-Null
       return $true
     }
+    'tailscale' {
+      # Rejoue l'enregistrement de toutes les routes Tailscale Serve (idempotent,
+      # sans danger à répéter). Corrige aussi bien un démon Tailscale qui a perdu
+      # sa config qu'une route oubliée lors d'un ajout de fonctionnalité (c'est
+      # exactement ce qui s'était produit pour /capsules-pixel).
+      $applyRoutes = Join-Path $root 'scripts\apply-tailscale-routes.ps1'
+      if (-not (Test-Path -LiteralPath $applyRoutes)) { throw 'apply-tailscale-routes.ps1 introuvable.' }
+      & $applyRoutes
+      return $true
+    }
     'ollama' {
       $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
       if (-not (Test-Path -LiteralPath $ollamaExe)) { throw 'Exécutable Ollama local absent.' }
-      $env:OLLAMA_MAX_LOADED_MODELS = '1'
+      $env:OLLAMA_LLM_LIBRARY = 'cuda_v13'
+  $env:CUDA_VISIBLE_DEVICES = '0'
+  $env:OLLAMA_MAX_LOADED_MODELS = '1'
   $env:OLLAMA_NUM_PARALLEL = '1'
   $env:OLLAMA_KEEP_ALIVE = '2m'
   Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden | Out-Null
@@ -138,6 +188,20 @@ function Repair-Service([string]$ServiceId) {
       if ($LASTEXITCODE -ne 0) { throw 'Redémarrage du conteneur vocal refusé.' }
       return $true
     }
+    'grobid' {
+      # Redemarre le conteneur GROBID si Docker le voit encore (crash, manque
+      # de memoire) ; le recree a partir de compose.yaml s'il a disparu
+      # (suppression manuelle, image mise a jour). Idempotent et sans danger
+      # a repeter : c'est le meme pattern que la reparation Tailscale.
+      & docker restart aios-grobid 2>$null | Out-Null
+      if ($LASTEXITCODE -ne 0) {
+        $composeFile = Join-Path $root 'docker\grobid\compose.yaml'
+        if (-not (Test-Path -LiteralPath $composeFile)) { throw 'Configuration GROBID introuvable.' }
+        & docker compose -f $composeFile up -d 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Redémarrage du conteneur GROBID refusé.' }
+      }
+      return $true
+    }
     'stt' {
       Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$localStt`"" -WindowStyle Hidden | Out-Null
       return $true
@@ -151,6 +215,32 @@ function Repair-Service([string]$ServiceId) {
   Stop-AiosNodeListener $port
   Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$starter`" -Bot $bot" -WindowStyle Hidden | Out-Null
   return $true
+}
+
+function Invoke-WhitelistedRecoveryRequest {
+  if (-not (Test-Path -LiteralPath $recoveryRequestPath)) { return }
+  try {
+    $request = Get-Content -LiteralPath $recoveryRequestPath -Raw | ConvertFrom-Json
+    Remove-Item -LiteralPath $recoveryRequestPath -Force -ErrorAction SilentlyContinue
+    if ([string]$request.action -ne 'restart_core') { throw 'Action de récupération distante non autorisée.' }
+    $requestedAt = [datetime]::Parse([string]$request.requested_at).ToUniversalTime()
+    if (((Get-Date).ToUniversalTime() - $requestedAt).TotalMinutes -gt 10) { throw 'Demande de récupération expirée.' }
+    Add-History 'REMOTE_RECOVERY_REQUESTED' 'supervisor' 'Superviseur AIOS' 'Relance limitée demandée depuis le VPS privé.'
+    foreach ($serviceId in @('portal','tts','open_webui')) {
+      try {
+        if (Repair-Service $serviceId) { Add-History 'REPAIR_ATTEMPT' $serviceId $serviceId 'Relance distante limitée exécutée par le superviseur.' 1 }
+      }
+      catch { Add-History 'REPAIR_FAILED' $serviceId $serviceId 'Échec de la relance distante limitée.' 1 }
+    }
+    if (-not (Test-HttpReachable "$ollamaBase/api/tags")) {
+      try { if (Repair-Service 'ollama') { Add-History 'REPAIR_ATTEMPT' 'ollama' 'Ollama' 'Relance distante car le moteur ne répondait plus.' 1 } }
+      catch { Add-History 'REPAIR_FAILED' 'ollama' 'Ollama' 'Échec de la relance distante limitée.' 1 }
+    }
+  }
+  catch {
+    Remove-Item -LiteralPath $recoveryRequestPath -Force -ErrorAction SilentlyContinue
+    Add-History 'REMOTE_RECOVERY_REJECTED' 'supervisor' 'Superviseur AIOS' 'Demande distante refusée ou invalide.'
+  }
 }
 
 function Recent-RepairAttempts([string]$ServiceId) {
@@ -210,10 +300,26 @@ function Dispatch-Alerts {
 
 $specs = @(
   [pscustomobject]@{id='portal';label='Portail AIOS';url='http://127.0.0.1:8787/';required=$true;expected=$true;auto_repair=$true},
-  [pscustomobject]@{id='ollama';label='Ollama';url='http://127.0.0.1:11434/api/tags';required=$true;expected=$true;auto_repair=$true},
+  [pscustomobject]@{id='ollama';label='Ollama';url="$ollamaBase/api/tags";required=$true;expected=$true;auto_repair=$true},
   [pscustomobject]@{id='open_webui';label='Open WebUI';url='http://127.0.0.1:3000/health';required=$true;expected=$true;auto_repair=$true},
-  [pscustomobject]@{id='tailscale';label='Accès Tailscale';url='https://rebeucop-pc.taila12652.ts.net/univers';required=$true;expected=$true;auto_repair=$false},
-  [pscustomobject]@{id='tts';label='Synthèse vocale';url='http://127.0.0.1:5050/health';required=$false;expected=$true;auto_repair=$true},
+  # /aios-design-system.css est servi par toutes les pages et déjà monté dans
+  # apply-tailscale-routes.ps1 : un canari fiable pour « le tailnet proxie bien
+  # vers le portail ». L'ancienne URL (/univers) ne correspondait à aucune route
+  # ni aucun mount Tailscale enregistré : ce contrôle échouait structurellement.
+  [pscustomobject]@{
+    id='tailscale';label='Accès Tailscale';url='https://rebeucop-pc.taila12652.ts.net/aios-design-system.css';
+    urls=@(
+      'https://rebeucop-pc.taila12652.ts.net/univers',
+      'https://rebeucop-pc.taila12652.ts.net/bureau-doctoral',
+      'https://rebeucop-pc.taila12652.ts.net/podcasts',
+      'https://rebeucop-pc.taila12652.ts.net/capsules-pixel',
+      'https://rebeucop-pc.taila12652.ts.net/studio',
+      'https://rebeucop-pc.taila12652.ts.net/diaporama'
+    );
+    required=$true;expected=$true;auto_repair=$true
+  },
+  [pscustomobject]@{id='tts';label='Synthèse vocale';url='http://127.0.0.1:5050/v1/models';required=$false;expected=$true;auto_repair=$true},
+  [pscustomobject]@{id='grobid';label='GROBID (certification bibliographique)';url='http://127.0.0.1:8070/api/isalive';required=$false;expected=$true;auto_repair=$true},
   [pscustomobject]@{id='stt';label='Transcription locale';url='http://127.0.0.1:8788/health';required=$true;expected=$true;auto_repair=$true},
   [pscustomobject]@{id='bot_personnel';label='Bot Personnel';url='http://127.0.0.1:8791/health';required=$false;expected=$true;auto_repair=$true},
   [pscustomobject]@{id='bot_these';label='Bot Doctorat';url='http://127.0.0.1:8792/health';required=$true;expected=$true;auto_repair=$true},
@@ -229,17 +335,53 @@ Write-JsonAtomic $statePath ([ordered]@{
   last_check_at = $null
   interval_seconds = $IntervalSeconds
   services = @()
-  policy = [ordered]@{failure_threshold=$failureThreshold;cooldown_seconds=$cooldownSeconds;attempt_window_minutes=$attemptWindowMinutes;max_attempts=$maxAttempts;whitelisted_actions_only=$true;remote_actions=$false;research_data_access=$false}
+  policy = [ordered]@{failure_threshold=$failureThreshold;cooldown_seconds=$cooldownSeconds;attempt_window_minutes=$attemptWindowMinutes;max_attempts=$maxAttempts;whitelisted_actions_only=$true;remote_actions='WHITELISTED_RECOVERY_ONLY';research_data_access=$false}
 })
 
 try {
   if ($InitialDelaySeconds -gt 0) { Start-Sleep -Seconds $InitialDelaySeconds }
   while ($true) {
+    Invoke-WhitelistedRecoveryRequest
     $pausedIds = Get-PausedServices
     $serviceStates = @()
     foreach ($spec in $specs) {
-      $online = Test-HttpReachable $spec.url
+      $remoteTelegram = ((Test-TelegramVpsActive) -and $spec.id -like 'bot_*')
+      if ($remoteTelegram) {
+        $failures[$spec.id] = 0
+        $previous[$spec.id] = 'REMOTE_VPS'
+        $serviceStates += [pscustomobject]@{
+          id = $spec.id
+          label = $spec.label
+          status = 'REMOTE_VPS'
+          required = $false
+          expected = $false
+          auto_repair = $false
+          consecutive_failures = 0
+          repair_attempts_30m = 0
+          checked_at = (Get-Date).ToUniversalTime().ToString('o')
+        }
+        continue
+      }
+      $online = Test-ServiceReachable $spec
       $status = if ($online) { 'ONLINE' } else { 'OFFLINE' }
+      $podcastBusy = (-not $online) -and ($spec.id -in @('portal','tailscale')) -and (Test-PodcastWorkerActive)
+      if ($podcastBusy) {
+        $failures[$spec.id] = 0
+        $status = 'BUSY'
+        $previous[$spec.id] = $status
+        $serviceStates += [pscustomobject]@{
+          id = $spec.id
+          label = $spec.label
+          status = $status
+          required = $spec.required
+          expected = $spec.expected
+          auto_repair = $false
+          consecutive_failures = 0
+          repair_attempts_30m = @(Recent-RepairAttempts $spec.id).Count
+          checked_at = (Get-Date).ToUniversalTime().ToString('o')
+        }
+        continue
+      }
       if ($online) {
         if ($previous[$spec.id] -and $previous[$spec.id] -ne 'ONLINE') {
           Add-History 'RECOVERED' $spec.id $spec.label 'Le service répond à nouveau.'
@@ -297,7 +439,7 @@ try {
       last_check_at = (Get-Date).ToUniversalTime().ToString('o')
       interval_seconds = $IntervalSeconds
       services = $serviceStates
-      policy = [ordered]@{failure_threshold=$failureThreshold;cooldown_seconds=$cooldownSeconds;attempt_window_minutes=$attemptWindowMinutes;max_attempts=$maxAttempts;whitelisted_actions_only=$true;remote_actions=$false;research_data_access=$false}
+      policy = [ordered]@{failure_threshold=$failureThreshold;cooldown_seconds=$cooldownSeconds;attempt_window_minutes=$attemptWindowMinutes;max_attempts=$maxAttempts;whitelisted_actions_only=$true;remote_actions='WHITELISTED_RECOVERY_ONLY';research_data_access=$false}
     })
     Dispatch-Alerts
     Start-Sleep -Seconds $IntervalSeconds

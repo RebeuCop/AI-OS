@@ -17,4 +17,10 @@ assert.ok(hypothesis.skills.includes('research_question_coach'));
 const ordinaryDiscussion = resolveAgentContext('these', 'Discutons de mon terrain doctoral', 'discussion');
 assert.equal(ordinaryDiscussion.id, 'directeur_de_these');
 
+const companion = resolveAgentContext('these', 'Je doute un peu, parlons simplement de ce que je fais', 'companion');
+assert.equal(companion.id, 'compagnon_doctoral');
+assert.equal(companion.role, 'conversation');
+assert.equal(companion.skills.length, 0);
+assert.match(companion.instruction, /naturellement/i);
+
 console.log('doctoral-learning-routing-contract: ok');

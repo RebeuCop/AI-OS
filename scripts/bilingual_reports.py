@@ -7,8 +7,9 @@ import re
 import urllib.request
 from pathlib import Path
 
-DEFAULT_MODEL = os.getenv("AIOS_REPORT_TRANSLATION_MODEL", os.getenv("AIOS_REPORT_MODEL", "gemma3:12b-it-q4_K_M"))
+DEFAULT_MODEL = os.getenv("AIOS_REPORT_TRANSLATION_MODEL", os.getenv("AIOS_REPORT_MODEL", "gemma3:12b-it-q8_0"))
 DEFAULT_OLLAMA = os.getenv("AIOS_OLLAMA_CHAT", "http://127.0.0.1:11434/api/chat")
+DEFAULT_NUM_GPU = int(os.getenv("AIOS_REPORT_NUM_GPU", "-1"))
 
 
 def _items(value, limit=10):
@@ -63,7 +64,7 @@ def _call_model(content, model=DEFAULT_MODEL, ollama=DEFAULT_OLLAMA):
         "format": "json",
         "think": False,
         "keep_alive": 0,
-        "options": {"temperature": 0.0, "num_predict": 3000, "num_ctx": 8192},
+        "options": {"temperature": 0.0, "num_predict": 3000, "num_ctx": 8192, "num_gpu": DEFAULT_NUM_GPU},
         "messages": [
             {"role": "system", "content": "Faithful French-English scientific translation. Never invent information."},
             {"role": "user", "content": prompt},
@@ -80,6 +81,136 @@ def _call_model(content, model=DEFAULT_MODEL, ollama=DEFAULT_OLLAMA):
         raise ValueError("réponse bilingue incomplète")
     return value
 
+
+
+def _looks_french(text):
+    value = " " + re.sub(r"[^a-zà-ÿ']+", " ", str(text or "").lower()) + " "
+    fr = sum(value.count(" " + word + " ") for word in ("le", "la", "les", "des", "une", "dans", "pour", "avec", "qui", "que", "est", "sont", "par", "sur", "leur", "entre", "ne", "doit", "jamais", "être", "aux", "du"))
+    en = sum(value.count(" " + word + " ") for word in ("the", "of", "and", "to", "in", "that", "is", "are", "for", "with", "this", "by", "from", "their"))
+    accented = bool(re.search(r"[àâçéèêëîïôùûüÿœ]", value))
+    return (fr >= 3 and fr > en * 1.35) or (accented and fr >= 2 and fr > en)
+
+
+def _language_payload_text(item):
+    values = [str(item.get("summary") or "")]
+    for key in ("reasons", "methodology", "concepts", "thesis_uses", "limitations"):
+        values.extend(str(value) for value in item.get(key) or [])
+    return " ".join(values)
+
+
+def _looks_english(text):
+    value = " " + re.sub(r"[^a-z']+", " ", str(text or "").lower()) + " "
+    en = sum(value.count(" " + word + " ") for word in ("the", "of", "and", "to", "in", "that", "is", "are", "for", "with", "this", "by", "from", "their", "teachers", "research"))
+    fr = sum(value.count(" " + word + " ") for word in ("le", "la", "les", "des", "une", "dans", "pour", "avec", "qui", "que", "est", "sont", "par", "sur", "leur"))
+    return en >= 3 and en > fr * 1.35
+
+
+def _empty_language():
+    return _normalize_language({})
+
+
+def _call_single_language(content, language, model=DEFAULT_MODEL, ollama=DEFAULT_OLLAMA):
+    target = "French" if language == "fr" else "English"
+    prompt = (
+        f"Translate every field of this documentary report faithfully into {target}. "
+        "Never summarize, infer, add, omit or correct a substantive claim. Preserve list structure and passage IDs. "
+        "For passages return id, translated category, translated relevance and quote_translation. "
+        "Return JSON only with summary, reasons, methodology, concepts, thesis_uses, limitations and passages.\n\nCONTENT:\n"
+        + json.dumps(content, ensure_ascii=False)
+    )
+    payload = json.dumps({
+        "model": model, "stream": False, "format": "json", "think": False, "keep_alive": 0,
+        "options": {"temperature": 0.0, "num_predict": 3500, "num_ctx": 8192, "num_gpu": DEFAULT_NUM_GPU},
+        "messages": [
+            {"role": "system", "content": f"Faithful scientific translation into {target}. Output exclusively in {target}. Never invent information."},
+            {"role": "user", "content": prompt},
+        ],
+    }, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(ollama, data=payload, method="POST", headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=300) as response:
+        raw = json.loads(response.read().decode("utf-8"))["message"]["content"].strip()
+    raw = re.sub(r"^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$", "", raw, flags=re.I)
+    value = json.loads(raw)
+    if isinstance(value.get(language), dict):
+        value = value[language]
+    normalized = _normalize_language(value)
+    sample = _language_payload_text(normalized)
+    if not normalized["summary"]:
+        raise ValueError(f"version {language} vide")
+    if language == "fr" and not _looks_french(sample):
+        raise ValueError("la version française n'est pas en français")
+    if language == "en" and not _looks_english(sample):
+        raise ValueError("la version anglaise n'est pas en anglais")
+    return normalized
+
+def _call_french_passage_batch(passages, model=DEFAULT_MODEL, ollama=DEFAULT_OLLAMA):
+    prompt = (
+        "Traduis intégralement en français chaque passage scientifique. "
+        "N'omets aucune phrase, ne résume pas, n'explique pas, n'ajoute rien. "
+        "Conserve nombres, noms propres, sigles, DOI et marqueurs. "
+        "Retourne uniquement ce JSON : "
+        '{"passages":[{"id":"...","traduction":"..."}]}.\n\nPASSAGES:\n'
+        + json.dumps(passages, ensure_ascii=False)
+    )
+    chars = sum(len(str(item.get("quote") or "")) for item in passages)
+    payload = json.dumps({
+        "model": model, "stream": False, "format": "json", "think": False, "keep_alive": 0,
+        "options": {"temperature": 0.0, "num_predict": min(6000, max(1200, int(chars / 2) + 600)), "num_ctx": 8192, "num_gpu": DEFAULT_NUM_GPU},
+        "messages": [
+            {"role": "system", "content": "Traduction scientifique fidèle vers le français. Aucune omission ni ajout."},
+            {"role": "user", "content": prompt},
+        ],
+    }, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(ollama, data=payload, method="POST", headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=300) as response:
+        raw = json.loads(response.read().decode("utf-8"))["message"]["content"].strip()
+    raw = re.sub(r"^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$", "", raw, flags=re.I)
+    value = json.loads(raw)
+    rows = value.get("passages") if isinstance(value, dict) else None
+    if not isinstance(rows, list):
+        raise ValueError("lot de traductions incomplet")
+    return {
+        str(row.get("id")): str(row.get("traduction") or row.get("translation") or "").strip()
+        for row in rows if isinstance(row, dict) and row.get("id") and str(row.get("traduction") or row.get("translation") or "").strip()
+    }
+
+
+def _complete_french_passages(content, localized, model=DEFAULT_MODEL, ollama=DEFAULT_OLLAMA, logger=None):
+    source = [item for item in content.get("passages") or [] if isinstance(item, dict) and item.get("id")]
+    french = localized["fr"]["passages"]
+    missing = []
+    for passage in source:
+        pid, quote = str(passage["id"]), str(passage.get("quote") or "").strip()
+        row = french.setdefault(pid, {"category": "", "relevance": "", "quote_translation": ""})
+        current = str(row.get("quote_translation") or "").strip()
+        if _looks_french(quote):
+            row["quote_translation"] = quote
+        elif not current or current.casefold() == quote.casefold():
+            missing.append({"id": pid, "quote": quote})
+    failed = []
+    for start in range(0, len(missing), 3):
+        batch = missing[start:start + 3]
+        try:
+            translated = _call_french_passage_batch(batch, model=model, ollama=ollama)
+        except Exception as batch_error:
+            translated = {}
+            if logger:
+                logger("PASSAGE_TRANSLATION_BATCH_RETRY: " + str(batch_error))
+            for item in batch:
+                try:
+                    translated.update(_call_french_passage_batch([item], model=model, ollama=ollama))
+                except Exception as item_error:
+                    failed.append(item["id"])
+                    if logger:
+                        logger("PASSAGE_TRANSLATION_UNAVAILABLE " + item["id"] + ": " + str(item_error))
+        for item in batch:
+            value = str(translated.get(item["id"]) or "").strip()
+            if value and value.casefold() != item["quote"].casefold():
+                french[item["id"]]["quote_translation"] = value
+            elif item["id"] not in failed:
+                failed.append(item["id"])
+    complete = sum(bool(str(french.get(str(item["id"]), {}).get("quote_translation") or "").strip()) for item in source)
+    return {"status": "COMPLETE" if complete == len(source) else "PARTIAL", "translated_or_french": complete, "total": len(source), "missing_ids": sorted(set(failed + [str(item["id"]) for item in source if not str(french.get(str(item["id"]), {}).get("quote_translation") or "").strip()]))}
 
 def _normalize_language(item):
     passages = {}
@@ -108,20 +239,41 @@ def apply_bilingual_content(report, model=DEFAULT_MODEL, ollama=DEFAULT_OLLAMA, 
             raise RuntimeError("mode de test sans traduction")
         value = _call_model(content, model=model, ollama=ollama)
         localized = {language: _normalize_language(value[language]) for language in ("fr", "en")}
+        french_text = _language_payload_text(localized["fr"])
+        english_text = _language_payload_text(localized["en"])
         if not localized["fr"]["summary"] or not localized["en"]["summary"]:
             raise ValueError("résumé bilingue incomplet")
+        if not _looks_french(french_text):
+            raise ValueError("version française invalide")
+        if not _looks_english(english_text) or english_text.casefold() == french_text.casefold():
+            raise ValueError("version anglaise invalide ou dupliquée")
         translation_status = "COMPLETE"
     except Exception as error:
         if logger:
-            logger("BILINGUAL_FALLBACK " + str(report.get("report_id") or "rapport") + ": " + str(error))
+            logger("BILINGUAL_REPAIR " + str(report.get("report_id") or "rapport") + ": " + str(error))
         fallback = _normalize_language(content)
-        localized = {"fr": fallback, "en": fallback}
-        translation_status = "PARTIAL"
+        localized = {"fr": _empty_language(), "en": _empty_language()}
+        try:
+            localized["fr"] = _call_single_language(content, "fr", model=model, ollama=ollama)
+        except Exception as french_error:
+            if _looks_french(_language_payload_text(fallback)):
+                localized["fr"] = fallback
+            if logger:
+                logger("FRENCH_VERSION_UNAVAILABLE: " + str(french_error))
+        try:
+            localized["en"] = _call_single_language(content, "en", model=model, ollama=ollama)
+        except Exception as english_error:
+            if logger:
+                logger("ENGLISH_VERSION_UNAVAILABLE: " + str(english_error))
+        translation_status = "COMPLETE" if localized["fr"]["summary"] and localized["en"]["summary"] else "PARTIAL"
 
-    report.setdefault("schema_version", "2.0")
+    passage_coverage = _complete_french_passages(content, localized, model=model, ollama=ollama, logger=logger)
+
+    report["schema_version"] = "2.0"
     report["languages"] = ["fr", "en"]
     report["translation_status"] = translation_status
     report["bilingual_content"] = localized
+    report["passage_translation"] = passage_coverage
     report.setdefault("summary", {})["text"] = localized["fr"]["summary"]
     report.setdefault("thesis_relevance", {})["reasons"] = localized["fr"]["reasons"]
     report["thesis_relevance"]["methodology"] = localized["fr"]["methodology"]
@@ -135,7 +287,9 @@ def apply_bilingual_content(report, model=DEFAULT_MODEL, ollama=DEFAULT_OLLAMA, 
             language: localized[language]["passages"].get(passage_id, {})
             for language in ("fr", "en")
         }
-        passage["translation_status"] = "INFERENCE"
+        french_translation = str(passage["localized"].get("fr", {}).get("quote_translation") or "").strip()
+        passage["translation_status"] = "COMPLETE" if french_translation else "UNAVAILABLE"
+        passage["translation_citable"] = False
     return report
 
 
@@ -207,3 +361,5 @@ def markdown_bilingual(report):
         "",
     ]
     return "\n".join(lines)
+
+

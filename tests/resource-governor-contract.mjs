@@ -1,0 +1,22 @@
+﻿import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {RESOURCE_PRIORITIES,clearGamePausedWorkloads,getResourceGovernorState,isHeavyWorkAllowed,registerPreemptedWorkloads,releaseHeavyWorkload,removeQueuedHeavyWorkload,requestHeavyWorkload,setGamingMode,setHeavyWorkloadPriority,setResourceProfile,shouldYieldHeavyWorkload,takePreemptedWorkloads} from '../src/resource-governor.mjs';
+
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'aios-game-mode-')),file=path.join(root,'resource-governor.json');
+assert.equal(getResourceGovernorState({file}).mode,'NORMAL');assert.equal(getResourceGovernorState({file}).profile,'HYBRID');
+assert.equal(isHeavyWorkAllowed({file}),true);
+const gaming=setGamingMode(true,{file,source:'test',paused_workloads:[{type:'podcast',id:'p1'}]});
+assert.equal(gaming.mode,'GAME');assert.equal(isHeavyWorkAllowed({file}),false);assert.equal(gaming.paused_workloads.length,1);
+const normal=setGamingMode(false,{file,source:'test'});assert.equal(normal.mode,'NORMAL');assert.equal(isHeavyWorkAllowed({file}),true);
+assert.equal(clearGamePausedWorkloads({file}).paused_workloads.length,0);assert.equal(setResourceProfile('PERFORMANCE',{file,source:'test'}).profile,'PERFORMANCE');assert.equal(setResourceProfile('ECO',{file,source:'test'}).profile,'ECO');assert.throws(()=>setResourceProfile('TURBO',{file}),/invalide/);
+const safeTelemetry={available:true,safe:true,free_mb:20000,utilization_percent:1,temperature_c:40,power_limit_w:300};
+const blocked=requestHeavyWorkload({id:'report:hot',type:'document_report',priority:20},{file,telemetry:{available:true,safe:false,reason:'GPU_TEMPERATURE_HIGH'}});assert.equal(blocked.granted,false);assert.equal(blocked.reason,'GPU_TEMPERATURE_HIGH');releaseHeavyWorkload('report:hot',{file});
+const low=requestHeavyWorkload({id:'translation:t1',type:'translation',label:'Traduction',priority:RESOURCE_PRIORITIES.TRANSLATION},{file,telemetry:safeTelemetry});assert.equal(low.granted,true);
+const writing=requestHeavyWorkload({id:'writing:w1',type:'doctoral_writing',label:'Introduction',priority:RESOURCE_PRIORITIES.WRITING_MANUAL,manual:true},{file});assert.equal(writing.granted,false);assert.equal(writing.reason,'PREEMPTING');assert.equal(setHeavyWorkloadPriority('writing:w1',900,{file,source:'test'}).state.scheduler.queue[0].priority,900);assert.equal(removeQueuedHeavyWorkload('writing:w1',{file}).removed.id,'writing:w1');const writingAgain=requestHeavyWorkload({id:'writing:w1',type:'doctoral_writing',label:'Introduction',priority:RESOURCE_PRIORITIES.WRITING_MANUAL,manual:true},{file});assert.equal(writingAgain.granted,false);
+assert.equal(shouldYieldHeavyWorkload('translation:t1',{file}).yield,true);
+assert.equal(releaseHeavyWorkload('translation:t1',{file}).released,true);
+assert.equal(requestHeavyWorkload({id:'writing:w1',type:'doctoral_writing',label:'Introduction',priority:RESOURCE_PRIORITIES.WRITING_MANUAL},{file,telemetry:safeTelemetry}).granted,true);
+registerPreemptedWorkloads([{type:'podcast',id:'p1'}],{file});assert.equal(getResourceGovernorState({file}).preempted_workloads.length,1);assert.equal(takePreemptedWorkloads({file}).length,1);assert.equal(getResourceGovernorState({file}).preempted_workloads.length,0);releaseHeavyWorkload('writing:w1',{file});
+fs.rmSync(root,{recursive:true,force:true});console.log('resource-governor-contract: OK');

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07100f">
+  <title>AIOS Agora · Conversation et mémoire</title>
+  <link rel="stylesheet" href="/aios-design-system.css">
+  <link rel="stylesheet" href="/agora.css?v=20261027-claude-handoff">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/univers" aria-label="Retour à Mon Univers" style="color:inherit;text-decoration:none"><span class="brand-mark">A</span><span><small>Parler · comprendre · agir</small><h1>AIOS Agora</h1></span></a>
+    <nav class="domains" aria-label="Domaines de mémoire">
+      <button class="domain active" data-project="these">Doctorat</button><button class="domain" data-project="enseignement">École</button><button class="domain" data-project="anglais">Anglais</button><button class="domain" data-project="personnel">Personnel</button>
+    </nav>
+    <div class="sync" id="syncState">Connexion à la mémoire…</div>
+  </header>
+
+  <div class="agora-shell">
+    <aside class="sidebar">
+      <button class="mobile-close" type="button" aria-label="Fermer">×</button>
+      <div class="sidebar-head"><h2>Conversations</h2><span class="memory-badge">Synchronisées</span></div>
+      <button class="new-button" id="newConversation" type="button">＋ Nouvelle conversation</button>
+      <input class="search" id="conversationSearch" type="search" placeholder="Rechercher une question ou une réponse…">
+      <div class="conversation-list" id="conversationList"><div class="empty">Chargement…</div></div>
+    </aside>
+
+    <main class="chat-workspace">
+      <nav class="specialists" aria-label="Spécialistes">
+        <button class="specialist active" data-specialist="director"><strong>Directeur AIOS</strong><small>orienter et agir</small></button>
+        <button class="specialist" data-specialist="researcher"><strong>Chercheur</strong><small>sources et méthode</small></button>
+        <button class="specialist" data-specialist="pedagogue"><strong>Pédagogue</strong><small>comprendre et apprendre</small></button>
+        <button class="specialist" data-specialist="critic"><strong>Contradicteur</strong><small>tester et nuancer</small></button>
+      </nav>
+      <div class="conversation-heading"><div><h2 id="domainLabel">Doctorat</h2><p>Historique propre · mémoire commune du domaine · connexions traçables</p></div><span class="mode-pill" id="specialistLabel">Directeur AIOS</span></div>
+      <section class="chat" id="chat" aria-live="polite"></section>
+      <div class="composer-wrap">
+        <div class="quick-actions"><button data-prompt="Explique-moi progressivement cette notion : ">Comprendre</button><button data-prompt="Relie cette question à mes hypothèses, mes concepts et mes lectures : ">Relier</button><button data-prompt="Questionne et contredis ce raisonnement : ">Tester</button><button data-prompt="Transforme notre échange en document Word et PDF : ">Créer un document</button></div>
+        <div class="composer"><button class="round" id="micComposer" type="button" aria-label="Parler">●</button><textarea id="messageInput" placeholder="Discutez librement ou demandez une action…" rows="1"></textarea><button class="send" id="sendMessage" type="button">Envoyer</button></div>
+        <p class="composer-note">AIOS peut faire des liens entre vos conversations. Une interprétation ne devient jamais automatiquement une preuve.</p>
+      </div>
+    </main>
+
+    <aside class="context-panel">
+      <button class="mobile-close" type="button" aria-label="Fermer">×</button>
+      <div class="context-card">
+        <h3>Conversation vocale</h3>
+        <p>La voix utilise la même conversation et la même mémoire que l’écrit. En duplex, reprenez simplement la parole pour interrompre AIOS.</p>
+        <button class="voice-orb" id="voiceOrb" type="button"><strong>PARLER</strong></button>
+        <div class="voice-controls">
+          <div id="voiceStatus" style="text-align:center;color:var(--muted);font-size:.74rem">Prêt</div>
+          <div class="service-health" id="agoraHealth" aria-live="polite"><span data-service="ollama">IA · contrôle…</span><span data-service="tts">Voix · contrôle…</span><span data-service="stt">Micro · contrôle…</span></div>
+          <label class="check"><input type="checkbox" id="continuousVoice" checked> Duplex intégral · interrompre AIOS en parlant</label>
+          <label class="check"><input type="checkbox" id="autoVoice" checked> Lire les réponses</label>
+          <label>Qualité vocale<select id="voiceProvider"><option value="local">Fluide · Rémy</option></select></label>
+          <label>Voix<select id="voiceChoice"></select></label>
+          <label>Délai avant de considérer que vous avez fini : <span id="silenceValue">2,2 s</span><input id="silenceDelay" type="range" min="1200" max="5000" value="2200" step="200"></label>
+          <label>Microphone<select id="audioInput"><option value="">Micro système</option></select></label>
+          <label id="audioOutputGroup">Sortie audio<select id="audioOutput"><option value="">Sortie système</option></select></label>
+          <button class="small-button" id="refreshDevices" type="button">Actualiser les appareils</button>
+          <button class="small-button repair-button" id="repairAgora" type="button">↻ Vérifier et réparer AIOS Agora</button>
+          <button class="small-button" id="testVoice" type="button">Tester la voix</button>
+          <button class="stop-button" id="stopVoice" type="button">■ Interrompre</button>
+        </div>
+      </div>
+      <div class="context-card"><h3>Connexions retrouvées</h3><p>Conversations du même domaine proches de votre question.</p><div class="related-list" id="relatedList"></div></div>
+      <div class="context-card"><h3>Continuer dans AIOS</h3><div class="link-list"><a href="/bibliotheque">Bibliothèque scientifique</a><a href="/aios-3d">Réseau cognitif</a><a href="/atelier-preuves">Atelier de preuves</a><a href="/controle">File des travaux lourds</a><a href="/archives">Archives et productions</a></div></div>
+    </aside>
+  </div>
+
+  <nav class="mobile-nav" aria-label="Navigation mobile"><button class="active" data-mobile="chat"><strong>◉</strong>Dialogue</button><button data-mobile="conversations"><strong>☰</strong>Conversations</button><button data-mobile="voice"><strong>●</strong>Vocal</button><button data-mobile="context"><strong>◇</strong>Connexions</button></nav>
+  <script src="/agora.js?v=20261027-claude-handoff"></script>
+  <script defer src="/aios-shell.js"></script>
+</body>
+</html>

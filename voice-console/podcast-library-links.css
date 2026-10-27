@@ -1,0 +1,14 @@
+.podcast-source-line { margin: 9px 0 2px; color: #a9bfd0; font-size: .72rem; line-height: 1.45; }
+.podcast-source-line strong { color: #d8e9f4; }
+.podcast-source-line a { color: #70d7ff; text-decoration: none; }
+.podcast-source-line a:hover { text-decoration: underline; }
+.badge.podcast-linked { color: #d8b4ff; border-color: rgba(216, 180, 255, .38); }
+.actions .podcast-link { border-color: rgba(216, 180, 255, .45); background: rgba(149, 92, 220, .13); color: #e5c9ff; }
+.actions .podcast-create { border-color: rgba(70, 210, 190, .38); color: #7be8d5; }
+.badge.capsule-linked { color:#9ce7ff; border-color:rgba(75,190,235,.44); background:rgba(34,130,180,.12); }
+.badge.sheet-linked { color:#ffd782; border-color:rgba(255,190,80,.44); background:rgba(205,135,20,.12); }
+.badge.slide-linked { color:#ffb6d9; border-color:rgba(240,110,175,.42); background:rgba(175,65,125,.12); }
+.badge.note-linked { color:#bcefb5; border-color:rgba(120,210,110,.42); background:rgba(70,150,65,.12); }
+.actions .capsule-link { border-color:rgba(75,190,235,.44); background:rgba(34,130,180,.12); color:#9ce7ff; }
+.actions .sheet-link { border-color:rgba(255,190,80,.44); background:rgba(205,135,20,.12); color:#ffd782; }
+.actions .slide-link { border-color:rgba(240,110,175,.42); background:rgba(175,65,125,.12); color:#ffb6d9; }

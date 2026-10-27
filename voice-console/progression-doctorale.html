@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr" data-aios-context="these">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111f"><title>Progression doctorale · AIOS</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/aios-design-system.css"><link rel="stylesheet" href="/progression-doctorale.css">
+<script src="/progression-doctorale.js" defer></script>
+</head>
+<body><main class="page" id="aios-main-content">
+<header class="hero">
+  <div class="hero-copy"><div class="eyebrow">AIOS · PILOTAGE SCIENTIFIQUE SUPERVISÉ</div><h1>Progression doctorale</h1><p>Un parcours lisible, de la source au manuscrit. AIOS prépare et relie ; vous gardez chaque décision scientifique.</p><div class="hero-actions"><a class="primary" href="/session-scientifique">Démarrer une session guidée</a><button class="button" id="refreshBtn">Actualiser</button><a class="button" href="/univers">Mon Univers</a></div><span class="updated" id="updated">Chargement…</span></div>
+  <aside class="score-card"><span>Avancement du circuit</span><strong id="overall">—</strong><progress id="overallProgress" max="100" value="0"></progress><small>Ce score mesure le travail préparé, jamais la validité ni le pourcentage de thèse achevé.</small></aside>
+</header>
+<nav class="journey" aria-label="Parcours doctoral"><a href="#pipeline">1 · Circuit</a><a href="#lot">2 · Lot prioritaire</a><a href="#dossiers">3 · Après validation</a><a href="#hypotheses">4 · Hypothèses</a></nav>
+<section class="notice"><b>Règle scientifique.</b> Une relation automatique reste une <code>INFERENCE</code>. Une source n’entre dans l’argumentation qu’après votre lecture et votre décision.</section>
+<section id="pipeline"><div class="section-head"><div><div class="eyebrow">VUE D’ENSEMBLE</div><h2>Le circuit de production scientifique</h2></div><p>Cliquez sur une étape pour ouvrir son espace de travail.</p></div><div class="stages" id="stages"><div class="loading">Calcul des étapes…</div></div></section>
+<section class="workbench" id="lot"><div><div class="section-head"><div><div class="eyebrow">LOT PRIORITAIRE</div><h2>Les cinq décisions utiles maintenant</h2></div><p>Sources traçables, réparties autant que possible entre H1 et H4.</p></div><div class="batch" id="batch"><div class="loading">Sélection des passages…</div></div></div><aside class="guided-card"><span class="guided-kicker">MODE CONCENTRATION</span><h2>Session scientifique guidée</h2><p>Traitez les passages un par un, avec la source et le formulaire sur le même écran. AIOS avance automatiquement au passage suivant et produit un bilan final.</p><ul><li>lecture et provenance visibles ;</li><li>validation, correction ou rejet ;</li><li>rattachement H1–H4 ou méthodologique ;</li><li>bilan et dossiers post-validation.</li></ul><a class="primary wide" href="/session-scientifique">Commencer les 5 passages</a></aside></section>
+<section id="dossiers"><div class="section-head"><div><div class="eyebrow">APRÈS VOTRE DÉCISION</div><h2>Dossiers préparés, jamais imposés</h2></div><p>Affirmation, objection et place dans le plan restent modifiables.</p></div><div class="post-grid" id="postValidation"><div class="loading">Préparation des dossiers…</div></div></section>
+<section id="hypotheses"><div class="section-head"><div><div class="eyebrow">STRUCTURE ARGUMENTATIVE</div><h2>Hypothèses et prochaines actions</h2></div></div><div class="lower"><article class="panel"><h3>Couverture H1–H4</h3><div class="hypotheses" id="hypothesesGrid"></div><div class="summary" id="summary"></div></article><article class="panel"><h3>À faire ensuite</h3><ol class="todo" id="todos"></ol></article></div></section>
+</main><script src="/aios-shell.js"></script></body></html>

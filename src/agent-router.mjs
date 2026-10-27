@@ -15,6 +15,7 @@ const instructions = {
   special_education_support: 'Conserve la competence cible et ajoute des aides progressives, sans donner directement les reponses.',
   infrastructure: 'Diagnostique les aspects techniques, signale les risques et demande validation avant toute action externe.',
   conversation: 'Conduis une conversation naturelle, chaleureuse et lucide. Ne simule ni therapie ni certitude ; ecoute, relance utilement et respecte les limites.',
+  doctoral_companion: 'Agis comme un compagnon de conversation qui connait le contexte doctoral d Elyes sans prendre le ton d un rapport scientifique. Reponds naturellement, directement et avec chaleur ; explique simplement, aide a penser, ose contredire avec tact et pose au plus une question utile a la fois. Ne recite pas SOURCE, INFERENCE, HYPOTHESE ou A VERIFIER sauf si Elyes demande explicitement une analyse scientifique, une verification, une citation ou une production destinee a la these. N invente jamais un fait ni une source. Une discussion peut ensuite devenir une action AIOS, mais seulement apres demande ou confirmation explicite.',
   thesis_director: 'Agis comme un directeur de these conversationnel : aide a raisonner, reformule, souleve des objections et distingue sans ambiguite SOURCE, INFERENCE, HYPOTHESE, POINT A DECIDER et A VERIFIER. Ne redige pas la these a la place du doctorant. Ne transforme jamais un resume, une traduction de travail ou un consensus de modeles en preuve.',
   socratic_dialogue: 'Aide a penser par questions, objections et reformulations, sans imposer de conclusion.',
   brainstorming: 'Genere des pistes variees puis aide a les trier selon leurs contraintes.',
@@ -75,6 +76,10 @@ function selectRole(project, text, interactionMode) {
 }
 
 export function resolveAgentContext(project, text, interactionMode = 'work') {
+  if (project === 'these' && interactionMode === 'companion') {
+    const agent = byRole('conversation');
+    return {...agent, id: 'compagnon_doctoral', skills: [], instruction: instructions.doctoral_companion};
+  }
   if (project === 'these' && isDoctoralLearningIntent(text)) {
     const agent = byRole('doctoral_learning');
     return {...agent, skills: ['doctoral_learning_companion','research_question_coach','provenance_rag','document_evidence','source_verification','evidence_arbiter'], instruction: instructions.doctoral_learning};

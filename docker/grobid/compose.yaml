@@ -1,0 +1,18 @@
+services:
+  grobid:
+    image: grobid/grobid:0.9.1-crf
+    container_name: aios-grobid
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8070:8070"
+    cpus: 2.0
+    mem_limit: 4g
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx2560m"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8070/api/isalive"]
+      interval: 20s
+      timeout: 8s
+      retries: 12
+      start_period: 90s

@@ -11,7 +11,7 @@ const translator = createPassageTranslator({endpoint: 'http://test.invalid/api/c
 const skipped = await translator.translate({text: french});
 assert.equal(skipped.already_french, true);
 assert.equal(skipped.citable, false);
-assert.equal(translator.config().model, 'qwen3.5:9b-q4_K_M');
+assert.equal(translator.config().model, 'gemma3:12b-it-q8_0');
 
 async function withModelContent(content, callback) {
   const previous = globalThis.fetch;
@@ -35,7 +35,7 @@ await withModelContent(
     assert.equal(result.citable, false);
     assert.equal(result.persisted, false);
     assert.equal(getBody().think, false, 'le mode réflexion doit être désactivé');
-    assert.equal(getBody().model, 'qwen3.5:9b-q4_K_M');
+    assert.equal(getBody().model, 'gemma3:12b-it-q8_0');
   },
 );
 
@@ -45,6 +45,14 @@ await withModelContent(
     translator.translate({text: english}),
     /sans le traduire/,
   ),
+);
+
+await withModelContent(
+  JSON.stringify({traduction: 'Note', ambiguites: []}),
+  async () => {
+    const result=await translator.translate({text:'Note',force:true});
+    assert.equal(result.translation,'Note','un libellé court identique dans les deux langues ne doit pas bloquer un document entier');
+  },
 );
 
 await withModelContent(

@@ -33,6 +33,11 @@ button{font:inherit;cursor:pointer}
 .tally{display:flex;gap:7px}
 .tally span{font-size:.72rem;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
 .tally b{color:var(--text)}
+.filters{width:100%;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-top:2px}
+.focus{border:1px solid var(--line);background:rgba(2,12,22,.55);color:var(--muted);border-radius:999px;padding:6px 11px;font-size:.72rem;transition:.16s}
+.focus:hover{border-color:var(--violet);color:var(--text)}
+.focus[aria-pressed="true"]{border-color:var(--violet);background:rgba(185,144,255,.14);color:#fff}
+.scope{margin-left:auto;color:var(--muted);font-size:.7rem;font-variant-numeric:tabular-nums}.document-filter{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.72rem}.document-filter select,.manual-intake select,.manual-intake input{background:#061522;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 9px;max-width:270px}.manual-intake{max-width:1292px;margin:20px auto 0;padding:22px 24px;border:1px solid rgba(185,144,255,.35);border-radius:22px;background:linear-gradient(150deg,rgba(20,26,47,.96),rgba(6,15,27,.96));box-shadow:var(--shadow)}.manual-head{display:flex;justify-content:space-between;gap:15px;align-items:start}.manual-head h2{margin:.2rem 0 1rem}.manual-grid{display:grid;grid-template-columns:2fr 1fr;gap:12px}.manual-intake label{display:grid;gap:6px;margin:10px 0;color:var(--muted);font-size:.78rem}.manual-intake textarea{margin:0}.manual-intake fieldset{border:1px solid var(--line);border-radius:14px;display:flex;gap:16px;flex-wrap:wrap;margin:13px 0;color:var(--muted)}.manual-intake fieldset label{display:flex;align-items:center;gap:6px;margin:0}.manual-actions{display:flex;align-items:center;gap:14px}.manual-actions .act{max-width:320px}.hyp-score{display:flex;justify-content:space-between;gap:8px;margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);font-size:.72rem}.hyp-score strong{color:#ffd66b}.hyp-why{margin-top:5px;color:var(--muted);font-size:.68rem;line-height:1.35}.hyp-rec{color:#7de2b8}@media(max-width:720px){.manual-grid{grid-template-columns:1fr}.document-filter{width:100%}.document-filter select{flex:1}}
 
 .scene{max-width:1340px;margin:auto;padding:28px 24px 190px;
   display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:20px;align-items:start}
@@ -52,6 +57,8 @@ button{font:inherit;cursor:pointer}
 .m-partial{color:#ffd79a;border-color:rgba(255,179,95,.42);background:rgba(255,179,95,.09)}
 .m-inference{color:#d4bcff;border-color:rgba(185,144,255,.42);background:rgba(185,144,255,.1)}
 .m-use{color:var(--muted);border-color:var(--line)}
+.m-essential{color:#ffcabf;border-color:rgba(255,143,156,.48);background:rgba(255,143,156,.1)}
+.m-trace{color:#8ff0c4;border-color:rgba(105,229,172,.42);background:rgba(105,229,172,.08)}
 
 .quote{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
   font-size:1.26rem;line-height:1.66;margin:24px 0 8px;max-width:62ch;color:#f3fbff;overflow-wrap:anywhere}
@@ -59,6 +66,13 @@ button{font:inherit;cursor:pointer}
 .quote:after{content:"»";color:var(--violet);margin-left:.25em;opacity:.75}
 .why{font-size:.84rem;color:var(--muted);margin:16px 0 0;padding:11px 14px;
   border-left:2px solid rgba(185,144,255,.45);background:rgba(185,144,255,.05);border-radius:0 12px 12px 0}
+.articulation{margin-top:18px;display:grid;gap:9px}
+.articulation-head{font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
+.link-card{border:1px solid var(--line);background:rgba(2,12,22,.45);border-radius:15px;padding:13px 15px}
+.link-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:7px}
+.link-top strong{color:#e8f4fb}.relation{font-size:.62rem;font-weight:800;letter-spacing:.08em;border:1px solid;border-radius:999px;padding:4px 8px}
+.relation.supports{color:#8ff0c4;border-color:rgba(105,229,172,.4)}.relation.challenges{color:#ffc3ca;border-color:rgba(255,143,156,.42)}.relation.mixed{color:#ffd79a;border-color:rgba(255,179,95,.42)}
+.link-card p{font-size:.78rem;color:var(--muted);margin:5px 0;line-height:1.5}.link-card b{color:#dcecf5}.link-limit{border-top:1px dashed rgba(171,218,239,.14);padding-top:7px!important}
 
 .tr-line{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .tr-btn{border:1px solid var(--line);background:rgba(2,12,22,.5);color:#c8dbe7;border-radius:999px;
@@ -129,6 +143,7 @@ kbd{font:600 .68rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px sol
 .chip:hover{border-color:rgba(185,144,255,.5)}
 .chip[aria-pressed="true"]{border-color:var(--violet);color:#fff;background:rgba(185,144,255,.16)}
 .chip em{font-style:normal;font-size:.62rem;opacity:.55}
+.category-grid{display:grid;gap:9px}.category-card{width:100%;border-radius:15px;padding:12px 14px;display:block;text-align:left}.category-top{display:flex;align-items:center;gap:8px}.category-title{font-weight:750;color:#edf8ff}.category-card .hyp-score{margin-top:8px}.category-card .hyp-why{margin-top:6px}
 
 .quality{font-size:.75rem;color:var(--muted);padding:10px 13px;border-radius:12px;border:1px solid var(--line);background:rgba(2,12,22,.4)}
 .quality b{color:#ffd79a}
@@ -167,9 +182,28 @@ kbd{font:600 .68rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px sol
       <span>corrigées <b id="tFix">0</b></span>
       <span>écartées <b id="tNo">0</b></span>
     </div>
+    <div class="filters" aria-label="Filtres de la file scientifique">
+      <button class="focus" data-focus="all" aria-pressed="true">Tous</button>
+      <button class="focus" data-focus="essential" aria-pressed="false">Essentiels</button>
+      <button class="focus" data-focus="H1" aria-pressed="false">H1</button>
+      <button class="focus" data-focus="H2" aria-pressed="false">H2</button>
+      <button class="focus" data-focus="H3" aria-pressed="false">H3</button>
+      <button class="focus" data-focus="H4" aria-pressed="false">H4</button>
+      <label class="document-filter">Document <select id="documentFilter"><option value="all">Tous les documents</option></select></label>
+      <button class="focus" id="addPassage" type="button">＋ Passage que je viens de lire</button>
+      <span class="scope" id="scope">Analyse du corpus…</span>
+    </div>
   </div>
 </div>
 
+<section class="manual-intake" id="manualIntake" hidden>
+  <div class="manual-head"><div><span class="aside-head">Transformer ma lecture en preuve candidate</span><h2>Ajouter un passage exact</h2></div><button type="button" id="closePassage" class="ghost">Fermer</button></div>
+  <div class="manual-grid"><label>Document<select id="manualDocument"></select></label><label>Page ou emplacement<input id="manualPage" maxlength="80" placeholder="Ex. 42"></label></div>
+  <label>Passage exact<textarea id="manualQuote" maxlength="6000" placeholder="Collez ici le passage relevé dans le document."></textarea></label>
+  <label>Ce que j’en retiens<textarea id="manualNote" maxlength="4000" placeholder="Votre interprétation, question ou raison de conserver ce passage."></textarea></label>
+  <fieldset><legend>Classements envisagés — proposition à valider plus tard</legend><label><input type="checkbox" name="manualHyp" value="H1"> H1</label><label><input type="checkbox" name="manualHyp" value="H2"> H2</label><label><input type="checkbox" name="manualHyp" value="H3"> H3</label><label><input type="checkbox" name="manualHyp" value="H4"> H4</label><label><input type="checkbox" name="manualHyp" value="methodology"> Méthodologie</label><label><input type="checkbox" name="manualHyp" value="problematic"> Problématique</label></fieldset>
+  <div class="manual-actions"><button id="savePassage" type="button" class="act a-ok"><strong>Ajouter à la file de validation</strong><small>reste UNVERIFIED jusqu’à votre décision</small></button><span id="manualStatus"></span></div>
+</section>
 <div class="scene" id="scene">
   <div class="state"><div class="orb"></div><h2>Chargement de la file…</h2>
   <p>Lecture des passages candidats et des hypothèses du projet de recherche.</p></div>
@@ -183,9 +217,11 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const FOCUS = new URLSearchParams(location.search);
 const FOCUS_REPORT = FOCUS.get('report') || '';
 const FOCUS_PASSAGE = FOCUS.get('passage') || '';
+const FOCUS_HYPOTHESIS = /^H[1-4]$/.test(FOCUS.get('focus') || '') ? FOCUS.get('focus') : '';
 
-let ALL = [], QUEUE = [], BUCKETS = {}, HYP = [], CHAIN_NOTE = '', QSUM = {};
+let ALL = [], QUEUE = [], BUCKETS = {}, HYP = [], CHAIN_NOTE = '', QSUM = {}, META = {};
 let i = 0, picked = new Set(), noteOpen = false, busy = false, showFragments = false;
+let focusMode = FOCUS_HYPOTHESIS || 'all', documentMode = 'all', LIBRARY_FILES = [];
 const tally = {accepted:0, corrected:0, rejected:0};
 const done = new Map();
 const trCache = new Map();
@@ -200,14 +236,19 @@ function bucketOrder() {
 
 async function load() {
   try {
-    const [cRes, hRes] = await Promise.all([
+    const [cRes, hRes, lRes] = await Promise.all([
       fetch(API + '/candidates'),
       fetch('/voice-api/thesis-hypotheses').catch(() => null),
+      fetch('/voice-api/library').catch(() => null),
     ]);
     const d = await cRes.json();
     BUCKETS = d.buckets || {};
     QSUM = d.quality_summary || {};
+    META = d.counts || {};
     ALL = d.candidates || [];
+    if(lRes && lRes.ok){const library=await lRes.json();LIBRARY_FILES=(library.files||[]).filter(file=>!file.virtual_reference&&file.asset_kind==='scientific_source');}
+    populateDocumentSelectors();
+    $('scope').textContent = (META.documents_scanned || 0) + ' documents · ' + (META.total_candidates || ALL.length) + ' passages · ' + (META.duplicates_ignored || 0) + ' doublons écartés';
     if (hRes && hRes.ok) {
       const h = await hRes.json();
       HYP = h.hypotheses || [];
@@ -219,15 +260,21 @@ async function load() {
   }
 }
 
+function populateDocumentSelectors(){const docs=new Map();for(const c of ALL){const s=c.source||{};if(s.library_id&&!docs.has(s.library_id))docs.set(s.library_id,s.title||s.library_id)}const filter=$('documentFilter'),manual=$('manualDocument');filter.replaceChildren(new Option('Tous les documents','all'));for(const [id,title] of [...docs].sort((a,b)=>a[1].localeCompare(b[1],'fr')))filter.append(new Option(title,id));manual.replaceChildren(new Option('Choisir le document lu',''));for(const file of LIBRARY_FILES.sort((a,b)=>String(a.name).localeCompare(String(b.name),'fr')))manual.append(new Option(file.name,file.id));filter.value=docs.has(documentMode)?documentMode:'all';}
+
 function rebuild() {
-  const pending = ALL.filter(c => !c.decision || c.decision === 'pending');
-  QUEUE = pending.filter(c => showFragments || !c.quality || c.quality.level === 'exploitable');
+  const pending = ALL.filter(c => (!c.decision || c.decision === 'pending') && (documentMode === 'all' || c.source?.library_id === documentMode));
+  const focused = pending.filter(c => focusMode === 'all'
+    || (focusMode === 'essential' && c.priority?.band === 'essential')
+    || (c.suggested_hypotheses || []).includes(focusMode));
+  QUEUE = focused.filter(c => showFragments || !c.quality || c.quality.level === 'exploitable');
   if (FOCUS_REPORT && FOCUS_PASSAGE) {
     const focused = QUEUE.findIndex(c => c.source?.report_id === FOCUS_REPORT && c.source?.passage_id === FOCUS_PASSAGE);
     if (focused > 0) QUEUE.unshift(...QUEUE.splice(focused, 1));
   }
-  const hidden = pending.length - QUEUE.length;
+  const hidden = focused.length - QUEUE.length;
   $('total').textContent = '/ ' + QUEUE.length + (hidden ? ' · ' + hidden + ' masqués' : '');
+  document.querySelectorAll('.focus').forEach(button => button.setAttribute('aria-pressed', button.dataset.focus === focusMode ? 'true' : 'false'));
   i = 0;
   render();
 }
@@ -237,29 +284,52 @@ function suggestedFor(c) {
   return (c.suggested_hypotheses || []).filter(h => ok.has(h));
 }
 
+function articulationHtml(c) {
+  const links = c.articulation?.links || [];
+  if (!links.length) return '<div class="articulation"><div class="articulation-head">Articulation conceptuelle</div><div class="quality"><b>Aucun lien H1–H4 suffisamment précis.</b> Le passage peut rester utile à la méthodologie ou à la problématique sans être forcé dans une hypothèse.</div></div>';
+  const labels = {SUPPORTS:'soutien potentiel',CHALLENGES:'contre-preuve potentielle',MIXED:'cas mixte'};
+  return '<div class="articulation"><div class="articulation-head">Passage → concept → hypothèse · INFERENCE</div>' + links.map(link => {
+    const cls = String(link.relation_type || '').toLowerCase();
+    return '<article class="link-card"><div class="link-top"><strong>' + esc(link.hypothesis) + ' · ' + esc(link.label) + '</strong><span class="relation ' + esc(cls) + '">' + esc(labels[link.relation_type] || 'piste') + ' · ' + esc(link.score) + ' % de correspondance</span></div>'
+      + '<p><b>Pourquoi :</b> ' + esc(link.reason) + '</p>'
+      + '<p><b>Concepts :</b> ' + esc((link.concepts || []).join(' · ') || 'à préciser') + '</p>'
+      + '<p><b>Épreuve contraire :</b> ' + esc(link.counterpoint) + '</p>'
+      + '<p class="link-limit"><b>Limite :</b> ' + esc(link.limit) + '</p></article>';
+  }).join('') + '</div>';
+}
+
 function asideHtml() {
   const order = bucketOrder();
   const extras = order.filter(k => !HYP.some(h => h.id === k));
   const hyp = HYP.length
     ? HYP.map(h => {
         const n = order.indexOf(h.id) + 1;
+        const assessment=(current()?.articulation?.assessments||[]).find(item=>item.hypothesis===h.id)||{score:0,recommended:false,reason:'Aucun indice textuel suffisamment précis.'};
         return '<button class="hyp" data-k="' + esc(h.id) + '" aria-pressed="' + (picked.has(h.id) ? 'true' : 'false') + '">'
           + '<div class="hyp-top"><span class="hyp-num">' + n + '</span><span class="hyp-id">' + esc(h.id) + '</span>'
           + '<span class="hyp-role">' + esc(h.role || '') + '</span></div>'
           + '<div class="hyp-title">' + esc(h.title) + '</div>'
           + (h.statement ? '<div class="hyp-txt">' + esc(h.statement) + '</div>' : '')
           + (h.refutation ? '<div class="hyp-ref"><b>Elle tombe si</b>' + esc(h.refutation.replace(/^H[1-4]\s+tombe\s+si\s*/i, '')) + '</div>' : '')
+          + '<div class="hyp-score"><strong>'+esc(assessment.score)+' % de correspondance</strong><span class="'+(assessment.recommended?'hyp-rec':'')+'">'+(assessment.recommended?'à examiner':'indice faible')+'</span></div>'
+          + '<div class="hyp-why"><b>Pourquoi :</b> '+esc(assessment.reason)+'</div>'
           + '</button>';
       }).join('')
     : '<div class="quality">Hypothèses non chargées : le projet de recherche V4 n’a pas pu être lu. Les rattachements restent disponibles ci-dessous.</div>';
 
-  const chips = extras.map(k => '<button class="chip" data-k="' + esc(k) + '" aria-pressed="' + (picked.has(k) ? 'true' : 'false') + '">'
-    + '<em>' + (order.indexOf(k) + 1) + '</em>' + esc(BUCKETS[k]) + '</button>').join('');
+  const categories=current()?.articulation?.categories||[];
+  const chips = extras.map(k => {
+    const assessment=categories.find(item=>item.bucket===k)||{score:0,recommended:false,reason:'Aucun indice textuel suffisamment précis.'};
+    return '<button class="chip category-card" data-k="' + esc(k) + '" aria-pressed="' + (picked.has(k) ? 'true' : 'false') + '">'
+      + '<div class="category-top"><em>' + (order.indexOf(k) + 1) + '</em><span class="category-title">' + esc(BUCKETS[k]) + '</span></div>'
+      + '<div class="hyp-score"><strong>'+esc(assessment.score)+' % de correspondance</strong><span class="'+(assessment.recommended?'hyp-rec':'')+'">'+(assessment.recommended?'à examiner':'indice faible')+'</span></div>'
+      + '<div class="hyp-why"><b>Pourquoi :</b> '+esc(assessment.reason)+'</div></button>';
+  }).join('');
 
-  const frag = (QSUM.fragment || 0) + (QSUM.bibliographie || 0);
+  const frag = Object.entries(QSUM).filter(([level]) => level !== 'exploitable').reduce((sum, [, count]) => sum + Number(count || 0), 0);
   const quality = frag
-    ? '<div class="quality"><b>' + frag + ' passages écartés</b> comme inexploitables : trop courts, tronqués en milieu de phrase, ou lignes de bibliographie. '
-      + 'Cause connue : l’extraction PDF entrelace les colonnes. '
+    ? '<div class="quality"><b>' + frag + ' passages écartés</b> comme inexploitables : fragments, sommaires, notices ou lignes de bibliographie. '
+      + 'Ils restent conservés pour audit et peuvent être affichés manuellement. '
       + '<button id="toggleFrag">' + (showFragments ? 'les masquer' : 'les afficher quand même') + '</button></div>'
     : '';
 
@@ -267,7 +337,7 @@ function asideHtml() {
     + '<div class="aside-head">Où ranger ce passage</div>'
     + (CHAIN_NOTE ? '<div class="chain">' + esc(CHAIN_NOTE) + '</div>' : '')
     + hyp
-    + (chips ? '<div class="chips">' + chips + '</div>' : '')
+    + (chips ? '<div class="aside-head">Méthodologie et problématique</div><div class="category-grid">' + chips + '</div>' : '')
     + quality
     + '</aside>';
 }
@@ -285,15 +355,19 @@ function render() {
   const s = c.source || {};
   const authors = (s.authors || []).slice(0, 3).join(', ') + ((s.authors || []).length > 3 ? ' et al.' : '');
   const pstatus = s.passage_status === 'VERIFIED' ? 'm-verified' : 'm-partial';
+  const reader = '/lecteur-document?report=' + encodeURIComponent(s.report_id || '') + '&passage=' + encodeURIComponent(s.passage_id || '');
 
   $('scene').innerHTML =
     '<article class="card">' +
       '<div class="src"><div>' +
         '<div class="who">' + esc(authors || 'Auteur non identifié') + (s.year ? ' · ' + esc(s.year) : '') + '</div>' +
         '<div class="doc">' + esc(s.title || 'document sans titre') + (s.page ? ' · p. ' + esc(s.page) : '') +
-          (s.url ? ' · <a href="' + esc(s.url) + '" target="_blank" rel="noopener">source</a>' : '') +
+          ' · <a href="' + esc(reader) + '" target="_blank" rel="noopener">ouvrir le passage</a>' +
+          (s.url ? ' · <a href="' + esc(s.url) + '" target="_blank" rel="noopener">source externe</a>' : '') +
         '</div></div><div class="marks">' +
+        '<span class="mark ' + (c.priority?.band === 'essential' ? 'm-essential' : 'm-use') + '">' + esc(c.priority?.label || 'À examiner') + ' · ' + esc(c.priority?.score || 0) + '/100</span>' +
         '<span class="mark ' + pstatus + '">passage ' + esc(s.passage_status || 'UNVERIFIED') + '</span>' +
+        '<span class="mark ' + (s.source_identifiable ? 'm-trace' : 'm-partial') + '">' + (s.source_identifiable ? 'source traçable' : 'source à identifier') + '</span>' +
         '<span class="mark m-inference">lien ' + esc(s.relevance_status || 'INFERENCE') + '</span>' +
         (c.usefulness_percent ? '<span class="mark m-use">utilité ' + esc(c.usefulness_percent) + ' %</span>' : '') +
       '</div></div>' +
@@ -302,6 +376,7 @@ function render() {
         '<span class="tr-note">aide à la lecture — la traduction n’est pas la source et n’est enregistrée nulle part</span></div>' +
       '<div id="trBox"></div>' +
       (c.relevance ? '<p class="why">' + esc(c.relevance) + '</p>' : '') +
+      articulationHtml(c) +
       '<div class="field" id="noteWrap" hidden><span>Justification ou correction de pertinence</span>' +
         '<textarea id="note" placeholder="Pourquoi ce passage compte, ou ce que la pertinence proposée a mal compris."></textarea></div>' +
       '<div class="acts">' +
@@ -438,7 +513,15 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
 });
 
-load();
+async function saveManualPassage(){const documentId=$('manualDocument').value,quote=$('manualQuote').value.trim(),note=$('manualNote').value.trim(),file=LIBRARY_FILES.find(item=>item.id===documentId),buckets=[...document.querySelectorAll('input[name=manualHyp]:checked')].map(input=>input.value);if(!file)return $('manualStatus').textContent='Choisissez un document.';if(quote.length<20)return $('manualStatus').textContent='Copiez un passage exact suffisamment long.';$('savePassage').disabled=true;$('manualStatus').textContent='Ajout à la file…';try{const response=await fetch(API+'/import-cloud-reading',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({annotation_id:'manual-'+Date.now(),document_id:file.id,title:file.name,authors:file.authors||[],year:file.year||'',doi:file.doi||'',url:file.external_url||'',sha256:file.sha256||'',page:$('manualPage').value.trim(),quote,note,buckets,usefulness_percent:file.usefulness_percent||0})}),body=await response.json();if(!response.ok)throw new Error(body.error||'ajout refusé');$('manualQuote').value='';$('manualNote').value='';$('manualPage').value='';document.querySelectorAll('input[name=manualHyp]').forEach(input=>input.checked=false);$('manualStatus').textContent='Passage ajouté. Il apparaît maintenant dans la file.';await load()}catch(error){$('manualStatus').textContent=error.message}finally{$('savePassage').disabled=false}}
+$('documentFilter').addEventListener('change',event=>{documentMode=event.target.value;rebuild()});$('addPassage').onclick=()=>{$('manualIntake').hidden=false;$('manualIntake').scrollIntoView({behavior:'smooth'})};$('closePassage').onclick=()=>{$('manualIntake').hidden=true};$('savePassage').onclick=saveManualPassage;
+
+document.querySelectorAll('.focus').forEach(button => button.addEventListener('click', () => {
+  focusMode = button.dataset.focus || 'all';
+  rebuild();
+}));
+
+load().then(()=>{if(FOCUS.get('add')==='1'){$('manualIntake').hidden=false;$('manualIntake').scrollIntoView({behavior:'smooth'})}});
 </script>
 <script defer src="/aios-shell.js"></script>
 </body>

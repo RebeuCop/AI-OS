@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {parseHypotheses} from '../src/thesis-hypotheses.mjs';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const html=fs.readFileSync(path.join(root,'voice-console','hypotheses.html'),'utf8');
+const js=fs.readFileSync(path.join(root,'voice-console','hypotheses.js'),'utf8');
+assert.match(html,/Maîtriser mes hypothèses/);
+assert.match(html,/Hypothèse du jour/);
+assert.match(js,/Ce qui pourrait la faire tomber/);
+assert.match(js,/aios-hypothesis-learning-v1/);
+assert.match(js,/\/voice-api\/speech/);
+const parsed=parseHypotheses('## H4 — Frontière\n\nUne conséquence.\n\n**Réfutation.**\nElle tombe sans tension.\n\n---\n# 4. Méthode');
+assert.equal(parsed[0].refutation,'Elle tombe sans tension.');
+console.log('Atelier des hypothèses: contrat OK');

@@ -1,0 +1,7 @@
+.driving-panel{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin:12px 0 16px;padding:16px;border:1px solid #3d5f79;border-radius:16px;background:linear-gradient(125deg,#10273a,#111923)}
+.driving-panel p{margin:3px 0;color:var(--muted)}
+.driving-panel small{grid-column:1/-1;color:#a9bdc9}
+.drive-button{min-width:210px;min-height:56px;background:#123a4d;border-color:#55d7ee;font-size:1rem}
+.drive-button.recording{background:#631f2b;border-color:#ff8b8b;color:#fff;animation:driving-pulse 1.2s infinite}
+@keyframes driving-pulse{50%{box-shadow:0 0 0 8px #ff8b8b22}}
+@media(max-width:620px){.driving-panel{grid-template-columns:1fr}.drive-button{width:100%;min-height:68px}.driving-panel small{grid-column:auto}}

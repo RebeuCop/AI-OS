@@ -1,0 +1,141 @@
+# Déclare auprès de Tailscale Serve, un par un, tous les chemins du portail AIOS
+# (127.0.0.1:8787) qui doivent être accessibles via le tailnet privé
+# (rebeucop-pc.taila12652.ts.net). Tailscale Serve ne fait PAS de proxy générique :
+# chaque chemin exact doit avoir son propre mount point, sinon l'accès distant à ce
+# chemin précis renvoie 502 Bad Gateway MÊME SI le portail Node tourne parfaitement
+# en local. C'est exactement ce qui s'est passé pour /capsules-pixel : la route
+# existe dans voice-console.mjs mais n'avait jamais été ajoutée ici.
+#
+# Ce script est appelé :
+#   - au démarrage, par start-aios.ps1 (une fois, à l'ouverture de session)
+#   - en réparation automatique, par watch-aios.ps1, quand la vérification
+#     périodique de l'accès Tailscale échoue deux fois de suite (voir la spec
+#     'tailscale' et le case 'tailscale' dans Repair-Service)
+#
+# Toutes les commandes sont idempotentes (--bg --yes) : les relancer ne casse rien,
+# que les mounts existent déjà ou non.
+
+param(
+  [string]$LogPath = (Join-Path (Join-Path $env:LOCALAPPDATA 'AIOS\bots') 'autostart.log')
+)
+
+$ErrorActionPreference = 'Stop'
+$tailscaleExe = 'C:\Program Files\Tailscale\tailscale.exe'
+if (-not (Test-Path -LiteralPath $tailscaleExe)) {
+  "$(Get-Date -Format s) tailscale.exe introuvable, routes non appliquées" | Add-Content -LiteralPath $LogPath -Encoding UTF8
+  return
+}
+
+try {
+  & $tailscaleExe serve --bg --yes --set-path /manuscrit http://127.0.0.1:8787/manuscrit | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /plan-these http://127.0.0.1:8787/plan-these | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /laboratoire-modeles http://127.0.0.1:8787/laboratoire-modeles | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /laboratoire-modeles.js http://127.0.0.1:8787/laboratoire-modeles.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /plan-these.css http://127.0.0.1:8787/plan-these.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /plan-these.js http://127.0.0.1:8787/plan-these.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /atelier-reel http://127.0.0.1:8787/atelier-reel | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale http://127.0.0.1:8787/analyse-doctorale | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale.css http://127.0.0.1:8787/analyse-doctorale.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /analyse-doctorale.js http://127.0.0.1:8787/analyse-doctorale.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /test-contournement http://127.0.0.1:8787/test-contournement | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /test-contournement.css http://127.0.0.1:8787/test-contournement.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /test-contournement.js http://127.0.0.1:8787/test-contournement.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-outline http://127.0.0.1:8787/voice-api/thesis-outline | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-outline/content http://127.0.0.1:8787/voice-api/thesis-outline/content | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /controle http://127.0.0.1:8787/controle | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /aios-design-system.css http://127.0.0.1:8787/aios-design-system.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /aios-shell.js http://127.0.0.1:8787/aios-shell.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /podcasts http://127.0.0.1:8787/podcasts | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /podcasts.css http://127.0.0.1:8787/podcasts.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /podcasts.js http://127.0.0.1:8787/podcasts.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /pilotage http://127.0.0.1:8787/pilotage | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /apprentissage http://127.0.0.1:8787/apprentissage | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /liaisons http://127.0.0.1:8787/liaisons | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /affirmations http://127.0.0.1:8787/affirmations | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /progression-doctorale http://127.0.0.1:8787/progression-doctorale | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /mission-doctorale http://127.0.0.1:8787/mission-doctorale | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /mission-doctorale.css http://127.0.0.1:8787/mission-doctorale.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /mission-doctorale.js http://127.0.0.1:8787/mission-doctorale.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-missions http://127.0.0.1:8787/voice-api/doctoral-missions | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /progression-doctorale.css http://127.0.0.1:8787/progression-doctorale.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /progression-doctorale.js http://127.0.0.1:8787/progression-doctorale.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /session-scientifique http://127.0.0.1:8787/session-scientifique | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /session-scientifique.css http://127.0.0.1:8787/session-scientifique.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /session-scientifique.js http://127.0.0.1:8787/session-scientifique.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /matrice-argumentative http://127.0.0.1:8787/matrice-argumentative | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /validation-scientifique http://127.0.0.1:8787/validation-scientifique | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /validation-scientifique.js http://127.0.0.1:8787/validation-scientifique.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /synchronisation http://127.0.0.1:8787/synchronisation | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /synchronisation.js http://127.0.0.1:8787/synchronisation.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/mobile-sync http://127.0.0.1:8787/voice-api/mobile-sync | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/mobile-sync/catalog http://127.0.0.1:8787/voice-api/mobile-sync/catalog | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /coherence-doctorale http://127.0.0.1:8787/coherence-doctorale | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /coherence-doctorale.js http://127.0.0.1:8787/coherence-doctorale.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-coherence http://127.0.0.1:8787/voice-api/doctoral-coherence | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-long-project http://127.0.0.1:8787/voice-api/doctoral-long-project | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-long-project/run http://127.0.0.1:8787/voice-api/doctoral-long-project/run | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-long-project/document http://127.0.0.1:8787/voice-api/doctoral-long-project/document | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-manuscript-coherence http://127.0.0.1:8787/voice-api/doctoral-manuscript-coherence | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-manuscript-coherence/run http://127.0.0.1:8787/voice-api/doctoral-manuscript-coherence/run | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-manuscript-coherence/document http://127.0.0.1:8787/voice-api/doctoral-manuscript-coherence/document | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/scientific-review-queue http://127.0.0.1:8787/voice-api/scientific-review-queue | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/thesis-links http://127.0.0.1:8787/voice-api/thesis-links | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/learning http://127.0.0.1:8787/voice-api/learning | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/manuscript http://127.0.0.1:8787/voice-api/manuscript | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /bureau-doctoral http://127.0.0.1:8787/bureau-doctoral | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /bureau-doctoral.css http://127.0.0.1:8787/bureau-doctoral.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /bureau-doctoral.js http://127.0.0.1:8787/bureau-doctoral.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /travail-doctoral http://127.0.0.1:8787/travail-doctoral | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /travail-doctoral.css http://127.0.0.1:8787/travail-doctoral.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /travail-doctoral.js http://127.0.0.1:8787/travail-doctoral.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/work-mode http://127.0.0.1:8787/voice-api/work-mode | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/work-mode/preflight http://127.0.0.1:8787/voice-api/work-mode/preflight | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/work-mode/start http://127.0.0.1:8787/voice-api/work-mode/start | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/work-mode/checkpoint http://127.0.0.1:8787/voice-api/work-mode/checkpoint | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/work-mode/finish http://127.0.0.1:8787/voice-api/work-mode/finish | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /campagne-doctorale http://127.0.0.1:8787/campagne-doctorale | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /campagne-doctorale.css http://127.0.0.1:8787/campagne-doctorale.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /campagne-doctorale.js http://127.0.0.1:8787/campagne-doctorale.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-campaign http://127.0.0.1:8787/voice-api/doctoral-campaign | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-campaign/generate http://127.0.0.1:8787/voice-api/doctoral-campaign/generate | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-campaign/approve http://127.0.0.1:8787/voice-api/doctoral-campaign/approve | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/doctoral-campaign/session http://127.0.0.1:8787/voice-api/doctoral-campaign/session | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /centre-lecture http://127.0.0.1:8787/centre-lecture | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /centre-lecture.css http://127.0.0.1:8787/centre-lecture.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /centre-lecture-driving.css http://127.0.0.1:8787/centre-lecture-driving.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /centre-lecture.js http://127.0.0.1:8787/centre-lecture.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /decisions-doctorales http://127.0.0.1:8787/decisions-doctorales | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /reception-scientifique http://127.0.0.1:8787/reception-scientifique | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /reception-scientifique.css http://127.0.0.1:8787/reception-scientifique.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /reception-scientifique.js http://127.0.0.1:8787/reception-scientifique.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /validation-editoriale http://127.0.0.1:8787/validation-editoriale | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /validation-editoriale.css http://127.0.0.1:8787/validation-editoriale.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /validation-editoriale.js http://127.0.0.1:8787/validation-editoriale.js | Out-Null
+
+  # --- Capsules pixel (ajouté : routes jamais déclarées jusqu'ici, cause du 502) ---
+  & $tailscaleExe serve --bg --yes --set-path /capsules-pixel http://127.0.0.1:8787/capsules-pixel | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /capsules-pixel.html http://127.0.0.1:8787/capsules-pixel.html | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /capsules-pixel.css http://127.0.0.1:8787/capsules-pixel.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /capsules-pixel.js http://127.0.0.1:8787/capsules-pixel.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /api/capsules-pixel http://127.0.0.1:8787/api/capsules-pixel | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /api/capsules-pixel/status http://127.0.0.1:8787/api/capsules-pixel/status | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /api/capsules-pixel/file http://127.0.0.1:8787/api/capsules-pixel/file | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/capsules-pixel http://127.0.0.1:8787/voice-api/capsules-pixel | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/capsules-pixel/status http://127.0.0.1:8787/voice-api/capsules-pixel/status | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/capsules-pixel/file http://127.0.0.1:8787/voice-api/capsules-pixel/file | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /diaporama http://127.0.0.1:8787/diaporama | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /diaporama.html http://127.0.0.1:8787/diaporama.html | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /diaporama.css http://127.0.0.1:8787/diaporama.css | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /diaporama.js http://127.0.0.1:8787/diaporama.js | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /api/diaporama http://127.0.0.1:8787/api/diaporama | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /api/diaporama/status http://127.0.0.1:8787/api/diaporama/status | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /api/diaporama/file http://127.0.0.1:8787/api/diaporama/file | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/diaporama http://127.0.0.1:8787/voice-api/diaporama | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/diaporama/status http://127.0.0.1:8787/voice-api/diaporama/status | Out-Null
+  & $tailscaleExe serve --bg --yes --set-path /voice-api/diaporama/file http://127.0.0.1:8787/voice-api/diaporama/file | Out-Null
+
+  "$(Get-Date -Format s) Routes Tailscale (toutes sections, dont Capsules pixel) appliquées" | Add-Content -LiteralPath $LogPath -Encoding UTF8
+}
+catch {
+  "$(Get-Date -Format s) ANOMALIE application des routes Tailscale : $($_.Exception.Message)" | Add-Content -LiteralPath $LogPath -Encoding UTF8
+}

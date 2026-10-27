@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Diaporamas · AIOS</title>
+  <link rel="stylesheet" href="/aios-design-system.css">
+  <link rel="stylesheet" href="/diaporama.css?v=1">
+</head>
+<body>
+  <main id="aios-main-content" class="capsule-shell">
+    <header class="capsule-hero">
+      <div>
+        <p class="eyebrow">AIOS · cerveau Doctorat</p>
+        <h1>Studio de diaporamas</h1>
+        <p class="hero-copy">Générez une page HTML interactive (révélation au clic, grande police façon vidéoprojecteur) à partir de vos cours AIOS — à parcourir activement, en complément des capsules vidéo.</p>
+      </div>
+      <div class="hero-actions">
+        <a class="button ghost" href="/capsules-pixel">← Capsules pixel</a>
+        <a class="button ghost" href="/univers">Mon univers</a>
+      </div>
+    </header>
+
+    <section class="trust-strip" aria-label="Garanties">
+      <span>Contenu repris des cours AIOS</span><span>Aucune image générée, aucun GPU requis</span><span>Rien n'est envoyé hors de ce PC</span>
+    </section>
+
+    <div class="capsule-grid">
+      <section class="panel composer">
+        <div class="panel-head">
+          <div><p class="eyebrow">Nouveau diaporama</p><h2>Choisir le cours</h2></div>
+          <span class="status-pill" id="catalogStatus">Chargement…</span>
+        </div>
+        <label for="courseSelect">Cours disponibles</label>
+        <select id="courseSelect"></select>
+        <p class="hint" id="courseSummary"></p>
+        <button id="generateButton" class="button primary" type="button" disabled>▶ Générer le diaporama</button>
+        <div id="renderStatus" class="render-status" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <p id="renderStatusText">Génération en cours…</p>
+        </div>
+      </section>
+
+      <section class="panel library">
+        <div class="panel-head">
+          <div><p class="eyebrow">Diaporamas générés</p><h2>Ma bibliothèque</h2></div>
+          <span class="status-pill" id="libraryCount">0</span>
+        </div>
+        <div id="libraryList" class="library-list"></div>
+      </section>
+    </div>
+  </main>
+  <script src="/diaporama.js?v=1" defer></script>
+  <script defer src="/aios-shell.js"></script>
+</body>
+</html>

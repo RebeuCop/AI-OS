@@ -26,7 +26,7 @@ const CHAIN = {
 };
 
 const firstSentence = (text, max = 320) => {
-  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  const clean = String(text || '').split(/\n(?:---|#{1,6}\s)/)[0].replace(/\s+/g, ' ').trim();
   const stop = clean.search(/\.\s+[A-ZÀ-Ü]/);
   const cut = stop > 60 ? clean.slice(0, stop + 1) : clean;
   return cut.length > max ? cut.slice(0, max - 1).replace(/\s+\S*$/, '') + '…' : cut;
@@ -35,7 +35,8 @@ const firstSentence = (text, max = 320) => {
 export function parseHypotheses(markdown) {
   const out = [];
   // Sections de la forme : ## H1 — Titre
-  const blocks = String(markdown || '').split(/\n##\s+(?=H[1-4]\s*[—-])/);
+  const source = String(markdown || '').replace(/^\s*##\s+(?=H[1-4]\s*[—-])/, '\n## ');
+  const blocks = source.split(/\n##\s+(?=H[1-4]\s*[—-])/);
   for (const block of blocks) {
     const head = block.match(/^(H[1-4])\s*[—-]\s*(.+)/);
     if (!head) continue;

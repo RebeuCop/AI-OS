@@ -3,6 +3,7 @@ export const MODEL_POOL = {
   qwen_coder: {family: 'Qwen', models: {coding: 'qwen3.5:9b-q8_0'}, use: 'HTML, CSS, JavaScript, fichiers interactifs et automatisation de production avec latence maitrisee'},
   llama: {family: 'Llama', models: {independent: 'llama3.1:8b'}, use: 'regard contradictoire independant'},
   mistral: {family: 'Mistral', models: {english: 'mistral-nemo:latest', doctoral_challenger: 'mistral-small3.2:24b-instruct-2506-q4_K_M'}, use: 'conversation anglaise et contexte long'},
+  nemotron: {family: 'NVIDIA Nemotron', models: {doctoral_expert: 'nemotron-3.5-lightning:30b-a3b-q4_K_M'}, use: 'architecture argumentative et contre-analyse doctorale complexe, sous garde-fou de ressources'},
   gemma: {family: 'Gemma', models: {conversation: 'gemma3:12b-it-q4_K_M', theory: 'gemma3:12b-it-q8_0', writing: 'gemma3:12b-it-q8_0', multimodal: 'gemma3:12b-it-q4_K_M'}, use: 'conversation, theorie, methodologie, redaction et vision'},
   dolphin: {family: 'Dolphin', models: {uncensored: 'dolphin3:8b'}, use: 'mode non censure personnel, local et explicitement selectionne ; jamais accessible aux espaces these, enseignement ou anglais'},
   embedding: {family: 'Nomic', models: {embedding: 'nomic-embed-text:latest'}, use: 'embeddings pour RAG avec provenance'}

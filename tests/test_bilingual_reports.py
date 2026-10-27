@@ -20,7 +20,10 @@ assert result["schema_version"] == "2.0"
 assert result["languages"] == ["fr", "en"]
 assert set(result["bilingual_content"]) == {"fr", "en"}
 assert result["evidence_passages"][0]["quote"] == original["evidence_passages"][0]["quote"]
-assert result["evidence_passages"][0]["translation_status"] == "INFERENCE"
+assert result["evidence_passages"][0]["translation_status"] == "COMPLETE"
+assert result["evidence_passages"][0]["localized"]["fr"]["quote_translation"] == original["evidence_passages"][0]["quote"]
+assert result["passage_translation"]["status"] == "COMPLETE"
+assert result["evidence_passages"][0]["translation_citable"] is False
 assert "# Version française" in markdown_bilingual(result)
 assert "# English version" in markdown_bilingual(result)
 print("bilingual-reports-contract: OK")

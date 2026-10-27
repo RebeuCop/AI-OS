@@ -1,0 +1,20 @@
+# Installer torch à part, AVANT ce fichier, avec le support CUDA — voir CAPSULES_PIXEL_IA.md :
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+#
+# Puis :
+#   pip install -r requirements-pixel-ai.txt
+#
+# diffusers est volontairement épinglé à 0.30.3 : les versions plus récentes (>=0.31)
+# appellent torch.accelerator, une API introduite seulement dans PyTorch 2.6 — ça plante
+# au chargement ("module 'torch' has no attribute 'accelerator'") avec un torch plus
+# ancien comme celui fourni par l'index cu121. Deux options si tu veux la dernière
+# version de diffusers malgré tout : soit réinstaller torch>=2.6 (ex. index cu124/cu126),
+# soit laisser l'épinglage ci-dessous tel quel (recommandé, aucune contrainte de version
+# de torch).
+diffusers==0.30.3
+transformers==4.44.2
+peft==0.12.0
+# À installer depuis l'index CUDA 12.1 après torch : torchvision==0.20.1
+accelerate>=0.27
+safetensors>=0.4
+pillow>=10.0
