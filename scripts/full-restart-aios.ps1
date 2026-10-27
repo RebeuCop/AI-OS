@@ -18,19 +18,41 @@
 #      incoherent depuis plus de 20 minutes), ce script force un reset de la
 #      portion "active"/"queue" plutot que de laisser l'utilisateur deviner.
 #
+# Revu le 2026-10-28 apres un premier essai en conditions reelles : start-aios.ps1
+# peut echouer en silence (fenetre cachee, aucune trace nulle part tant que
+# ce fichier n'etait pas lu directement sur le poste). Deux changements :
+#   - le journal de ce script est desormais aussi copie dans Z:\AIOS\09_LOGS,
+#     donc lisible a distance (Tailscale/Nextcloud) sans avoir la main sur le
+#     poste physique ;
+#   - la sortie de start-aios.ps1 est capturee dans un fichier au lieu de
+#     disparaitre dans une fenetre cachee, et ses dernieres lignes sont
+#     ajoutees au journal si le gateway ne revient pas a temps ;
+#   - le delai d'attente par defaut est porte a 240 s : un demarrage a froid
+#     de Docker Desktop (jusqu'a 60 s) suivi du rechargement des modeles
+#     GROBID (jusqu'a 90 s) peut legitimement depasser 90 s.
+#
 # Ce script ne doit jamais etre lance automatiquement par le superviseur
 # (watch-aios.ps1) : c'est une action destructive a l'echelle du poste,
 # reservee a un clic humain explicite depuis le Centre de controle.
 
 param(
-  [int]$TimeoutSeconds = 90
+  [int]$TimeoutSeconds = 240
 )
 
 $ErrorActionPreference = 'Continue'
 $logDirectory = Join-Path $env:LOCALAPPDATA 'AIOS\bots\logs'
 New-Item -ItemType Directory -Force -Path $logDirectory | Out-Null
 $log = Join-Path $logDirectory 'full-restart.log'
-function Trace($message) { "$(Get-Date -Format s) $message" | Add-Content -LiteralPath $log -Encoding UTF8; Write-Host $message }
+$remoteLog = 'Z:\AIOS\09_LOGS\full-restart-last-run.log'
+try { New-Item -ItemType Directory -Force -Path (Split-Path -Parent $remoteLog) | Out-Null } catch {}
+try { Set-Content -LiteralPath $remoteLog -Value "=== Redemarrage complet demarre $(Get-Date -Format s) ===" -Encoding UTF8 } catch {}
+
+function Trace($message) {
+  $line = "$(Get-Date -Format s) $message"
+  $line | Add-Content -LiteralPath $log -Encoding UTF8
+  try { $line | Add-Content -LiteralPath $remoteLog -Encoding UTF8 } catch {}
+  Write-Host $message
+}
 
 Trace 'Redemarrage complet AIOS demande depuis le Centre de controle.'
 
@@ -40,6 +62,7 @@ Trace 'Redemarrage complet AIOS demande depuis le Centre de controle.'
 #    doit pas survivre non plus.
 $nodeTargets = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
   Where-Object { $_.CommandLine -like '*aios_gateway*' })
+if (-not $nodeTargets.Count) { Trace 'Aucun processus node AIOS trouve (deja arrete).' }
 foreach ($process in $nodeTargets) {
   try { Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop; Trace "Node arrete (PID $($process.ProcessId))." }
   catch { Trace "Echec arret node PID $($process.ProcessId) : $($_.Exception.Message)" }
@@ -50,14 +73,15 @@ foreach ($process in $nodeTargets) {
 #    d'un blocage qui survit a un simple redemarrage du gateway.
 $pythonTargets = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue |
   Where-Object { $_.CommandLine -like '*aios_gateway*scripts*' })
+if (-not $pythonTargets.Count) { Trace 'Aucun travailleur Python de aios_gateway trouve.' }
 foreach ($process in $pythonTargets) {
   try { Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop; Trace "Travailleur Python arrete (PID $($process.ProcessId)) : $($process.CommandLine)" }
   catch { Trace "Echec arret python PID $($process.ProcessId) : $($_.Exception.Message)" }
 }
 
-# 3. Arret du superviseur existant : il sera relance a l'etape 6 avec un
-#    etat propre plutot que de continuer a surveiller des processus qui
-#    viennent de disparaitre.
+# 3. Arret du superviseur existant : il sera relance plus bas (par start-aios.ps1
+#    et, en secours, par son propre bloc finally) avec un etat propre plutot
+#    que de continuer a surveiller des processus qui viennent de disparaitre.
 foreach ($watcherProcess in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
   Where-Object { $_.CommandLine -like '*watch-aios.ps1*' })) {
   try { Stop-Process -Id $watcherProcess.ProcessId -Force -ErrorAction Stop; Trace "Superviseur arrete (PID $($watcherProcess.ProcessId))." }
@@ -86,24 +110,37 @@ if (Test-Path -LiteralPath $governorFile) {
 }
 
 # 5. GROBID : redemarrage du conteneur, cause connue d'indisponibilite
-#    silencieuse apres une periode d'inactivite (cf. session du 2026-10-27).
-try { & docker restart aios-grobid 2>$null | Out-Null; Trace 'Conteneur GROBID redemarre.' } catch { Trace "GROBID non redemarre : $($_.Exception.Message)" }
+#    silencieuse apres une periode d'inactivite. La reussite reelle de la
+#    commande est verifiee (LASTEXITCODE) au lieu d'etre supposee.
+try {
+  & docker restart aios-grobid 2>$null | Out-Null
+  if ($LASTEXITCODE -eq 0) { Trace 'Conteneur GROBID redemarre.' }
+  else { Trace "Redemarrage GROBID : code de sortie $LASTEXITCODE (verifier Docker Desktop)." }
+}
+catch { Trace "GROBID non redemarre : $($_.Exception.Message)" }
 
 # 6. Relance complete : start-aios.ps1 remet en route Docker, les quatre
-#    cerveaux, le gateway, le superviseur, les routes Tailscale, etc. --
-#    chaque etape y verifie deja l'etat reel avant d'agir, rien n'est
-#    duplique.
+#    cerveaux, le gateway, le superviseur, les routes Tailscale, etc. Sa
+#    sortie est capturee (au lieu de disparaitre dans une fenetre cachee)
+#    pour pouvoir diagnostiquer un echec sans avoir la main sur le poste.
 $root = Split-Path -Parent $PSScriptRoot
 $starter = Join-Path $root 'scripts\start-aios.ps1'
-Trace 'Lancement de start-aios.ps1.'
-Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$starter`"" -WindowStyle Hidden | Out-Null
+$starterOut = Join-Path $logDirectory 'start-aios-captured.log'
+$starterErr = Join-Path $logDirectory 'start-aios-captured.err.log'
+Remove-Item -LiteralPath $starterOut, $starterErr -Force -ErrorAction SilentlyContinue
+Trace 'Lancement de start-aios.ps1 (sortie capturee).'
+Start-Process -FilePath 'powershell.exe' `
+  -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$starter`"" `
+  -WindowStyle Hidden -RedirectStandardOutput $starterOut -RedirectStandardError $starterErr | Out-Null
 
 # 7. Attente active du retour du gateway, pour ne jamais laisser croire a un
-#    redemarrage reussi qui a en realite echoue.
+#    redemarrage reussi qui a en realite echoue. 240 s par defaut : un
+#    demarrage a froid de Docker Desktop (jusqu'a 60 s) suivi du rechargement
+#    des modeles GROBID (jusqu'a 90 s) peut legitimement prendre ce temps.
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 $online = $false
 do {
-  Start-Sleep -Seconds 3
+  Start-Sleep -Seconds 5
   try {
     $response = Invoke-WebRequest -Uri 'http://127.0.0.1:8787/api/version' -TimeoutSec 3 -UseBasicParsing
     $online = ($response.StatusCode -eq 200)
@@ -111,5 +148,18 @@ do {
   catch { $online = $false }
 } until ($online -or ((Get-Date) -gt $deadline))
 
-if ($online) { Trace 'Gateway en ligne apres redemarrage complet.' }
-else { Trace "ANOMALIE : le gateway n'a pas repondu apres $TimeoutSeconds s. Verifier $log et le journal start-aios." }
+if ($online) {
+  Trace 'Gateway en ligne apres redemarrage complet.'
+}
+else {
+  Trace "ANOMALIE : le gateway n'a pas repondu apres $TimeoutSeconds s."
+  foreach ($captured in @($starterOut, $starterErr)) {
+    if (Test-Path -LiteralPath $captured) {
+      $tail = Get-Content -LiteralPath $captured -Tail 25 -ErrorAction SilentlyContinue
+      if ($tail) {
+        Trace "--- fin de $captured ---"
+        foreach ($tailLine in $tail) { Trace "  $tailLine" }
+      }
+    }
+  }
+}

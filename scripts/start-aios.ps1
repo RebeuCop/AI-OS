@@ -11,6 +11,19 @@ if (Test-Path -LiteralPath $gameModeFlag) {
   "$(Get-Date -Format s) démarrage AIOS ignoré : mode Jeu total actif" | Add-Content -LiteralPath $autoLog -Encoding UTF8
   exit 0
 }
+
+# Garde-fou de fiabilite (ajoute le 2026-10-28) : ce script tournait jusqu'ici
+# sans filet -- toute erreur non interceptee, meme profondement imbriquee,
+# arretait silencieusement TOUT le reste du demarrage (aucune trace, fenetre
+# cachee). Deja observe en conditions reelles : le superviseur et la console
+# vocale ne demarraient jamais sans qu'aucune ligne d'erreur n'apparaisse
+# nulle part. Avec l'exploitant parfois loin de son poste (en deplacement,
+# aucune main sur le PC), un echec muet est inacceptable : tout le corps du
+# script est donc enveloppe dans ce bloc, et le superviseur est relance dans
+# le bloc "finally" quoi qu'il arrive, pour que l'auto-reparation (GROBID
+# compris) reprenne meme si une etape plus haut a echoue.
+try {
+
 try {
   & docker desktop status | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Docker Desktop inactive' }
@@ -192,3 +205,27 @@ if (-not $localSttRunning) {
 
 $postRebootCheck = Join-Path $root 'scripts\verify-after-reboot.ps1'
 Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$postRebootCheck`"" -WindowStyle Hidden
+}
+catch {
+  "$(Get-Date -Format s) ERREUR FATALE pendant le demarrage AIOS : $($_.Exception.Message)" | Add-Content -LiteralPath $autoLog -Encoding UTF8
+  $trace = ($_.ScriptStackTrace -replace '\r?\n', ' | ')
+  "$(Get-Date -Format s) Pile d'appel : $trace" | Add-Content -LiteralPath $autoLog -Encoding UTF8
+  # Copie aussi dans Z:\AIOS (contrairement a %LOCALAPPDATA%, accessible a
+  # distance meme sans acces direct au poste).
+  try {
+    "$(Get-Date -Format s) ERREUR FATALE pendant le demarrage AIOS : $($_.Exception.Message) | Pile : $trace" | Add-Content -LiteralPath 'Z:\AIOS\09_LOGS\start-aios-last-error.log' -Encoding UTF8
+  } catch {}
+}
+finally {
+  # Le superviseur doit tourner meme si une etape precedente a echoue :
+  # watch-aios.ps1 porte deja son propre mutex global et se termine aussitot
+  # s'il tourne deja, donc le resolliciter ici sans condition est sans risque.
+  try {
+    $watcherSafety = Join-Path $root 'scripts\watch-aios.ps1'
+    if (Test-Path -LiteralPath $watcherSafety) {
+      $watcherSafetyArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$watcherSafety`""
+      if ($Headless) { $watcherSafetyArgs += ' -Headless' }
+      Start-Process -FilePath 'powershell.exe' -ArgumentList $watcherSafetyArgs -WindowStyle Hidden
+    }
+  } catch {}
+}
