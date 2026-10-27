@@ -70,6 +70,7 @@ import {createRobustnessLab} from './detector-robustness-lab.mjs';
 import {createSynthidBenchmarkLab} from './synthid-benchmark-lab.mjs';
 import {createPassageTranslator} from './passage-translation.mjs';
 import {createGatewayRestart} from './gateway-restart.mjs';
+import {createFullRestart} from './full-restart.mjs';
 import {auditExistingTranslations, enqueueDocumentTranslation, getAutomaticTranslationStatus, getDocumentTranslationStatus, listAutomaticTranslationQueue, processAutomaticTranslationQueue, recoverAutomaticTranslationQueue, seedAutomaticTranslationQueue, startAutomaticTranslationWatcher, translateLibraryDocument, translateAllEnglishDocuments, TRANSLATION_ROOT} from './document-translation.mjs';
 let libraryBatchTranslation = { status:'IDLE', started_at:null, finished_at:null, done:0, total:0, items:[] };
 function writeLibraryBatchState() {
@@ -279,6 +280,7 @@ const robustnessLab = createRobustnessLab();
 const synthidBenchmarkLab = createSynthidBenchmarkLab();
 const passageTranslator = createPassageTranslator();
 const gatewayRestart = createGatewayRestart();
+const fullRestart = createFullRestart();
 const thesisHypotheses = createThesisHypotheses();
 const PODCAST_SOURCE_WORKER = fileURLToPath(new URL('../scripts/resolve-podcast-sources-worker.mjs', import.meta.url));
 function resolvePodcastSourcesIsolated(input) {
@@ -1460,6 +1462,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && (url.pathname === '/api/control-center/restart' || url.pathname === '/voice-api/control-center/restart')) {
     try { return reply(res, 202, {success:true, ...gatewayRestart.request(await readJson(req))}); }
     catch (error) { return reply(res, 400, {success:false, error:'redémarrage refusé ('+error.message+')'}); }
+  }
+  // Redemarrage COMPLET (node + python + bail de ressource + GROBID),
+  // distinct du redemarrage cible ci-dessus : voir full-restart.mjs.
+  if (req.method === 'POST' && (url.pathname === '/api/control-center/full-restart' || url.pathname === '/voice-api/control-center/full-restart')) {
+    try { return reply(res, 202, {success:true, ...fullRestart.request(await readJson(req))}); }
+    catch (error) { return reply(res, 400, {success:false, error:'redémarrage complet refusé ('+error.message+')'}); }
   }
   if (req.method === 'GET' && (url.pathname === '/ecriture' || url.pathname === '/writing-studio' || url.pathname === '/ecriture.html')) {
     res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'}); return fs.createReadStream(path.join(PUBLIC, 'ecriture.html')).pipe(res);
