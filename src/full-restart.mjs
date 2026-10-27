@@ -66,6 +66,22 @@ export function createFullRestart({ script = SCRIPT, delayMs = DELAY_MS, spawnIm
           const child = spawnImpl('powershell.exe',
             ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script],
             { detached: true, stdio: 'ignore', windowsHide: true });
+          // Trace la creation reelle du processus (avec son PID) : un silence
+          // total dans le journal du script lui-meme (ce que Trace() ecrit
+          // dans full-restart-aios.ps1) ne permettait pas de distinguer
+          // "le script n'a jamais ete lance" de "le script a ete lance puis
+          // tue avant sa premiere ligne" (ex. antivirus/EDR bloquant un
+          // PowerShell detache sans fenetre qui arrete plusieurs processus).
+          // Avec cette trace cote Node, un spawn qui reussit mais dont le
+          // processus meurt tout de suite devient visible (exit trace
+          // ci-dessous), au lieu de rester un echec totalement muet.
+          trace({ at: new Date().toISOString(), action: 'full_restart_spawned', child_pid: child.pid ?? null });
+          child.on('error', (error) => {
+            trace({ at: new Date().toISOString(), action: 'full_restart_process_error', error: String(error.message || error) });
+          });
+          child.on('exit', (code, signal) => {
+            trace({ at: new Date().toISOString(), action: 'full_restart_process_exit', code, signal });
+          });
           child.unref();
         } catch (error) {
           trace({ at: new Date().toISOString(), action: 'full_restart_failed', error: String(error.message || error) });

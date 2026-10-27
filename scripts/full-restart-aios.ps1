@@ -167,6 +167,25 @@ try {
 }
 catch { Trace "Synthese vocale non redemarree : $($_.Exception.Message)" }
 
+# 5ter. AIOS Drive prive (app, base, cache, tache planifiee) : signale comme
+#       "degrade" sans mecanisme de reparation automatique cote superviseur
+#       (watch-aios.ps1 n'a pas d'entree Repair-Service pour aios-drive, voir
+#       system-control-center.mjs id='aios-drive') -- un redemarrage complet
+#       doit donc le relancer explicitement, pas seulement esperer que
+#       start-aios.ps1 le fasse en silence.
+foreach ($container in @('aios-drive-db', 'aios-drive-redis', 'aios-drive-app', 'aios-drive-cron')) {
+  try {
+    & docker restart $container 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { Trace "Conteneur AIOS Drive $container redemarre." }
+    else { Trace "Redemarrage $container : code de sortie $LASTEXITCODE (verifier Docker Desktop)." }
+  }
+  catch { Trace "$container non redemarre : $($_.Exception.Message)" }
+}
+# La base et le cache doivent etre prets avant que l'app et la tache planifiee
+# ne tentent de s'y connecter ; un court delai suffit, ce sont des conteneurs
+# locaux legers (pas un rechargement de modele comme GROBID).
+Start-Sleep -Seconds 3
+
 # 6. Relance complete : start-aios.ps1 remet en route Docker, les quatre
 #    cerveaux, le gateway, le superviseur, les routes Tailscale, etc. Sa
 #    sortie est capturee (au lieu de disparaitre dans une fenetre cachee)
