@@ -79,6 +79,19 @@ foreach ($process in $pythonTargets) {
   catch { Trace "Echec arret python PID $($process.ProcessId) : $($_.Exception.Message)" }
 }
 
+# 2bis. Arret d'Ollama. C'est un processus natif Windows (pas un conteneur
+#       Docker, pas filtre par la recherche python.exe ci-dessus) : un modele
+#       reste charge en VRAM ou un moteur bloque peut survivre a tout le reste
+#       de ce redemarrage sans cette etape. Relance a l'etape 5bis, avec les
+#       memes variables d'environnement que la reparation automatique du
+#       superviseur (watch-aios.ps1) pour rester coherent.
+$ollamaTargets = @(Get-CimInstance Win32_Process -Filter "Name='ollama.exe'" -ErrorAction SilentlyContinue)
+if (-not $ollamaTargets.Count) { Trace 'Aucun processus Ollama trouve (deja arrete).' }
+foreach ($process in $ollamaTargets) {
+  try { Stop-Process -Id $process.ProcessId -Force -ErrorAction Stop; Trace "Ollama arrete (PID $($process.ProcessId))." }
+  catch { Trace "Echec arret Ollama PID $($process.ProcessId) : $($_.Exception.Message)" }
+}
+
 # 3. Arret du superviseur existant : il sera relance plus bas (par start-aios.ps1
 #    et, en secours, par son propre bloc finally) avec un etat propre plutot
 #    que de continuer a surveiller des processus qui viennent de disparaitre.
@@ -118,6 +131,41 @@ try {
   else { Trace "Redemarrage GROBID : code de sortie $LASTEXITCODE (verifier Docker Desktop)." }
 }
 catch { Trace "GROBID non redemarre : $($_.Exception.Message)" }
+
+# 5bis. Relance immediate d'Ollama, d'Open WebUI et de la synthese vocale
+#       locale (TTS hors-ligne). start-aios.ps1 (etape 6) les verifie aussi,
+#       mais seulement par sondage de sante avec redemarrage conditionnel :
+#       un redemarrage COMPLET doit les relancer tout de suite, sans attendre
+#       qu'un sondage echoue. Memes commandes que Repair-Service dans
+#       watch-aios.ps1, pour rester coherent avec la reparation automatique.
+try {
+  $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+  if (Test-Path -LiteralPath $ollamaExe) {
+    $env:OLLAMA_LLM_LIBRARY = 'cuda_v13'
+    $env:CUDA_VISIBLE_DEVICES = '0'
+    $env:OLLAMA_MAX_LOADED_MODELS = '1'
+    $env:OLLAMA_NUM_PARALLEL = '1'
+    $env:OLLAMA_KEEP_ALIVE = '2m'
+    Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden | Out-Null
+    Trace 'Ollama relance (serve).'
+  }
+  else { Trace "Ollama non relance : executable introuvable ($ollamaExe)." }
+}
+catch { Trace "Echec de la relance d'Ollama : $($_.Exception.Message)" }
+
+try {
+  & docker restart open-webui 2>$null | Out-Null
+  if ($LASTEXITCODE -eq 0) { Trace 'Conteneur Open WebUI redemarre.' }
+  else { Trace "Redemarrage Open WebUI : code de sortie $LASTEXITCODE (verifier Docker Desktop)." }
+}
+catch { Trace "Open WebUI non redemarre : $($_.Exception.Message)" }
+
+try {
+  & docker restart aios-edge-tts 2>$null | Out-Null
+  if ($LASTEXITCODE -eq 0) { Trace 'Conteneur de synthese vocale locale (aios-edge-tts) redemarre.' }
+  else { Trace "Redemarrage synthese vocale : code de sortie $LASTEXITCODE (verifier Docker Desktop)." }
+}
+catch { Trace "Synthese vocale non redemarree : $($_.Exception.Message)" }
 
 # 6. Relance complete : start-aios.ps1 remet en route Docker, les quatre
 #    cerveaux, le gateway, le superviseur, les routes Tailscale, etc. Sa

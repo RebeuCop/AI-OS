@@ -16,9 +16,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // permanence, meme apres plusieurs "Redemarrer le gateway".
 //
 // Le script sous-jacent (scripts/full-restart-aios.ps1) arrete explicitement
-// tous les processus node ET python d'AIOS par ligne de commande, reinitialise
-// le bail de ressource, redemarre GROBID, puis relance tout via
-// start-aios.ps1. Memes contraintes de conception que gateway-restart.mjs :
+// tous les processus node ET python d'AIOS par ligne de commande (Ollama
+// compris, processus natif Windows distinct des conteneurs Docker),
+// reinitialise le bail de ressource, redemarre GROBID, Open WebUI et la
+// synthese vocale locale hors-ligne, puis relance tout via start-aios.ps1.
+// Memes contraintes de conception que gateway-restart.mjs :
 // processus detache (survit a la mort du gateway qui le lance), reponse HTTP
 // envoyee avant l'arret, confirmation explicite obligatoire.
 
@@ -41,7 +43,7 @@ export function createFullRestart({ script = SCRIPT, delayMs = DELAY_MS, spawnIm
         available: platform === 'win32' && fs.existsSync(script),
         script,
         requires_confirmation: true,
-        note: "Arrête tous les processus node et python d'AIOS (pas seulement le gateway), réinitialise le bail de ressource, redémarre GROBID, puis relance tout via start-aios.ps1. À utiliser quand « Redémarrer le gateway » seul ne suffit pas à débloquer la file de traitement.",
+        note: "Arrête tous les processus node et python d'AIOS (pas seulement le gateway), y compris Ollama, réinitialise le bail de ressource, redémarre GROBID, Open WebUI et la synthèse vocale locale hors-ligne, puis relance tout via start-aios.ps1. À utiliser quand « Redémarrer le gateway » seul ne suffit pas à débloquer la file de traitement.",
       };
     },
 
@@ -76,7 +78,7 @@ export function createFullRestart({ script = SCRIPT, delayMs = DELAY_MS, spawnIm
         requested_at: requestedAt,
         delay_ms: delayMs,
         pid: process.pid,
-        note: "Redémarrage complet lancé : arrêt de tous les processus AIOS (gateway, bots, travailleurs Python), puis relance intégrale. Compter jusqu'à 90 secondes avant le retour du gateway.",
+        note: "Redémarrage complet lancé : arrêt de tous les processus AIOS (gateway, bots, travailleurs Python, Ollama), redémarrage de GROBID, Open WebUI et la synthèse vocale locale, puis relance intégrale. Compter jusqu'à 4 minutes avant le retour du gateway (démarrage à froid de Docker Desktop et rechargement des modèles GROBID compris).",
       };
     },
   };
