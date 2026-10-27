@@ -10,7 +10,8 @@ const gateway=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const aios=path.resolve(gateway,'..','..','..');
 const versionPath=path.join(aios,'VERSION.json');
 const data=JSON.parse(fs.readFileSync(versionPath,'utf8'));
-data.version=version;data.channel=channel;data.released_at=new Date().toISOString().slice(0,10);data.components.gateway=version;
+const now=new Date();
+data.version=version;data.channel=channel;data.released_at=now.toISOString().slice(0,10);data.updated_at=now.toISOString();data.components.gateway=version;
 const writes=[
   [versionPath,JSON.stringify(data,null,2)+'\n'],
   [path.join(gateway,'package.json'),(()=>{const p=JSON.parse(fs.readFileSync(path.join(gateway,'package.json'),'utf8'));p.version=version;return JSON.stringify(p,null,2)+'\n'})()],
