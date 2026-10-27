@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {MODEL_POOL} from '../src/model-pool.mjs';
 assert.equal(MODEL_POOL.nemotron.models.doctoral_expert,'nemotron-3.5-lightning:30b-a3b-q4_K_M');
+assert.equal(MODEL_POOL.gemma.models.writing,'gemma3:27b-it-q4_K_M');
+assert.equal(MODEL_POOL.qwen.models.deep_analysis,'qwen3:30b-a3b-q4_K_M');
 const config=JSON.parse(fs.readFileSync(new URL('../config/nemotron-expert.json',import.meta.url),'utf8'));
 assert.equal(config.local.enabled,true);
 assert.deepEqual(config.local.purposes,['architecture','critique']);
