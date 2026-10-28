@@ -173,7 +173,34 @@ catch { Trace "Synthese vocale non redemarree : $($_.Exception.Message)" }
 #       system-control-center.mjs id='aios-drive') -- un redemarrage complet
 #       doit donc le relancer explicitement, pas seulement esperer que
 #       start-aios.ps1 le fasse en silence.
-foreach ($container in @('aios-drive-db', 'aios-drive-redis', 'aios-drive-app', 'aios-drive-cron')) {
+#
+#       Revu le 2026-10-28 : un premier essai a redemarre les quatre conteneurs
+#       presque simultanement avec seulement 3 s d'attente, et l'app restait
+#       en DEGRADED (jointe mais en erreur 5xx -- cf. system-control-center.mjs,
+#       checkService) apres coup : la base et le cache n'avaient probablement
+#       pas fini d'accepter des connexions quand l'app a demarre et tente sa
+#       premiere connexion. Sequence desormais en deux temps : base + cache
+#       d'abord, avec une attente active sur leur etat de sante Docker (pas un
+#       delai fixe suppose suffisant), puis app + tache planifiee, puis une
+#       attente active sur le point de sante HTTPS reel (le meme que celui
+#       affiche dans le Centre de controle) avant de continuer.
+function Wait-ContainerHealthy([string]$ContainerName, [int]$TimeoutSeconds = 30) {
+  $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+  do {
+    try {
+      $state = & docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' $ContainerName 2>$null
+      if ($LASTEXITCODE -eq 0) {
+        $state = $state.Trim()
+        if ($state -eq 'healthy' -or $state -eq 'running') { return $true }
+      }
+    }
+    catch {}
+    Start-Sleep -Seconds 2
+  } until ((Get-Date) -gt $deadline)
+  return $false
+}
+
+foreach ($container in @('aios-drive-db', 'aios-drive-redis')) {
   try {
     & docker restart $container 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) { Trace "Conteneur AIOS Drive $container redemarre." }
@@ -181,10 +208,41 @@ foreach ($container in @('aios-drive-db', 'aios-drive-redis', 'aios-drive-app', 
   }
   catch { Trace "$container non redemarre : $($_.Exception.Message)" }
 }
-# La base et le cache doivent etre prets avant que l'app et la tache planifiee
-# ne tentent de s'y connecter ; un court delai suffit, ce sont des conteneurs
-# locaux legers (pas un rechargement de modele comme GROBID).
-Start-Sleep -Seconds 3
+foreach ($container in @('aios-drive-db', 'aios-drive-redis')) {
+  if (Wait-ContainerHealthy $container 30) { Trace "$container pret." }
+  else { Trace "$container : pas confirme sain apres 30 s, on continue quand meme (l'app relancee ci-dessous reessaiera sa connexion)." }
+}
+
+foreach ($container in @('aios-drive-app', 'aios-drive-cron')) {
+  try {
+    & docker restart $container 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { Trace "Conteneur AIOS Drive $container redemarre." }
+    else { Trace "Redemarrage $container : code de sortie $LASTEXITCODE (verifier Docker Desktop)." }
+  }
+  catch { Trace "$container non redemarre : $($_.Exception.Message)" }
+}
+
+# Attente active sur le meme point de sante HTTPS que celui affiche dans le
+# Centre de controle (system-control-center.mjs, id='aios-drive'), pour
+# savoir reellement si le redemarrage a resolu le DEGRADED plutot que de le
+# supposer.
+$driveHealthy = $false
+$driveDeadline = (Get-Date).AddSeconds(30)
+do {
+  Start-Sleep -Seconds 3
+  try {
+    # Pas de -SkipCertificateCheck : ce parametre n'existe pas dans Windows
+    # PowerShell 5.1 (powershell.exe, utilise ici) et n'est de toute facon pas
+    # necessaire -- Tailscale emet un certificat HTTPS public valide pour ce
+    # nom (tailscale cert), identique a ce que system-control-center.mjs
+    # verifie deja sans desactiver la validation.
+    $driveResponse = Invoke-WebRequest -Uri 'https://rebeucop-pc.taila12652.ts.net:8443/' -TimeoutSec 4 -UseBasicParsing
+    if ($driveResponse.StatusCode -lt 500) { $driveHealthy = $true }
+  }
+  catch {}
+} until ($driveHealthy -or ((Get-Date) -gt $driveDeadline))
+if ($driveHealthy) { Trace 'AIOS Drive prive confirme joignable (plus en erreur 5xx).' }
+else { Trace 'ANOMALIE : AIOS Drive prive reste en erreur ou injoignable apres 30 s -- verifier les journaux du conteneur aios-drive-app (docker logs aios-drive-app).' }
 
 # 6. Relance complete : start-aios.ps1 remet en route Docker, les quatre
 #    cerveaux, le gateway, le superviseur, les routes Tailscale, etc. Sa
