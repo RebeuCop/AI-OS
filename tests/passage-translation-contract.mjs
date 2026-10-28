@@ -40,6 +40,14 @@ await withModelContent(
 );
 
 await withModelContent(
+  'Traduction française : Les enseignants utilisent l’intelligence artificielle générative selon leurs contextes professionnels.',
+  async () => {
+    const result = await translator.translate({text: english});
+    assert.match(result.translation, /enseignants utilisent/);
+    assert.equal(result.ambiguities[0].term, 'format de sortie');
+  },
+);
+await withModelContent(
   JSON.stringify({traduction: english, ambiguites: []}),
   async () => assert.rejects(
     translator.translate({text: english}),

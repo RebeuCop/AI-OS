@@ -110,7 +110,18 @@ export function createPassageTranslator({ endpoint = DEFAULT_ENDPOINT, model = D
           try {
             parsed = JSON.parse(first >= 0 && last > first ? withoutFence.slice(first, last + 1) : withoutFence);
           } catch {
-            throw new Error('réponse du modèle illisible');
+            // Certains modèles locaux respectent le fond mais omettent
+            // exceptionnellement l'enveloppe JSON. On n'accepte alors qu'une
+            // traduction française brute, sans accolade et de longueur
+            // cohérente ; tous les contrôles anti-copie et anti-invention
+            // ci-dessous restent appliqués.
+            const candidate = withoutFence.replace(/^(?:traduction(?: française)?|french translation)\s*:\s*/i, '').trim();
+            const lengthRatio = candidate.length / Math.max(1, text.length);
+            if (candidate && !/[{}]/.test(candidate) && looksFrench(candidate) && lengthRatio >= 0.35 && lengthRatio <= 2.8) {
+              parsed = { traduction: candidate, ambiguites: [{ terme: 'format de sortie', raison: 'Le modèle local a renvoyé une traduction brute sans enveloppe JSON ; contenu conservé après contrôles structurels.' }] };
+            } else {
+              throw new Error('réponse du modèle illisible');
+            }
           }
         }
         const translation = String(parsed.traduction || parsed.translation || '').trim();
