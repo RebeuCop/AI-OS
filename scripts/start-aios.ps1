@@ -40,8 +40,20 @@ for ($i = 0; $i -lt 30; $i++) {
 if ($LASTEXITCODE -eq 0) {
   # Services centraux et scientifiques : le Mode Jeu les arrête tous. Ils
   # doivent donc tous revenir avec AIOS, pas seulement WebUI et la voix.
-  & docker start open-webui aios-edge-tts aios-drive-db aios-drive-redis 2>$null | Out-Null
-  & docker start aios-drive-app aios-drive-cron aios-grobid 2>$null | Out-Null
+  # Demarrage idempotent, conteneur par conteneur. Deux declencheurs Windows
+  # peuvent lancer start-aios.ps1 presque simultanement au retour du mode Jeu.
+  # Dans ce cas, "docker start" peut signaler un port deja pris alors que le
+  # premier demarrage a reussi. Ce conflit ne doit jamais interrompre le reste
+  # d'AIOS (portail, superviseur, routes mobiles et files scientifiques).
+  foreach ($container in @('open-webui','aios-edge-tts','aios-drive-db','aios-drive-redis','aios-drive-app','aios-drive-cron','aios-grobid')) {
+    try {
+      $running = (& docker inspect -f '{{.State.Running}}' $container 2>$null | Select-Object -First 1)
+      if ([string]$running -ne 'true') { & docker start $container 2>$null | Out-Null }
+    }
+    catch {
+      "$(Get-Date -Format s) demarrage conteneur $container differe : $($_.Exception.Message)" | Add-Content -LiteralPath $autoLog -Encoding UTF8
+    }
+  }
   # GROBID (CRF) met jusqu'a ~90s a charger ses modeles apres un demarrage a froid.
   # Sans cette attente, la file de rapports documentaires commence a traiter des
   # PDF immediatement et chaque appel echoue silencieusement en UNAVAILABLE - le

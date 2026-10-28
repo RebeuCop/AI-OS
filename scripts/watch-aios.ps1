@@ -1,4 +1,4 @@
-﻿param(
+param(
   [int]$IntervalSeconds = 30,
   [int]$InitialDelaySeconds = 10,
   [switch]$Headless
@@ -144,6 +144,33 @@ function Get-PausedServices {
   if (-not (Test-Path -LiteralPath $pausePath)) { return @() }
   try {
     $value = Get-Content -LiteralPath $pausePath -Raw | ConvertFrom-Json
+    # Une garde podcast est temporaire. Si AIOS ou Windows redemarre avant
+    # sa levee, l'ancien fichier ne doit jamais laisser portal/tailscale en
+    # pause indefiniment (ecran blanc/502 sur telephone).
+    $guardExpired = $false
+    if ($value.podcast_guard_expires_at) {
+      try {
+        $guardExpired = ([datetime]::Parse([string]$value.podcast_guard_expires_at).ToUniversalTime() -le (Get-Date).ToUniversalTime())
+      }
+      catch { $guardExpired = $true }
+    }
+    if ($guardExpired) {
+      $remaining = @($value.services | Where-Object { $_ -notin @('portal','tailscale') })
+      $value.services = $remaining
+      foreach ($name in @('podcast_guard_token','podcast_guard_episode_id','podcast_guard_expires_at')) {
+        $value.PSObject.Properties.Remove($name)
+      }
+      if ($remaining.Count -eq 0) {
+        Remove-Item -LiteralPath $pausePath -Force -ErrorAction SilentlyContinue
+      }
+      else {
+        $temporary = "$pausePath.$PID.tmp"
+        $value | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $temporary -Encoding UTF8
+        Move-Item -LiteralPath $temporary -Destination $pausePath -Force
+      }
+      Add-History 'STALE_PAUSE_CLEARED' 'supervisor' 'Superviseur AIOS' 'Ancienne garde podcast expiree nettoyee automatiquement.'
+      return $remaining
+    }
     if ($value.services) { return @($value.services) }
     return @()
   }

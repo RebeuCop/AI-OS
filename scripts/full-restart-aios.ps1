@@ -56,6 +56,41 @@ function Trace($message) {
 
 Trace 'Redemarrage complet AIOS demande depuis le Centre de controle.'
 
+# Un redemarrage complet demande explicitement par l'utilisateur doit pouvoir
+# sortir d'un marqueur Jeu devenu orphelin. Sans ce nettoyage, start-aios.ps1
+# quitte avec le code 0 sans rien lancer et le portail reste en 502.
+$staleGameFlag = Join-Path $env:LOCALAPPDATA 'AIOS\game-mode.flag'
+if (Test-Path -LiteralPath $staleGameFlag) {
+  Remove-Item -LiteralPath $staleGameFlag -Force -ErrorAction SilentlyContinue
+  Trace 'Marqueur mode Jeu retire pour permettre le redemarrage complet demande.'
+}
+
+# Une garde podcast expiree ne doit pas neutraliser la reparation du portail
+# et de Tailscale apres le redemarrage.
+$pauseFile = 'Z:\AIOS\09_LOGS\supervision-pause.json'
+if (Test-Path -LiteralPath $pauseFile) {
+  try {
+    $pause = Get-Content -LiteralPath $pauseFile -Raw | ConvertFrom-Json
+    $expired = $false
+    if ($pause.podcast_guard_expires_at) {
+      try { $expired = ([datetime]::Parse([string]$pause.podcast_guard_expires_at).ToUniversalTime() -le (Get-Date).ToUniversalTime()) }
+      catch { $expired = $true }
+    }
+    if ($expired) {
+      $remaining = @($pause.services | Where-Object { $_ -notin @('portal','tailscale') })
+      $pause.services = $remaining
+      foreach ($name in @('podcast_guard_token','podcast_guard_episode_id','podcast_guard_expires_at')) { $pause.PSObject.Properties.Remove($name) }
+      if ($remaining.Count -eq 0) { Remove-Item -LiteralPath $pauseFile -Force }
+      else {
+        $temporaryPause = "$pauseFile.$PID.tmp"
+        $pause | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $temporaryPause -Encoding UTF8
+        Move-Item -LiteralPath $temporaryPause -Destination $pauseFile -Force
+      }
+      Trace 'Ancienne garde podcast expiree nettoyee.'
+    }
+  } catch { Trace "Nettoyage de la garde podcast ignore : $($_.Exception.Message)" }
+}
+
 # 1. Arret de tous les processus Node d'AIOS (gateway + bots), identifies par
 #    leur ligne de commande plutot que par le seul port 8787 : un bot
 #    Telegram (these/enseignement/anglais) ou une instance mal reconnue ne
