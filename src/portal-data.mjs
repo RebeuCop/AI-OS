@@ -1,6 +1,8 @@
 ﻿import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline';
+import {once} from 'node:events';
 import {applyLibraryClassifications, CLASSIFICATION_SECTIONS} from './library-classification.mjs';
 
 export const LIBRARY_ROOTS = {
@@ -102,6 +104,7 @@ export function upsertLibraryReferences(items, {origin='manual'} = {}) {
 
 function virtualReferenceFiles() {
   return readReferenceRegistry().references
+    .filter(reference => reference.hidden !== true)
     .filter(reference => !(reference.local_path && fs.existsSync(reference.local_path)))
     .map(reference => ({
     id: Buffer.from(JSON.stringify({root:'references', relative:reference.id}), 'utf8').toString('base64url'),
@@ -217,7 +220,7 @@ function walkFiles(rootKey, definition, limit, output, relative = '') {
     if (metadata.report_processing === 'COMPLETE') collections.push('analyzed');
     output.push({
       id: encodeId(rootKey, childRelative),
-      name: libraryDisplayName(entry.name),
+      name: cleanText(metadata.title, 800) || libraryDisplayName(entry.name),
       filename: entry.name,
       section: displaySection,
       storage_section: rootKey,
@@ -281,7 +284,7 @@ export function listLibrary({limit = 1500, roots = LIBRARY_ROOTS} = {}) {
   const files = [];
   for (const [rootKey, definition] of Object.entries(roots)) walkFiles(rootKey, definition, limit, files);
   for (const reference of readReferenceRegistry().references) {
-    if (!reference.local_path || !fs.existsSync(reference.local_path)) continue;
+    if (reference.hidden === true || !reference.local_path || !fs.existsSync(reference.local_path)) continue;
     const id=libraryIdForPath(reference.local_path,roots),file=files.find(item=>item.id===id);
     if (!file) continue;
     file.reference_id=reference.id;file.source_identity_status=reference.evidence_status||file.source_identity_status;
@@ -344,6 +347,94 @@ export function listLibrary({limit = 1500, roots = LIBRARY_ROOTS} = {}) {
     .filter(definition => definition.count > 0 || ['intake','reports','working','reading','university_access','fulltext','analyzed'].includes(definition.id));
   const canonicalSources = files.filter(file => file.asset_kind === 'scientific_source' && file.canonical_source !== false);
   return {generated_at:new Date().toISOString(),files,sections,accepted_extensions:[...ACCEPTED_EXTENSIONS],summary:{scientific_sources:canonicalSources.length,local_scientific_sources:canonicalSources.filter(file=>!file.virtual_reference).length,reference_only:canonicalSources.filter(file=>file.virtual_reference).length,reports:reportAssets.length,translations:translationAssets.length,working_documents:files.filter(file=>file.asset_kind==='working_document').length}};
+}
+
+function metadataStoragePath(fullPath) {
+  const adjacent = String(fullPath) + '.meta.json';
+  const queued = reportQueueMetadataPath(fullPath);
+  if (fs.existsSync(adjacent)) return adjacent;
+  if (fs.existsSync(queued)) return queued;
+  return adjacent;
+}
+
+function writeJsonAtomic(file, value) {
+  fs.mkdirSync(path.dirname(file), {recursive:true});
+  const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+  fs.renameSync(temporary, file);
+}
+
+export function updateLibraryMetadata(input, roots=LIBRARY_ROOTS) {
+  if (input?.human_confirmation !== true) throw new Error('confirmation humaine requise');
+  const resolved=resolveLibraryFile(input.id, roots);
+  if (['reports','translations'].includes(resolved.section)) throw new Error('les métadonnées se modifient depuis la source scientifique');
+  const file=metadataStoragePath(resolved.fullPath);
+  const current=readAdjacentMetadata(resolved.fullPath);
+  const year=cleanText(input.year,8);
+  const next={...current,
+    title:cleanText(input.title,800),
+    authors:cleanList(Array.isArray(input.authors)?input.authors:String(input.authors||'').split(/[,;\n]/),30),
+    year:/^\d{4}$/.test(year)?year:'', doi:normalizeDoi(input.doi),
+    document_type:cleanText(input.document_type,120), language:cleanText(input.language,20),
+    priority:['high','medium','low'].includes(input.priority)?input.priority:(current.priority||'medium'),
+    public_summary:cleanText(input.public_summary,5000), thesis_interest:cleanText(input.thesis_interest,4000),
+    linked_hypotheses:cleanList(input.linked_hypotheses,4).filter(value=>/^H[1-4]$/i.test(value)).map(value=>value.toUpperCase()),
+    linked_concepts:cleanList(input.linked_concepts,20),
+    access_status:ACCESS_STATUSES.has(input.access_status)?input.access_status:(current.access_status||'local_copy'),
+    metadata_updated_at:new Date().toISOString(), metadata_updated_by:'human_library_editor'
+  };
+  writeJsonAtomic(file,next);
+  return {success:true,id:input.id,metadata_path:file,metadata:next};
+}
+
+async function purgeRagIndex(indexPath, sourcePath, sha256, archivePath) {
+  if (!fs.existsSync(indexPath)) return 0;
+  const temporary=`${indexPath}.${process.pid}.tmp`;
+  const output=fs.createWriteStream(temporary,{encoding:'utf8'}); let removed=0;
+  const lines=readline.createInterface({input:fs.createReadStream(indexPath,{encoding:'utf8'}),crlfDelay:Infinity});
+  for await (const line of lines) {
+    let reject=false;
+    try { const row=JSON.parse(line); reject=path.resolve(String(row.source_path||''))===path.resolve(sourcePath)||String(row.document_sha256||'')===sha256; }
+    catch { reject=line.includes(sourcePath)||Boolean(sha256&&line.includes(sha256)); }
+    if (reject) { removed++; continue; }
+    if (!output.write(line+'\n')) await once(output,'drain');
+  }
+  await new Promise((resolve,reject)=>output.end(error=>error?reject(error):resolve()));
+  if (removed) {
+    fs.copyFileSync(indexPath,path.join(archivePath,path.basename(indexPath)+'.before-removal'));
+    fs.renameSync(temporary,indexPath);
+  } else fs.rmSync(temporary,{force:true});
+  return removed;
+}
+
+export async function archiveLibraryDocument(input, options={}) {
+  if (input?.human_confirmation !== true) throw new Error('confirmation humaine requise');
+  const roots=options.roots||LIBRARY_ROOTS, resolved=resolveLibraryFile(input.id,roots);
+  if (['reports','translations'].includes(resolved.section)) throw new Error('retirez la source scientifique plutôt que son rapport ou sa traduction');
+  const metadata=readAdjacentMetadata(resolved.fullPath), sha256=cleanText(metadata.sha256||metadata.source_sha256,128);
+  const when=new Date().toISOString(), slug=path.basename(resolved.fullPath,path.extname(resolved.fullPath)).replace(/[^a-z0-9_-]+/gi,'-').slice(0,80);
+  const trashRoot=options.trashRoot||'Z:\\AIOS\\99_ARCHIVES\\LIBRARY_TRASH';
+  const archivePath=path.join(trashRoot,when.replace(/[:.]/g,'-')+'-'+slug); fs.mkdirSync(archivePath,{recursive:true});
+  const candidates=[resolved.fullPath,String(resolved.fullPath)+'.meta.json',reportQueueMetadataPath(resolved.fullPath),metadata.report_json,metadata.report_markdown].filter(Boolean);
+  const moved=[];
+  for (const candidate of [...new Set(candidates.map(String))]) {
+    if (!fs.existsSync(candidate)) continue;
+    let destination=path.join(archivePath,path.basename(candidate));
+    if (fs.existsSync(destination)) destination=path.join(archivePath,`${moved.length}-${path.basename(candidate)}`);
+    fs.renameSync(candidate,destination); moved.push({from:candidate,to:destination});
+  }
+  const indexes=options.indexPaths||[
+    'Z:\\AIOS\\07_MEMOIRE\\RAG\\pilot-provenance-index.jsonl',
+    'Z:\\AIOS\\07_MEMOIRE\\RAG\\verified-scientific-index.jsonl',
+    'Z:\\AIOS\\07_MEMOIRE\\RAG\\live-library-index.jsonl'
+  ];
+  const rag_removed={}; for(const index of indexes) rag_removed[index]=await purgeRagIndex(index,resolved.fullPath,sha256,archivePath);
+  const registry=readReferenceRegistry(); let registry_changed=false;
+  for(const reference of registry.references){if(reference.local_path&&path.resolve(reference.local_path)===path.resolve(resolved.fullPath)){reference.hidden=true;reference.archived_at=when;reference.archive_reason=cleanText(input.reason,500)||'Retrait manuel de la bibliothèque';registry_changed=true;}}
+  if(registry_changed)writeReferenceRegistry(registry);
+  const manifest={schema_version:'1.0',archived_at:when,reason:cleanText(input.reason,500)||'Retrait manuel de la bibliothèque',recoverable:true,source_path:resolved.fullPath,sha256,moved,rag_removed};
+  writeJsonAtomic(path.join(archivePath,'archive-manifest.json'),manifest);
+  return {success:true,recoverable:true,archive_path:archivePath,moved,rag_removed};
 }
 
 export function resolveLibraryFile(id, roots = LIBRARY_ROOTS) {

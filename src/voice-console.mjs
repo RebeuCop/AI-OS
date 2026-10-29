@@ -9,7 +9,7 @@ import { orchestrateThesisTask } from './director-orchestrator.mjs';
 import {routeConversation} from './conversation-director.mjs';
 import {listPassagesForSource,retrievePassages,ragContext} from './provenance-rag.mjs';
 import { describeKnowledgeLibraryItem, extendKnowledgeLibrary, getKnowledgeLibraryItem } from './knowledge-library.mjs';
-import {attachLibraryReferenceUpload, libraryIdForPath, listArchives, listLibrary, resolveLibraryFile, storeLibraryUpload, upsertLibraryReferences} from './portal-data.mjs';
+import {archiveLibraryDocument, attachLibraryReferenceUpload, libraryIdForPath, listArchives, listLibrary, resolveLibraryFile, storeLibraryUpload, updateLibraryMetadata, upsertLibraryReferences} from './portal-data.mjs';
 import {createUniversityAccessQueue} from './university-access-queue.mjs';
 import {classifyLibraryDocument} from './library-classification.mjs';
 import {getDocumentAnalysisStatus, getDocumentReport, getLibraryRagStatus, listDocumentAnalysisQueue, listReportEnhancementQueue, pauseDocumentWorkers, queuePendingRagIndexes, queuePendingReportEnhancements, queuePendingReports, requestDocumentReport, requestReportEnhancement, resolveAnnotatedReportPdf, setHumanDocumentVerification, startDocumentReportWatcher} from './document-reports.mjs';
@@ -2028,6 +2028,16 @@ const server = http.createServer(async (req, res) => {
     if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{success:false,error:'accès refusé'});
     try { return reply(res, 200, universityAccessQueue.update(await readJson(req))); }
     catch (error) { return reply(res, 400, {success:false,error:error.message}); }
+  }
+  if (req.method === 'PATCH' && (url.pathname === '/api/library/metadata' || url.pathname === '/voice-api/library/metadata')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{success:false,error:'accès refusé'});
+    try { return reply(res,200,updateLibraryMetadata(await readJson(req))); }
+    catch(error){return reply(res,400,{success:false,error:error.message});}
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/library/archive' || url.pathname === '/voice-api/library/archive')) {
+    if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{success:false,error:'accès refusé'});
+    try { return reply(res,200,await archiveLibraryDocument(await readJson(req))); }
+    catch(error){return reply(res,400,{success:false,error:error.message});}
   }
   if (req.method === 'GET' && (url.pathname === '/api/library' || url.pathname === '/voice-api/library')) {
     try { return reply(res, 200, listLibrary()); }
