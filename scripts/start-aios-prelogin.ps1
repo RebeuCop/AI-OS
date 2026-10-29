@@ -6,6 +6,27 @@ $log = Join-Path $logDirectory 'prelogin-startup.log'
 $gameModeFlag = Join-Path $env:LOCALAPPDATA 'AIOS\game-mode.flag'
 
 "$(Get-Date -Format o) demarrage AIOS avant connexion demande" | Add-Content -LiteralPath $log -Encoding UTF8
+
+# Le gardien d'alimentation est volontairement independant des services lourds.
+# Le lancer avant la garde du mode Jeu garantit que le PC reste joignable depuis
+# Telegram/VPS apres un redemarrage, meme si le verrou Jeu est encore present.
+$powerGuardian = 'Z:\AIOS\08_CLOUD\VPS_HYBRIDE\windows\run-power-guardian.ps1'
+$guardianLauncher = 'Z:\AIOS\08_CLOUD\VPS_HYBRIDE\windows\launch-power-guardian-hidden.vbs'
+$hybridConfig = Join-Path $env:LOCALAPPDATA 'AIOS\hybrid-worker\worker.clixml'
+if ((Test-Path -LiteralPath $powerGuardian) -and (Test-Path -LiteralPath $hybridConfig)) {
+  try {
+    if (Test-Path -LiteralPath $guardianLauncher) {
+      Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList "`"$guardianLauncher`"" -WindowStyle Hidden
+    }
+    else {
+      Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$powerGuardian`" -IntervalSeconds 5" -WindowStyle Hidden
+    }
+    "$(Get-Date -Format o) gardien alimentation VPS verifie avant selection du mode" | Add-Content -LiteralPath $log -Encoding UTF8
+  }
+  catch {
+    "$(Get-Date -Format o) gardien alimentation VPS non lance : $($_.Exception.Message)" | Add-Content -LiteralPath $log -Encoding UTF8
+  }
+}
 if (Test-Path -LiteralPath $gameModeFlag) {
   "$(Get-Date -Format o) démarrage annulé : mode Jeu total actif" | Add-Content -LiteralPath $log -Encoding UTF8
   exit 0
