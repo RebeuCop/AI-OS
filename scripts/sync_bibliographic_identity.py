@@ -23,7 +23,16 @@ import hashlib
 import json
 import os
 
-BASE = os.path.expanduser('~/mnt/z')
+def detect_base():
+    configured = os.environ.get('AIOS_MOUNT_ROOT', '').strip()
+    if configured:
+        return configured
+    if os.name == 'nt' and os.path.isdir(r'Z:\AIOS'):
+        return 'Z:\\'
+    return os.path.expanduser('~/mnt/z')
+
+
+BASE = detect_base()
 REPORTS_ROOT = os.path.join(BASE, 'AIOS', '03_CORPUS', '03_RAPPORTS_DOCUMENTAIRES')
 REPORT_QUEUE_ROOT = os.path.join(BASE, 'AIOS', '03_CORPUS', '02_FILE_ANALYSE')
 
@@ -81,6 +90,10 @@ def pick_identity(report):
 
     return {
         'authors': authors, 'year': year, 'doi': doi, 'title': title,
+        'container_title': best.get('container_title') or best.get('container-title') or '',
+        'publisher': best.get('publisher') or '', 'volume': str(best.get('volume') or ''),
+        'issue': str(best.get('issue') or ''), 'pages': best.get('pages') or best.get('page') or '',
+        'url': best.get('url') or best.get('URL') or '',
         'source_label': source_label, 'identity_status': status,
     }
 
@@ -88,6 +101,7 @@ def pick_identity(report):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--quiet', action='store_true', help='sortie JSON uniquement')
     args = parser.parse_args()
 
     reports = glob.glob(os.path.join(REPORTS_ROOT, '**', '*.json'), recursive=True)
@@ -139,9 +153,25 @@ def main():
         if not meta.get('doi') and identity['doi']:
             meta['doi'] = identity['doi']
             changed_fields.append('doi')
-        if not meta.get('expected_title') and identity['title']:
+        if not (meta.get('title') or meta.get('expected_title')) and identity['title']:
             meta['expected_title'] = identity['title']
             changed_fields.append('expected_title')
+        for field in ('container_title', 'publisher', 'volume', 'issue', 'pages', 'url'):
+            if not meta.get(field) and identity.get(field):
+                meta[field] = identity[field]
+                changed_fields.append(field)
+
+        core = {'title': bool(meta.get('title') or meta.get('expected_title')), 'authors': bool(meta.get('authors')),
+                'year': bool(meta.get('year')), 'identifier': bool(meta.get('doi') or meta.get('url'))}
+        score = sum((30, 30, 20, 20)[i] for i, ok in enumerate(core.values()) if ok)
+        missing = [key for key, ok in core.items() if not ok]
+        robot_changed = (meta.get('bibliographic_completeness_percent') != score or meta.get('bibliographic_missing_fields') != missing)
+        meta['bibliographic_completeness_percent'] = score
+        meta['bibliographic_missing_fields'] = missing
+        meta['bibliographic_robot_status'] = 'COMPLETE' if score == 100 else 'PARTIAL'
+        meta['bibliographic_robot_checked_at'] = dt.datetime.now().astimezone().isoformat(timespec='seconds')
+        if robot_changed:
+            changed_fields.append('bibliographic_quality')
 
         if not changed_fields:
             stats['meta_unchanged_already_filled'] += 1
@@ -167,10 +197,11 @@ def main():
         stats['meta_updated'] += 1
 
     print(json.dumps({'stats': stats, 'mode': 'APPLY' if args.apply else 'DRY_RUN'}, ensure_ascii=False, indent=2))
-    print('\n--- Détail des mises à jour ---')
-    for u in updates:
-        print(f"[{u['source_label']} / {u['identity_status']} / {u['resolution']}] {u['meta_path']}")
-        print(f"   champs ajoutés: {u['changed_fields']}  -> {u['preview']}")
+    if not args.quiet:
+        print('\n--- Détail des mises à jour ---')
+        for u in updates:
+            print(f"[{u['source_label']} / {u['identity_status']} / {u['resolution']}] {u['meta_path']}")
+            print(f"   champs ajoutés: {u['changed_fields']}  -> {u['preview']}")
 
 
 if __name__ == '__main__':

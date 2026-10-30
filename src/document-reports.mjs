@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {RESOURCE_PRIORITIES,getResourceGovernorState,isHeavyWorkAllowed,releaseHeavyWorkload,requestHeavyWorkload} from './resource-governor.mjs';
+import {runLibraryMetadataRobot} from './library-metadata-robot.mjs';
 
 export const REPORT_ROOT = 'Z:\\AIOS\\03_CORPUS\\03_RAPPORTS_DOCUMENTAIRES';
 export const REPORT_QUEUE_ROOT = 'Z:\\AIOS\\03_CORPUS\\02_FILE_ANALYSE';
@@ -93,7 +94,7 @@ function launch(metaPath) {
     // La minuterie périodique lance le prochain document après refroidissement.
   };
   child.once('error', release);
-  child.once('close', code => { release(); if (code === 0) setTimeout(() => queuePendingRagIndexes({limit:1}), 500).unref(); });
+  child.once('close', code => { release(); if (code === 0) { setTimeout(() => queuePendingRagIndexes({limit:1}), 500).unref(); setTimeout(() => runLibraryMetadataRobot({reason:'document_report_completed'}), 2_000).unref(); } });
   return true;
 }
 

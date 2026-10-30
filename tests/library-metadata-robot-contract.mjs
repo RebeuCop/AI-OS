@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {getLibraryMetadataRobotState,__test} from '../src/library-metadata-robot.mjs';
+const state=getLibraryMetadataRobotState();
+assert.equal(state.policy.additive_only,true);
+assert.equal(state.policy.human_metadata_preserved,true);
+assert.equal(state.policy.missing_values_are_never_invented,true);
+assert.ok(__test.interval>=30*60*1000);
+assert.ok(fs.existsSync(__test.script));
+const script=fs.readFileSync(__test.script,'utf8');
+assert.match(script,/detect_base/);
+assert.match(script,/bibliographic_completeness_percent/);
+assert.match(script,/AIOS_MOUNT_ROOT/);
+console.log('library-metadata-robot-contract: OK');

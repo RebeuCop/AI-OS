@@ -10,6 +10,7 @@ import {routeConversation} from './conversation-director.mjs';
 import {listPassagesForSource,retrievePassages,ragContext} from './provenance-rag.mjs';
 import { describeKnowledgeLibraryItem, extendKnowledgeLibrary, getKnowledgeLibraryItem } from './knowledge-library.mjs';
 import {archiveLibraryDocument, attachLibraryReferenceUpload, libraryIdForPath, listArchives, listLibrary, resolveLibraryFile, storeLibraryUpload, updateLibraryMetadata, upsertLibraryReferences} from './portal-data.mjs';
+import {getLibraryMetadataRobotState,runLibraryMetadataRobot,startLibraryMetadataRobot} from './library-metadata-robot.mjs';
 import {createUniversityAccessQueue} from './university-access-queue.mjs';
 import {classifyLibraryDocument} from './library-classification.mjs';
 import {getDocumentAnalysisStatus, getDocumentReport, getLibraryRagStatus, listDocumentAnalysisQueue, listReportEnhancementQueue, pauseDocumentWorkers, queuePendingRagIndexes, queuePendingReportEnhancements, queuePendingReports, requestDocumentReport, requestReportEnhancement, resolveAnnotatedReportPdf, setHumanDocumentVerification, startDocumentReportWatcher} from './document-reports.mjs';
@@ -2029,6 +2030,8 @@ const server = http.createServer(async (req, res) => {
     try { return reply(res, 200, universityAccessQueue.update(await readJson(req))); }
     catch (error) { return reply(res, 400, {success:false,error:error.message}); }
   }
+  if (req.method === 'GET' && (url.pathname === '/api/library/metadata-robot' || url.pathname === '/voice-api/library/metadata-robot')) return reply(res,200,getLibraryMetadataRobotState());
+  if (req.method === 'POST' && (url.pathname === '/api/library/metadata-robot/run' || url.pathname === '/voice-api/library/metadata-robot/run')) { if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{success:false,error:'accès refusé'}); return reply(res,202,runLibraryMetadataRobot({reason:'manual_api'})); }
   if (req.method === 'PATCH' && (url.pathname === '/api/library/metadata' || url.pathname === '/voice-api/library/metadata')) {
     if(!trustedPodcastRequest(req,{mutation:true}))return reply(res,403,{success:false,error:'accès refusé'});
     try { return reply(res,200,updateLibraryMetadata(await readJson(req))); }
@@ -2377,6 +2380,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`AIOS Voice Console : http://127.0.0.1:${PORT}`);
   startDocumentReportWatcher();
+  startLibraryMetadataRobot();
   setImmediate(()=>{try{auditExistingTranslations();}catch{}});
   startAutomaticTranslationWatcher(listLibrary,{canRun:isHeavyWorkAllowed});
   startDoctoralSandboxAutomation({chat:doctoralAnalysisChat,endpoint:OLLAMA});

@@ -96,6 +96,20 @@ if suggestions:
         p.add_run(str(item.get('title') or 'Illustration')).bold=True
         p.add_run(' — '+str(item.get('purpose') or '')+' Auteur, provenance, licence et droit de réutilisation obligatoires avant insertion.')
 
+bilingual_quotes = writing.get('bilingual_quotes') or []
+if bilingual_quotes:
+    doc.add_heading('Citations bilingues proposées', level=2)
+    plain_paragraph('L’extrait original demeure la citation scientifique. Sa traduction française est placée en note de bas de page et doit être validée avant intégration définitive.', style='Intense Quote')
+    for item in bilingual_quotes:
+        original=str(item.get('quote_original') or '').strip()
+        citation=str(item.get('citation') or '').strip()
+        marker=str(item.get('footnote_marker') or '')
+        if not original or not marker: continue
+        block=len(re.findall(r"[A-Za-zÀ-ÿ0-9]+", original)) >= 40
+        rendered=original if block else '“'+original+'”'
+        p=plain_paragraph(rendered+' '+citation+' '+marker, style='Intense Quote' if block else None)
+        p.paragraph_format.left_indent=Cm(1.2) if block else Cm(0)
+
 doc.add_page_break(); doc.add_heading('Bibliographie', level=1)
 plain_paragraph(writing.get('bibliography_warning') or 'Références générées à partir des métadonnées disponibles ; contrôle humain requis avant dépôt.', style='Intense Quote')
 for entry in writing.get('bibliography') or []:
@@ -113,3 +127,11 @@ for src in run.get('sources') or []:
     url=meta.get('url') or (('https://doi.org/'+str(meta.get('doi')).replace('https://doi.org/','')) if meta.get('doi') else '') or src.get('source_path','')
     note=', '.join(str(x) for x in [meta.get('title') or Path(src.get('source_path','Source documentaire')).name,meta.get('year') or 's. d.',where,url,'auteur à identifier manuellement'] if x)
     tmp=output.with_suffix('.footnote.tmp.docx'); subprocess.run([sys.executable,str(helper),str(output),'--kind','footnote','--marker',marker,'--text',note,'--out',str(tmp)],check=True,stdout=subprocess.DEVNULL); tmp.replace(output)
+
+for item in writing.get('bilingual_quotes') or []:
+    marker=str(item.get('footnote_marker') or '')
+    translation=str(item.get('translation_fr') or '').strip()
+    if not marker or not translation or not helper.exists(): continue
+    label='Notre traduction.' if item.get('translation_status')=='HUMAN_VALIDATED' else 'Traduction de travail produite par AIOS ; à valider avant dépôt.'
+    note=f'Traduction française : « {translation} » {label}'
+    tmp=output.with_suffix('.translation-footnote.tmp.docx'); subprocess.run([sys.executable,str(helper),str(output),'--kind','footnote','--marker',marker,'--text',note,'--out',str(tmp)],check=True,stdout=subprocess.DEVNULL); tmp.replace(output)

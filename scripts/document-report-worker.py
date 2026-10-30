@@ -320,6 +320,11 @@ def crossref(pages, source_path=None):
             "year": dates[0][0] if dates and dates[0] else None,
             "container_title": (message.get("container-title") or [""])[0],
             "publisher": message.get("publisher") or "",
+            "volume": message.get("volume") or "",
+            "issue": message.get("issue") or "",
+            "pages": message.get("page") or "",
+            "type": message.get("type") or "",
+            "url": message.get("URL") or "",
         }
         if source_path and verified["title"]:
             source_tokens = {item for item in norm(re.sub(r"[_-]+", " ", source_path.stem)).split() if len(item) > 2}
