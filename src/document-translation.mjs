@@ -109,6 +109,7 @@ export function enqueueDocumentTranslation(libraryId, options = {}) {
   const id = String(libraryId || '').trim();
   if (!id) throw new Error('identifiant de bibliothèque absent');
   const source = resolveLibraryFile(id);
+  if (isDerivedDocument(source)) return {queued:false, reason:'document_derive'};
   const extension = path.extname(source.name).toLowerCase();
   if (!SUPPORTED_EXTENSIONS.has(extension)) return {queued:false, reason:'format_non_pris_en_charge'};
   const digest = sha256File(source.fullPath);
@@ -312,7 +313,7 @@ function renderHtml(state) {
   const content = [...pages.entries()].map(([page, chunks]) => `
     <section id="page-${page}">
       <h2>Page originale ${page || 'non repérée'}</h2>
-      ${chunks.map(chunk => `<p data-chunk="${escapeHtml(chunk.id)}">${escapeHtml(chunk.translation || '')}</p>`).join('\n')}
+      ${chunks.map(chunk => chunk.untranslated ? `<p data-chunk="${escapeHtml(chunk.id)}" class="non-traduit">[Passage non traduit automatiquement : consulter l’original, page ${escapeHtml(chunk.page || 'non repérée')}.]</p>` : `<p data-chunk="${escapeHtml(chunk.id)}">${escapeHtml(chunk.translation || '')}</p>`).join('\n')}
     </section>`).join('\n');
   const ambiguities = state.chunks.flatMap(chunk => (chunk.ambiguities || []).map(item => ({ ...item, page: chunk.page }))).slice(0, 200);
   const coverageNotice = state.pages_without_text?.length
@@ -330,9 +331,32 @@ export function getDocumentTranslationStatus(libraryId) {
   return { status: state.status, completed: state.completed, total: state.chunks?.length || 0, page_count: state.page_count || 0, pages_without_text: state.pages_without_text || [], extraction_engine: state.extraction_engine || 'legacy_unknown', extraction_quality: state.extraction_quality || null, source_sha256: digest, translation_library_id: state.translation_library_id || '', output_path: state.output_path || '', model: state.model || '', reliability:state.translation_reliability || null };
 }
 
+// Les rapports, PDF surlignés et traductions produits par AIOS sont des
+// dérivés : les traduire doublonne une traduction de la source et fausse les
+// compteurs (cas du 26/10 : un PDF surligné resté « en cours » cinq jours).
+export function isDerivedDocument(source = {}) {
+  const name = String(source.name || ''), full = String(source.fullPath || source.path || '').replace(/\//g, '\\');
+  return /\.passages-surlignes\.pdf$/i.test(name) || /__fr_aios\.html$/i.test(name) ||
+    /\\03_RAPPORTS_DOCUMENTAIRES\\|\\04_TRADUCTIONS_AUTOMATIQUES\\/i.test(full);
+}
+
+// Les tables des matières contiennent des points de conduite (« . . . . . ») ;
+// le modèle local les répète sans fin et renvoie une réponse illisible, ce qui
+// bloquait l'OCDE 2026 au segment 32 sur 972. On les réduit avant l'envoi
+// uniquement ; le texte original du segment reste inchangé.
+export function prepareTranslationText(text) {
+  return String(text || '').replace(/(?:\s*\.){4,}\s*/g, ' … ').replace(/\s{2,}/g, ' ').trim();
+}
+
+// Échecs liés au contenu d'un segment (et non au moteur) : après trois
+// tentatives, le segment est marqué non traduit au lieu de suspendre tout le
+// document. Les pannes du moteur (HTTP, délai, arrêt) suspendent toujours.
+const CONTENT_FAILURE = /illisible|traduction vide|sans le traduire/i;
+
 export async function translateLibraryDocument(libraryId, options = {}) {
   if (!isHeavyWorkAllowed()) throw new Error('GAME_MODE_PAUSE');
   const source = resolveLibraryFile(libraryId);
+  if (isDerivedDocument(source)) throw new Error('document dérivé (rapport, PDF surligné ou traduction) : seule la source originale est traduite');
   if (!SUPPORTED_EXTENSIONS.has(path.extname(source.name).toLowerCase())) throw new Error('la traduction intégrale est réservée aux formats pdf, docx, txt et md');
   const digest = sha256File(source.fullPath);
   const stateFile = path.join(STATE_ROOT, `${digest}.json`);
@@ -383,7 +407,7 @@ export async function translateLibraryDocument(libraryId, options = {}) {
       for (let attempt = 1; attempt <= 3; attempt += 1) {
         try {
           const selectedTranslator = attempt < 3 ? translator : fallbackTranslator;
-          result = await selectedTranslator.translate({ text: chunk.text, force: true });
+          result = await selectedTranslator.translate({ text: prepareTranslationText(chunk.text), force: true });
           delete chunk.last_error;
           break;
         } catch (error) {
@@ -394,6 +418,16 @@ export async function translateLibraryDocument(libraryId, options = {}) {
           atomicJson(stateFile, state);
           if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 2500));
         }
+      }
+      if (!result && CONTENT_FAILURE.test(String(lastError?.message || ''))) {
+        chunk.translation = '';
+        chunk.untranslated = true;
+        chunk.ambiguities = [{ terme: 'passage non traduit', raison: `Trois tentatives, dont une avec le modèle de secours, ont échoué (${lastError.message}). Consulter le passage original, page ${chunk.page || 'non repérée'}.` }];
+        state.completed = index + 1;
+        state.untranslated_chunks = Number(state.untranslated_chunks || 0) + 1;
+        state.updated_at = new Date().toISOString();
+        atomicJson(stateFile, state);
+        continue;
       }
       if (!result) throw lastError;
       chunk.translation = result.translation;
