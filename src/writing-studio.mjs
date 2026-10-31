@@ -5,8 +5,8 @@ import { loadAuthorStyleProfile } from './author-style.mjs';
 import { getManuscriptChapter, saveManuscriptChapter } from './manuscript-studio.mjs';
 
 const PROJECTS = new Set(['these', 'enseignement', 'personnel', 'anglais']);
-const MODES = new Set(['proofreading', 'light', 'natural', 'deep', 'academic', 'doctoral_preserve', 'doctoral_rewrite', 'doctoral_critic']);
-const DOCTORAL_MODES = new Set(['doctoral_preserve', 'doctoral_rewrite', 'doctoral_critic']);
+const MODES = new Set(['proofreading', 'light', 'natural', 'deep', 'academic', 'doctoral_preserve', 'doctoral_rewrite', 'doctoral_critic', 'scientific_article', 'scientific_poster']);
+const DOCTORAL_MODES = new Set(['doctoral_preserve', 'doctoral_rewrite', 'doctoral_critic', 'scientific_article', 'scientific_poster']);
 const ARCHIVE_ROOT = 'Z:\\AIOS\\07_MEMOIRE\\WRITING_STUDIO';
 const OPERATIONS_FILE = process.env.AIOS_WRITING_STUDIO_OPERATIONS_FILE || 'Z:\\AIOS\\07_MEMOIRE\\PILOTAGE_DOCTORAL\\writing-studio-operations.json';
 let activeRewrite = false;
@@ -19,7 +19,9 @@ const modeRules = {
   academic: 'Produis une écriture scientifique sobre et précise. Préserve concepts, réserves, citations et degré de certitude. Signale les besoins de preuve sans inventer de source.',
   doctoral_preserve: 'Améliore sans dénaturer : conserve la structure, le raisonnement, le vocabulaire personnel utile et la longueur approximative. Corrige la langue, le rythme, les transitions et les formulations artificielles.',
   doctoral_rewrite: 'Réécriture doctorale approfondie : reconstruis les paragraphes pour obtenir une progression enjeu, matériau ou concept, analyse, nuance et transition. Ne modifie jamais le fond sans le signaler.',
-  doctoral_critic: 'Contradicteur exigeant : conserve le texte dans revised_text et concentre le diagnostic sur les suraffirmations, concepts flous, glissements logiques, preuves manquantes, objections et alternatives interprétatives.'
+  doctoral_critic: 'Contradicteur exigeant : conserve le texte dans revised_text et concentre le diagnostic sur les suraffirmations, concepts flous, glissements logiques, preuves manquantes, objections et alternatives interprétatives.',
+  scientific_article: 'Transforme le matériau fourni en projet d article scientifique structuré en Markdown : titre informatif, résumé, mots-clés, introduction, cadre théorique, méthode, analyse ou résultats selon ce qui est réellement présent, discussion, limites et références déjà fournies. N invente aucune donnée ni source. Toute rubrique non étayée doit porter clairement la mention À COMPLÉTER, sans remplissage artificiel.',
+  scientific_poster: 'Transforme le matériau fourni en contenu de poster scientifique concis et lisible en Markdown : titre, question, contexte, méthode, résultats ou apports réellement établis, limites, conclusion et références déjà fournies. Chaque bloc doit être bref. Si la recherche ne dispose pas encore de résultats, écris Résultats attendus ou Pistes à vérifier et jamais Résultats.'
 };
 
 const humanizerRules = `Effectue une passe Humanizer locale avant de répondre. Repère les oppositions artificielles, conclusions dramatiques répétitives, formules pseudo-profondes, annonces conversationnelles, objections imaginaires, triades forcées, ouvertures répétitives, tirets omniprésents, précautions empilées, vocabulaire emphatique ou promotionnel, attributions vagues, titres décoratifs, gras automatique, résidus de chatbot et commentaires sur le document plutôt que sur son objet. Réécris les paragraphes autour de leur idée au lieu de remplacer mécaniquement des mots. Le profil réel de l auteur prime sur ces tendances générales. Après la réécriture, compare au texte initial : aucun fait, nom, chiffre, date, citation, page, DOI, statut de preuve ou degré de certitude ne doit avoir été ajouté, supprimé ou modifié. Signale toute évolution possible dans meaning_changes.`;
@@ -207,3 +209,4 @@ ${styleContext}`;
     return output;
   } finally { clearTimeout(timer); activeRewrite = false; }
 }
+

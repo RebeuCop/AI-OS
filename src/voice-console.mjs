@@ -812,6 +812,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && url.pathname === '/coherence-doctorale.js') {
     res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=300','x-content-type-options':'nosniff'});
     return fs.createReadStream(path.join(PUBLIC, 'coherence-doctorale.js')).pipe(res);
+  }  if (req.method === 'GET' && url.pathname === '/debats.css') {
+    res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
+    return fs.createReadStream(path.join(PUBLIC, 'debats.css')).pipe(res);
+  }
+  if (req.method === 'GET' && url.pathname === '/debats.js') {
+    res.writeHead(200, {'content-type':'text/javascript; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
+    return fs.createReadStream(path.join(PUBLIC, 'debats.js')).pipe(res);
   }  if (req.method === 'GET' && url.pathname === '/analyse-doctorale.css') {
     res.writeHead(200, {'content-type':'text/css; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'});
     return fs.createReadStream(path.join(PUBLIC, 'analyse-doctorale.css')).pipe(res);
@@ -1196,7 +1203,11 @@ const server = http.createServer(async (req, res) => {
       }));
     } catch(error) { return reply(res,500,{error:'matrice doctorale indisponible ('+error.message+')'}); }
   }
-  if (req.method === 'GET' && ['/analyse-doctorale','/analyse-doctorale.html','/atelier-reel','/atelier-doctoral'].includes(url.pathname)) {
+  if (req.method === 'GET' && (url.pathname === '/debats' || url.pathname === '/debats.html')) {
+    if (!trustedPodcastRequest(req)) return reply(res, 403, { error: 'accès privé requis' });
+    res.writeHead(200, podcastPageHeaders());
+    return fs.createReadStream(path.join(PUBLIC, 'debats.html')).pipe(res);
+  }  if (req.method === 'GET' && ['/analyse-doctorale','/analyse-doctorale.html','/atelier-reel','/atelier-doctoral'].includes(url.pathname)) {
     if (!trustedPodcastRequest(req)) return reply(res,403,{error:'accès doctoral réservé au PC local et aux identités Tailscale'});
     res.writeHead(200,podcastPageHeaders()); return fs.createReadStream(path.join(PUBLIC,'analyse-doctorale.html')).pipe(res);
   }
@@ -2387,3 +2398,4 @@ server.listen(PORT, '127.0.0.1', () => {
   startLongProjectAutomation({sandboxDependencies:{chat:doctoralAnalysisChat,endpoint:OLLAMA}});
   const resourceTimer=setInterval(coordinateHeavyResources,2000);resourceTimer.unref?.();setTimeout(coordinateHeavyResources,1000).unref?.();
 });
+

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Atelier de contradiction · AIOS</title>
+  <link rel="stylesheet" href="/aios-design-system.css">
+  <link rel="stylesheet" href="/debats.css">
+</head>
+<body>
+<main class="debate-shell">
+  <header class="debate-hero">
+    <div><p class="eyebrow">AIOS · travail doctoral</p><h1>Atelier de contradiction</h1><p>Éprouver une idée, une hypothèse ou un raisonnement à partir de sources identifiables, sans transformer une objection du modèle en preuve.</p></div>
+    <nav><a class="button" href="/univers">← Mon univers</a><a class="button" href="/analyse-doctorale">Analyse doctorale</a></nav>
+  </header>
+  <section class="principles" aria-label="Garanties"><span>Sources et inférences séparées</span><span>Contre-arguments sourcés</span><span>Décision finale humaine</span></section>
+  <section class="debate-layout">
+    <article class="panel composer">
+      <p class="eyebrow">1 · Proposition à éprouver</p>
+      <textarea id="claim" placeholder="Ex. L’absence de prescription institutionnelle conduit nécessairement les familles et les enseignants à produire des règles privées peu coordonnées."></textarea>
+      <div class="preset-grid">
+        <button data-preset="hypothesis">Tester une hypothèse</button><button data-preset="jury">Jury exigeant</button><button data-preset="alternative">Explications concurrentes</button><button data-preset="method">Fragilité méthodologique</button><button data-preset="concept">Confronter deux concepts</button><button data-preset="counterfactual">Chercher ce qui réfuterait</button>
+      </div>
+      <div class="two-cols"><label>Mode de confrontation<select id="mode"><option value="hypothesis">Test d’hypothèse</option><option value="jury">Soutenance blanche</option><option value="alternative">Explications alternatives</option><option value="method">Critique méthodologique</option><option value="concept">Débat théorique</option><option value="counterfactual">Test de réfutation</option></select></label><label>Portée<select id="scope"><option value="selected">Documents sélectionnés</option><option value="library">Toute la bibliothèque</option></select></label></div>
+      <div class="documents-head"><div><p class="eyebrow">2 · Base documentaire</p><h2>Sources à confronter</h2></div><span id="selectionCount">0 sélectionnée</span></div>
+      <input id="search" type="search" placeholder="Rechercher un titre ou un auteur…">
+      <div id="documents" class="documents"><p class="muted">Chargement de la bibliothèque…</p></div>
+      <button id="run" class="primary">Lancer la confrontation</button><p id="status" class="status">Prêt.</p>
+    </article>
+    <aside class="panel history-panel"><p class="eyebrow">Débats récents</p><div id="history" class="history"><p class="muted">Chargement…</p></div></aside>
+  </section>
+  <section id="results" class="results" hidden>
+    <article class="panel audit-card"><p class="eyebrow">Solidité documentaire</p><div id="audit" class="audit"></div></article>
+    <article class="panel"><p class="eyebrow">Thèse provisoire</p><h2>Ce qui peut soutenir l’idée</h2><div id="support"></div></article>
+    <article class="panel objection"><p class="eyebrow">Contradiction</p><h2>Objections fortes</h2><div id="objections"></div></article>
+    <article class="panel"><p class="eyebrow">Concurrence explicative</p><h2>Autres interprétations possibles</h2><div id="alternatives"></div></article>
+    <article class="panel"><p class="eyebrow">Méthode</p><h2>Risques et preuves manquantes</h2><div id="methodRisks"></div></article>
+    <article class="panel"><p class="eyebrow">Soutenance</p><h2>Questions difficiles</h2><div id="jury"></div></article>
+    <article class="panel response-card"><p class="eyebrow">Tour suivant</p><h2>Répondre à la contradiction</h2><textarea id="response" placeholder="Écris ta réponse, ta nuance ou ce que l’objection te fait modifier…"></textarea><button id="respond" class="primary">Confronter ma réponse</button></article>
+    <article class="panel sources-card"><p class="eyebrow">Traçabilité</p><h2>Passages mobilisés</h2><div id="citations"></div></article>
+  </section>
+</main>
+<nav class="aios-global-dock" aria-label="Accès rapides AIOS"><a href="/univers">⌂ Univers</a><a href="/pilotage">✓ Pilotage</a><a href="/apprentissage">◎ Apprendre</a><a href="/atelier-preuves">◆ Preuves</a><a href="/debats">⚖ Débattre</a><a href="/manuscrit">✎ Manuscrit</a><a href="/bibliotheque">▥ Sources</a><a href="/aios-live?project=these">◈ Parler</a></nav>
+<script defer src="/debats.js"></script><script defer src="/aios-shell.js"></script>
+</body></html>

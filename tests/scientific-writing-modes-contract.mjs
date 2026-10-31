@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const moduleSource=fs.readFileSync(new URL('../src/writing-studio.mjs',import.meta.url),'utf8');
+const ui=fs.readFileSync(new URL('../voice-console/ecriture.html',import.meta.url),'utf8');
+assert.match(moduleSource,/scientific_article/);
+assert.match(moduleSource,/scientific_poster/);
+assert.match(moduleSource,/À COMPLÉTER/);
+assert.match(moduleSource,/Résultats attendus/);
+assert.match(moduleSource,/N invente aucune donnée ni source/);
+assert.match(ui,/Article scientifique · structure complète/);
+assert.match(ui,/Poster scientifique · contenu prêt à maqueter/);
+assert.match(ui,/Préserver strictement citations et références/);
+assert.match(ui,/validation finale/);
+console.log('scientific-writing-modes-contract: OK');
