@@ -11,7 +11,12 @@ Le travail fait ici est relu par Elyès puis rapatrié dans `Z:\AIOS` (`git subt
 
 ## Validation
 
-Avant chaque commit, au minimum : `npm run check:doctoral-lab`, `npm run check:doctoral-writing`, `npm run check:integrations`, plus le groupe `check:*` du module modifié. Toute modification de comportement s'accompagne d'un test de contrat appelé par un script `check:*` inclus dans `check:all`.
+État vérifié le 31/10/2026 sur un clone propre de ce dépôt (Linux, Node 22, `npm install`) :
+
+- passent : `check:reading`, `check:work-mode`, `check:campaign`, `check:scientific-inbox`, `check:models`, `check:decisions`, `check:resources`, `check:doctoral-lab`, `check:doctoral-writing`, `check:integrations` ;
+- échouent hors du poste (fichiers du dépôt complet, chemins Windows, Python ou GROBID du poste) : `check`, `check:podcast`, `check:document-factory`, `check:daily-desk`, `check:memory`, `check:claims`, `check:validation`, `check:mobile-sync`, `check:coherence`.
+
+Avant chaque commit, faire passer les groupes de la première liste qui couvrent le code modifié. Ne pas « réparer » un test de la seconde liste en affaiblissant ses assertions : le rendre portable (répertoire temporaire, variable d'environnement, saut explicite quand un fichier du dépôt complet manque). Toute modification de comportement s'accompagne d'un test de contrat appelé par un script `check:*` inclus dans `check:all`.
 
 ## Règles
 
@@ -23,5 +28,5 @@ Avant chaque commit, au minimum : `npm run check:doctoral-lab`, `npm run check:d
 ## Tâches prévues
 
 1. Reformater les fichiers minifiés (lignes de plusieurs milliers de caractères, par exemple `src/doctoral-sandbox-agent.mjs`, `src/document-reports.mjs`), un fichier par commit, sans changement de comportement.
-2. Rendre portables les tests qui dépendent encore de chemins Windows.
+2. Rendre portables les groupes de la seconde liste, un par un.
 3. Ajouter des tests là où un module n'en a pas.
