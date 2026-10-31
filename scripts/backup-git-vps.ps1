@@ -16,6 +16,11 @@ function Fail($m) { Say "ECHEC : $m"; Say 'RESULTAT=ECHEC'; exit 1 }
 Set-Content -Path $Log -Value '' -Encoding UTF8
 Say "Depot : $Repo"
 Set-Location $Repo
+# Le dossier .git appartient au compte Windows du bac a sable Codex (CodexSandboxOnline) :
+# Git refuse alors d'y travailler ("dubious ownership"). On autorise ce depot pour ces
+# seules commandes, sans modifier la configuration Git globale.
+$Safe = ($Repo -replace '\\','/')
+function G { & git -c "safe.directory=$Safe" @args }
 
 # 1. Tailscale
 $ts = Get-Command tailscale -ErrorAction SilentlyContinue
@@ -37,21 +42,21 @@ if ($LASTEXITCODE -ne 0 -or $probe -notmatch 'BARE_OK') {
 if ($probe -match '(\d+)G\s*$') { $free = [int]$Matches[1]; Say "Espace libre sur le VPS : $free Go"; if ($free -lt 5) { Fail "moins de 5 Go libres sur le VPS." } }
 
 # 3. Remote
-$current = (& git remote get-url vps 2>$null)
-if (-not $current) { & git remote add vps $RemoteUrl; Say "Remote vps ajoute." }
-elseif ($current -ne $RemoteUrl) { & git remote set-url vps $RemoteUrl; Say "Remote vps corrige." }
+$current = (G remote get-url vps 2>$null)
+if (-not $current) { G remote add vps $RemoteUrl; Say "Remote vps ajoute." }
+elseif ($current -ne $RemoteUrl) { G remote set-url vps $RemoteUrl; Say "Remote vps corrige." }
 
 # 4. Push (meme client SSH que le test ci-dessus, pour utiliser les memes cles et known_hosts)
 $sshExe = (Get-Command ssh).Source -replace '\\','/'
 $env:GIT_SSH_COMMAND = "`"$sshExe`" -o BatchMode=yes -o ConnectTimeout=15"
 Say 'Envoi en cours (le premier envoi peut durer plusieurs dizaines de minutes)...'
-$push = & git push vps main 2>&1 | Out-String
+$push = G push vps main 2>&1 | Out-String
 Add-Content -Path $Log -Value $push -Encoding UTF8
 if ($LASTEXITCODE -ne 0) { Fail "git push a echoue (voir le detail ci-dessus)." }
 
 # 5. Verification
-$local = (& git rev-parse main).Trim()
-$remote = ((& git ls-remote vps refs/heads/main) -split '\s+')[0]
+$local = (G rev-parse main).Trim()
+$remote = ((G ls-remote vps refs/heads/main) -split '\s+')[0]
 Say "Local main  : $local"
 Say "VPS main    : $remote"
 if ($local -ne $remote) { Fail "le VPS n'a pas le meme dernier commit que le PC." }
