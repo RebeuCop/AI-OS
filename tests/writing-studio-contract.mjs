@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { __test } from '../src/writing-studio.mjs';
+const AIOS_ROOT=process.env.AIOS_ROOT||path.resolve(import.meta.dirname,'..','..','..','..');
 
 const root = path.resolve(import.meta.dirname, '..');
-const skill = 'Z:\\AIOS\\06_ASSISTANTS\\03_SKILLS\\text_humanization';
-const agent = 'Z:\\AIOS\\06_ASSISTANTS\\02_AGENTS\\AGENT_75_TEXT_EDITOR.yaml';
+const skill = path.join(AIOS_ROOT,'06_ASSISTANTS','03_SKILLS','text_humanization');
+const agent = path.join(AIOS_ROOT,'06_ASSISTANTS','02_AGENTS','AGENT_75_TEXT_EDITOR.yaml');
 
 for (const file of ['skill.yaml','instructions.md','input.schema.json','output.schema.json','tests/contract-cases.json']) {
   assert.ok(fs.existsSync(path.join(skill, file)), `missing ${file}`);
