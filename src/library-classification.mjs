@@ -53,8 +53,10 @@ export function applyLibraryClassifications(files) {
     if (!assignment) {
       const usefulness=Number(file.usefulness_percent);
       const priority=Number.isFinite(usefulness) ? (usefulness>=75?'high':usefulness>=45?'medium':'low') : (file.priority||'medium');
-      const awaitingAccess=file.virtual_reference&&file.section==='university_access';
-      const section=file.asset_kind==='scientific_source'&&!awaitingAccess ? suggestion.section : file.section;
+      // Une référence sans fichier garde la section fixée à sa création (section
+      // explicite, accès universitaire requis ou à lire) ; le robot ne la
+      // déplace pas, sa suggestion reste visible dans suggested_section.
+      const section=file.asset_kind==='scientific_source'&&!file.virtual_reference ? suggestion.section : file.section;
       return {...file,section,section_label:CLASSIFICATION_SECTIONS[section]||file.section_label,priority,
         suggested_section:suggestion.section,suggestion_reason:suggestion.reason,
         classification:{section,document_role:file.document_role||'source',priority,tags:file.tags||[],classified_by:'robot',reversible:true},

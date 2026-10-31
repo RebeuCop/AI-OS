@@ -21,5 +21,8 @@ try {
   assert.equal(item.status,'UNVERIFIED');
   const duplicate=upsertLibraryReferences([{title:'Même DOI',doi:'10.1234/example',access_status:'university_required'}]);
   assert.equal(duplicate.updated,1);
+  upsertLibraryReferences([{title:'Ouvrage du cadre théorique',authors:['B. Auteur'],year:'1995',library_section:'theory',access_status:'metadata_only'}]);
+  const theory=listLibrary({roots:{}}).files.find(file=>file.virtual_reference&&file.name==='Ouvrage du cadre théorique');
+  assert.equal(theory.section,'theory','une section explicite de référence ne doit pas être déplacée par le robot');
   console.log('library-reference-contract: ok');
 } finally { fs.rmSync(temp,{recursive:true,force:true}); }
