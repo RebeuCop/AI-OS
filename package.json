@@ -1,10 +1,10 @@
 {
   "name": "aios-gateway",
-  "version": "0.21.0",
+  "version": "0.23.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "check:all": "npm run check && npm run check:podcast && npm run check:document-factory && npm run check:reading && npm run check:daily-desk && npm run check:work-mode && npm run check:campaign && npm run check:scientific-inbox && npm run check:memory && npm run check:claims && npm run check:validation && npm run check:mobile-sync && npm run check:coherence && npm run check:models && npm run check:decisions && npm run check:resources",
+    "check:all": "npm run check && npm run check:podcast && npm run check:document-factory && npm run check:reading && npm run check:daily-desk && npm run check:work-mode && npm run check:campaign && npm run check:scientific-inbox && npm run check:memory && npm run check:claims && npm run check:validation && npm run check:mobile-sync && npm run check:coherence && npm run check:models && npm run check:decisions && npm run check:resources && npm run check:doctoral-lab && npm run check:doctoral-writing",
     "check:resources": "node --check src/resource-governor.mjs && node --check src/doctoral-sandbox-agent.mjs && node --check src/document-reports.mjs && node --check src/document-translation.mjs && node --check src/thesis-podcast.mjs && node --check src/voice-console.mjs && node tests/resource-governor-contract.mjs && node tests/heavy-resource-stability-contract.mjs && node --check src/full-restart.mjs && node tests/full-restart-contract.mjs && node tests/system-control-center-contract.mjs && node tests/library-metadata-robot-contract.mjs",
     "check:work-mode": "node --check src/doctoral-work-mode.mjs && node --check voice-console/travail-doctoral.js && node --check src/voice-console.mjs && node tests/doctoral-work-mode-contract.mjs && node tests/doctoral-work-mode-ui-contract.mjs",
     "check:campaign": "node --check src/doctoral-campaign.mjs && node --check voice-console/campagne-doctorale.js && node --check src/voice-console.mjs && node tests/doctoral-campaign-contract.mjs && node tests/doctoral-campaign-ui-contract.mjs",
@@ -31,7 +31,8 @@
     "version:set": "node scripts/set-aios-version.mjs",
     "check:version": "node --check src/system-version.mjs && node --check scripts/check-aios-version.mjs && node --check scripts/set-aios-version.mjs && node tests/system-version-contract.mjs && node scripts/check-aios-version.mjs",
     "check:watch": "node --check src/watch-scope.mjs && node --check src/watch-acquisition.mjs && node --check src/voice-console.mjs && node tests/watch-scope-contract.mjs && node tests/watch-acquisition-contract.mjs",
-    "check:print-workshop": "node --check src/doctoral-print-workshop.mjs && node --check voice-console/atelier-papier.js && node --check src/voice-console.mjs && node tests/doctoral-print-workshop-contract.mjs && node tests/doctoral-print-workshop-ui-contract.mjs"
+    "check:print-workshop": "node --check src/doctoral-print-workshop.mjs && node --check voice-console/atelier-papier.js && node --check src/voice-console.mjs && node tests/doctoral-print-workshop-contract.mjs && node tests/doctoral-print-workshop-ui-contract.mjs",
+    "check:doctoral-writing": "node tests/author-style-contract.mjs && node tests/hypotheses-learning-contract.mjs && node tests/learning-source-consolidation-contract.mjs && node tests/doctoral-thesis-ready-contract.mjs && node tests/doctoral-mastery-curriculum-contract.mjs && node tests/doctoral-mastery-ui-contract.mjs && node tests/doctoral-worklog-contract.mjs && node tests/thesis-outline-contract.mjs && node tests/bilingual-evidence-contract.mjs && node tests/passage-translation-contract.mjs && node tests/document-reports-contract.mjs"
   },
   "engines": {
     "node": ">=22"

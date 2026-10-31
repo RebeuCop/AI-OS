@@ -20,5 +20,5 @@ assert.equal(grounded.errors.length,0);
 assert.match(grounded.text,/\(Auteur, 2024\)$/);
 assert.equal(grounded.coverage,1);
 const unsupported=__test.groundedParagraphDraft({paragraphs:[{text:'Ce paragraphe avance une affirmation assez longue mais ne fournit aucune provenance documentaire contrôlable dans sa structure, alors même qu’elle prétend développer un résultat important pour la démonstration doctorale.',evidence_markers:[],status:'INTERPRETATION'}]},[]);
-assert.ok(unsupported.errors.some(x=>x.includes('aucune source documentaire')));
+assert.ok(unsupported.errors.some(x=>x.includes('aucun rapprochement documentaire')));
 console.log('doctoral-thesis-ready-contract: OK');
