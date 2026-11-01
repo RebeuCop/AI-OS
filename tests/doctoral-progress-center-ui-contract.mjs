@@ -4,6 +4,7 @@ const html=fs.readFileSync(new URL('../voice-console/progression-doctorale.html'
 const client=fs.readFileSync(new URL('../voice-console/progression-doctorale.js',import.meta.url),'utf8');
 const server=fs.readFileSync(new URL('../src/voice-console.mjs',import.meta.url),'utf8');
 const startup=fs.readFileSync(new URL('../scripts/start-aios.ps1',import.meta.url),'utf8');
+const tailscaleRoutes=fs.readFileSync(new URL('../scripts/apply-tailscale-routes.ps1',import.meta.url),'utf8');
 assert.match(html,/aios-design-system\.css/);
 assert.match(html,/aios-shell\.js/);
 assert.match(html,/progression-doctorale\.css/);
@@ -21,7 +22,8 @@ assert.match(server,/voice-api\/post-validation-pipeline/);
 assert.match(client,/120000/);
 assert.match(server,/progression-doctorale\.html/);
 assert.match(server,/voice-api\/doctoral-progress/);
-assert.match(startup,/set-path \/progression-doctorale/);
-assert.match(startup,/set-path \/matrice-argumentative/);
+assert.match(startup,/apply-tailscale-routes\.ps1/);
+assert.match(tailscaleRoutes,/set-path \/progression-doctorale /);
+assert.match(tailscaleRoutes,/set-path \/matrice-argumentative /);
 assert.doesNotMatch(html,/sk-[A-Za-z0-9_-]{16,}/);
 console.log('doctoral-progress-center-ui-contract: ok');
