@@ -30,7 +30,14 @@ assert.equal(accepted.source.source_identifiable,true);
 assert.equal(accepted.source.identity_status,'VERIFIED');
 assert.equal(accepted.relation_status,'INFERENCE');
 assert.deepEqual(accepted.buckets,['H1','methodology']);
-assert.match(accepted.citation_draft,/p\. 12/);
+// Le passage n'a qu'une page de fichier (pas de printed_page) : la citation ne doit pas la présenter comme une page imprimée.
+assert.equal(accepted.source.page_is_printed_number,false);
+assert.match(accepted.citation_draft,/page 12 du fichier \(numerotation imprimee non detectee, a verifier\)/);
+assert.doesNotMatch(accepted.citation_draft,/p\. 12/);
+// À l'inverse, une page imprimée détectée est citée sous la forme usuelle « p. N », sans avertissement.
+const printedDraft=module.__test.citationDraft({...accepted.source,page:14,page_is_printed_number:true});
+assert.match(printedDraft,/, p\. 14/);
+assert.doesNotMatch(printedDraft,/du fichier|a verifier/);
 const prepared=module.prepareEvidenceForManuscript({evidence_id:accepted.id,chapter_id:'cadre-theorique',human_confirmation:true});
 assert.equal(prepared.status,'PROPOSED');
 assert.equal(prepared.inserted,false);
