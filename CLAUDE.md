@@ -14,7 +14,10 @@ Le travail fait ici est relu par Elyès puis rapatrié dans `Z:\AIOS` (`git subt
 État vérifié le 01/11/2026 sur un clone propre de ce dépôt (Linux, Node 22, `npm ci`) :
 
 - passent : `check:reading`, `check:work-mode`, `check:campaign`, `check:scientific-inbox`, `check:models`, `check:decisions`, `check:resources`, `check:doctoral-lab`, `check:doctoral-writing`, `check:integrations`, `check:daily-desk`, `check:validation`, `check:mobile-sync`, `check:coherence` ;
-- échouent hors du poste (fichiers du dépôt complet, chemins Windows, Python ou GROBID du poste) : `check`, `check:podcast`, `check:document-factory`, `check:memory`, `check:claims`.
+- échouent hors du poste (fichiers du dépôt complet, chemins Windows, Python ou GROBID du poste) : `check:podcast`, `check:document-factory`, `check:memory`, `check:claims` ;
+- `check` échoue partout sur un défaut réel, pas de portabilité : `voice-console/maitrise-doctorale.html` ne charge ni `/aios-design-system.css` ni `/aios-shell.js` (`tests/design-system-contract.mjs`). Ne pas affaiblir ce test : la correction est dans la page.
+
+Fichiers du dépôt complet dans un test : les chercher sous `AIOS_ROOT` (par défaut le dossier situé trois niveaux au-dessus du gateway) et sauter avec un message seulement si le dossier racine concerné manque (modèle : `tests/writing-studio-contract.mjs`), pour qu'un fichier manquant sur le poste fasse toujours échouer.
 
 Les routes Tailscale (`tailscale serve --set-path …`) sont dans `scripts/apply-tailscale-routes.ps1`, appelé par `scripts/start-aios.ps1` : un test de route lit le premier et vérifie que le second l'appelle (modèle : `tests/system-control-center-contract.mjs`).
 
