@@ -11,10 +11,12 @@ Le travail fait ici est relu par Elyès puis rapatrié dans `Z:\AIOS` (`git subt
 
 ## Validation
 
-État vérifié le 31/10/2026 sur un clone propre de ce dépôt (Linux, Node 22, `npm install`) :
+État vérifié le 01/11/2026 sur un clone propre de ce dépôt (Linux, Node 22, `npm ci`) :
 
-- passent : `check:reading`, `check:work-mode`, `check:campaign`, `check:scientific-inbox`, `check:models`, `check:decisions`, `check:resources`, `check:doctoral-lab`, `check:doctoral-writing`, `check:integrations` ;
-- échouent hors du poste (fichiers du dépôt complet, chemins Windows, Python ou GROBID du poste) : `check`, `check:podcast`, `check:document-factory`, `check:daily-desk`, `check:memory`, `check:claims`, `check:validation`, `check:mobile-sync`, `check:coherence`.
+- passent : `check:reading`, `check:work-mode`, `check:campaign`, `check:scientific-inbox`, `check:models`, `check:decisions`, `check:resources`, `check:doctoral-lab`, `check:doctoral-writing`, `check:integrations`, `check:daily-desk`, `check:validation`, `check:mobile-sync`, `check:coherence` ;
+- échouent hors du poste (fichiers du dépôt complet, chemins Windows, Python ou GROBID du poste) : `check`, `check:podcast`, `check:document-factory`, `check:memory`, `check:claims`.
+
+Les routes Tailscale (`tailscale serve --set-path …`) sont dans `scripts/apply-tailscale-routes.ps1`, appelé par `scripts/start-aios.ps1` : un test de route lit le premier et vérifie que le second l'appelle (modèle : `tests/system-control-center-contract.mjs`).
 
 Avant chaque commit, faire passer les groupes de la première liste qui couvrent le code modifié. Ne pas « réparer » un test de la seconde liste en affaiblissant ses assertions : le rendre portable (répertoire temporaire, variable d'environnement, saut explicite quand un fichier du dépôt complet manque). Toute modification de comportement s'accompagne d'un test de contrat appelé par un script `check:*` inclus dans `check:all`.
 
