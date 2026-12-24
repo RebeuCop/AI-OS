@@ -18,6 +18,16 @@ assert.match(css, /data-aios-context="anglais"/);
 assert.match(css, /data-aios-view="focus"/);
 assert.match(css, /prefers-reduced-motion/);
 assert.match(shell, /aios-system-dock/);
+// Dock sous 1280 px : il ne tient pas en largeur ; il doit défiler plutôt que déborder hors de l'écran,
+// garder des cibles d'au moins 44 px et laisser le bouton Menu (tous les espaces) toujours visible.
+const narrowDock = css.slice(css.indexOf('@media (max-width: 1279px)'), css.indexOf('@media (max-width: 760px)'));
+assert.ok(narrowDock.length > 0, 'règles du dock sous 1280 px absentes');
+assert.match(narrowDock, /\.aios-system-dock \{[^}]*overflow-x: auto/);
+assert.match(narrowDock, /\.aios-system-dock a, \.aios-system-dock button \{[^}]*flex: 0 0 auto[^}]*min-height: 44px/);
+assert.match(narrowDock, /\.aios-dock-menu \{[^}]*position: sticky; right: 0/);
+const phoneDock = css.slice(css.indexOf('@media (max-width: 760px)'));
+assert.doesNotMatch(phoneDock.slice(0, phoneDock.indexOf('\n}')), /overflow: hidden|font-size: 9px/, 'le dock mobile ne doit plus tronquer ni écraser ses libellés');
+assert.match(shell, /className:'aios-dock-menu'/);
 assert.match(shell, /localStorage\.setItem\('aios-view-mode'/);
 assert.match(shell, /project=enseignement/);
 assert.match(server, /\/aios-design-system\.css/);
