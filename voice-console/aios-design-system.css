@@ -366,12 +366,22 @@ html[data-aios-view="focus"] .aios-command-drawer { backdrop-filter: none; }
   .aios-system-dock .aios-dock-symbol { width: 22px; height: 22px; font-size: 17px; }
 }
 
+/* Sous 1280 px, le dock horizontal ne tient pas en largeur (il demande environ 1490 px) : il défile au lieu de
+   déborder hors de l'écran, chaque entrée garde une cible d'au moins 44 px, et le bouton Menu, qui ouvre tous
+   les espaces, reste toujours visible à droite. */
+@media (max-width: 1279px) {
+  .aios-system-dock { left: 12px; right: 12px; transform: none; max-width: none; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .aios-system-dock::-webkit-scrollbar { display: none; }
+  .aios-system-dock a, .aios-system-dock button { flex: 0 0 auto; min-height: 44px; scroll-snap-align: start; }
+  .aios-system-dock .aios-dock-menu { position: sticky; right: 0; z-index: 1; margin-left: auto; background: rgba(4, 9, 18, .96); box-shadow: -8px 0 8px -6px rgba(4, 9, 18, .9); }
+}
+
 @media (max-width: 760px) {
-  body.aios-shell-ready { padding-bottom: 76px !important; }
-  .aios-system-dock { left: 8px; right: 8px; bottom: 7px; transform: none; justify-content: space-around; overflow: hidden; }
-  .aios-system-dock a, .aios-system-dock button { min-width: 0; padding: 7px 8px; flex-direction: column; gap: 3px; font-size: 9px; }
+  body.aios-shell-ready { padding-bottom: 82px !important; }
+  .aios-system-dock { left: 8px; right: 8px; bottom: 7px; gap: 2px; padding: 5px; border-radius: 22px; }
+  .aios-system-dock a, .aios-system-dock button { min-width: 58px; min-height: 52px; justify-content: center; padding: 6px 7px; flex-direction: column; gap: 4px; border-radius: 16px; font-size: 10.5px; }
   .aios-system-dock .aios-dock-home { display: none; }
-  .aios-system-dock .aios-dock-symbol { height: 16px; font-size: 14px; }
+  .aios-system-dock .aios-dock-symbol { height: 18px; font-size: 15px; }
   .aios-command-drawer { inset: 8px; width: auto; border-radius: 20px; padding: 18px; }
   .aios-brain-list { grid-template-columns: 1fr; }
 }
