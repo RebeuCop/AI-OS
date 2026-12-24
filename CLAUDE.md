@@ -13,9 +13,8 @@ Le travail fait ici est relu par Elyès puis rapatrié dans `Z:\AIOS` (`git subt
 
 État vérifié le 24/12/2026 sur un clone propre de ce dépôt (Linux, Node 22, `npm ci`) :
 
-- passent : `check:reading`, `check:work-mode`, `check:campaign`, `check:scientific-inbox`, `check:models`, `check:decisions`, `check:resources`, `check:doctoral-lab`, `check:doctoral-writing`, `check:integrations`, `check:daily-desk`, `check:validation`, `check:mobile-sync`, `check:coherence`, `check:memory`, `check:claims` ;
-- échouent hors du poste (fichiers du dépôt complet, chemins Windows, Python ou GROBID du poste) : `check:podcast`, `check:document-factory` ;
-- `check` échoue partout sur un défaut réel, pas de portabilité : `voice-console/maitrise-doctorale.html` ne charge ni `/aios-design-system.css` ni `/aios-shell.js` (`tests/design-system-contract.mjs`). Ne pas affaiblir ce test : la correction est dans la page.
+- passent : `check`, `check:reading`, `check:work-mode`, `check:campaign`, `check:scientific-inbox`, `check:models`, `check:decisions`, `check:resources`, `check:doctoral-lab`, `check:doctoral-writing`, `check:integrations`, `check:daily-desk`, `check:validation`, `check:mobile-sync`, `check:coherence`, `check:memory`, `check:claims` ;
+- échouent hors du poste (fichiers du dépôt complet, chemins Windows, Python ou GROBID du poste) : `check:podcast`, `check:document-factory`.
 
 Fichiers du dépôt complet dans un test : les chercher sous `AIOS_ROOT` (par défaut le dossier situé trois niveaux au-dessus du gateway) et sauter avec un message seulement si le dossier racine concerné manque (modèle : `tests/writing-studio-contract.mjs`), pour qu'un fichier manquant sur le poste fasse toujours échouer.
 
