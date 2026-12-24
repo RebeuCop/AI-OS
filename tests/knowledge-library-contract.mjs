@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {
   describeKnowledgeLibraryItem,
   extendKnowledgeLibrary,
   getKnowledgeLibraryItem
 } from '../src/knowledge-library.mjs';
+
+// Ce contrat compte les articles du corpus réel (07_MEMOIRE/RAG), que src/knowledge-library.mjs lit sous Z:\AIOS
+// par des chemins Windows en dur. Hors du poste, le test est sauté. Le critère est la présence de Z:\AIOS, pas du
+// manifeste : sur le poste, un index manquant fait toujours échouer le test.
+if (!fs.existsSync('Z:\\AIOS')) {
+  console.log('knowledge library contract: sauté (dépôt complet Z:\\AIOS absent)');
+  process.exit(0);
+}
 
 const nodes = ['h1', 'h2', 'h3', 'h4'].map(id => ({
   id: `hypothesis:${id}`,

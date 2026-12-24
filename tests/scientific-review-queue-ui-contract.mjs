@@ -8,6 +8,7 @@ const server=fs.readFileSync('src/voice-console.mjs','utf8');
 const universe=fs.readFileSync('voice-console/univers.html','utf8');
 const podcasts=fs.readFileSync('voice-console/podcasts.html','utf8');
 const startup=fs.readFileSync('scripts/start-aios.ps1','utf8');
+const tailscaleRoutes=fs.readFileSync('scripts/apply-tailscale-routes.ps1','utf8');
 for(const marker of ['File de validation scientifique','Contrôlées par le robot','Validées par Elyès','Prêtes à insérer','metricRobot','metricHuman','metricReady','VERIFIED_ROBOT','VERIFIED_HUMAN'])assert.ok(html.includes(marker),'marqueur UI absent: '+marker);
 for(const marker of ['/voice-api/evidence-workshop/candidates?limit=220','/voice-api/evidence-workshop','/voice-api/manuscript','human_confirmation:true','/voice-api/evidence-workshop/manuscript','replaceChildren'])assert.ok(client.includes(marker),'workflow client absent: '+marker);
 for(const marker of ['new URLSearchParams(location.search)','FOCUS_REPORT','FOCUS_PASSAGE'])assert.ok(atelier.includes(marker),'focus Atelier absent: '+marker);
@@ -15,6 +16,7 @@ for(const marker of ['/validation-scientifique','/voice-api/scientific-review-qu
 assert.equal(/\.innerHTML\s*=/.test(client),false,'la nouvelle file ne doit pas injecter de HTML utilisateur');
 assert.ok(universe.includes('href="/validation-scientifique"'),'la file doit être visible dans Mon Univers');
 assert.ok(podcasts.includes('href="/validation-scientifique"'),'Podcast Lab doit conduire vers la file');
-assert.ok(startup.includes('--set-path /validation-scientifique '),'la page doit être accessible sur Tailscale');
-assert.ok(startup.includes('--set-path /voice-api/scientific-review-queue '),'les données de la file doivent être accessibles sur Tailscale');
+assert.ok(startup.includes('apply-tailscale-routes.ps1'),'le démarrage doit appliquer les routes Tailscale');
+assert.ok(tailscaleRoutes.includes('--set-path /validation-scientifique '),'la page doit être accessible sur Tailscale');
+assert.ok(tailscaleRoutes.includes('--set-path /voice-api/scientific-review-queue '),'les données de la file doivent être accessibles sur Tailscale');
 console.log('Scientific review queue UI contract: OK');
